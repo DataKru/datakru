@@ -1,0 +1,8 @@
+{
+  "date_conversion": {
+    "bcdate": {
+      "status": "success",
+      "message": "Converted to format %m/%d/%Y"
+    }
+  }
+}

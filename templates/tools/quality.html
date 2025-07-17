@@ -1,0 +1,34 @@
+{% extends "tools/base.html" %}
+
+{% block page_description %}
+Run comprehensive data quality checks on your datasets to ensure data integrity and reliability.
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-check-circle text-success me-2"></i>Data Quality Checks
+                </h5>
+                <p class="card-text text-muted">Select a file and configure quality checks</p>
+                
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>Coming Soon</h6>
+                    <p class="mb-0">This feature is under development. You can currently access the API at <code>/api/quality/run-quality-checks</code></p>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="/tools/ingestion" class="btn btn-primary">
+                        <i class="fas fa-upload me-2"></i>Upload Data First
+                    </a>
+                    <a href="/docs" class="btn btn-outline-primary">
+                        <i class="fas fa-book me-2"></i>API Documentation
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

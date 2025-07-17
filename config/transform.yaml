@@ -1,0 +1,10 @@
+datatransformation:
+  checks:
+  - check_name: sum_column
+    columns:
+    - numeric_column1
+    - numeric_column2
+  - check_name: column_average
+    columns:
+    - numeric_column1
+    - numeric_column2

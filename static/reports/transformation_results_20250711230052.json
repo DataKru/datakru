@@ -1,0 +1,14 @@
+{
+  "sum_column": {
+    "error": "No numeric columns found for sum calculation"
+  },
+  "column_average": {
+    "status": "success",
+    "message": "Created new column 'avg_of_heightm' with average of ['heightm']",
+    "new_column": "avg_of_heightm",
+    "source_columns": [
+      "heightm"
+    ],
+    "rows_processed": 480
+  }
+}

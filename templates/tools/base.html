@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ title }} - DataKru Portal{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
+            color: #1e3a8a;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
+            box-shadow: 0 2px 20px rgba(59, 130, 246, 0.3);
+        }
+        .navbar-brand {
+            font-weight: 700;
+            color: white !important;
+            font-size: 1.5rem;
+        }
+        .tool-card {
+            border: 2px solid #e0e7ff;
+            border-radius: 20px;
+            background: white;
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.1);
+            transition: all 0.3s ease;
+        }
+        .tool-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
+            border-color: #3b82f6;
+        }
+        .upload-area {
+            border: 2px dashed #3b82f6;
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            border-color: #1e40af;
+            background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
+        }
+        .upload-area.dragover {
+            border-color: #1e40af;
+            background: linear-gradient(135deg, #e0e7ff 0%, #ddd6fe 100%);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            padding: 0.6rem 1.5rem;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        .btn-warning {
+            background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        .btn-info {
+            background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        .progress {
+            height: 10px;
+            border-radius: 10px;
+            background: #e0e7ff;
+        }
+        .progress-bar {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+        }
+        .alert {
+            border-radius: 15px;
+            border: none;
+        }
+        .alert-info {
+            background: linear-gradient(135deg, #e0e7ff 0%, #f0f8ff 100%);
+            color: #1e40af;
+        }
+        .alert-success {
+            background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+            color: #059669;
+        }
+        .alert-warning {
+            background: linear-gradient(135deg, #fef3c7 0%, #fffbeb 100%);
+            color: #d97706;
+        }
+        .alert-danger {
+            background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+            color: #dc2626;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e0e7ff;
+            background: white;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
+        }
+        .sidebar {
+            background: white;
+            border: 2px solid #e0e7ff;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.1);
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+        .sidebar h5 {
+            color: #1e40af;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+        .sidebar .nav-link {
+            color: #1e3a8a;
+            border-radius: 12px;
+            margin-bottom: 0.8rem;
+            padding: 0.8rem 1rem;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        .sidebar .nav-link:hover {
+            background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
+            color: #1e40af;
+            transform: translateX(5px);
+        }
+        .sidebar .nav-link.active {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+            color: white;
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.3);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
+            border-bottom: 2px solid #e0e7ff;
+            color: #1e40af;
+            font-weight: 600;
+        }
+        .badge {
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .bg-primary {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
+        }
+        .bg-secondary {
+            background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%) !important;
+        }
+        .text-primary {
+            color: #1e40af !important;
+        }
+        .text-success {
+            color: #059669 !important;
+        }
+        .text-warning {
+            color: #d97706 !important;
+        }
+        .text-info {
+            color: #0284c7 !important;
+        }
+        .text-danger {
+            color: #dc2626 !important;
+        }
+        .table {
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        .table thead th {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+            color: white;
+            border: none;
+            font-weight: 600;
+        }
+        .table-striped > tbody > tr:nth-of-type(odd) > td {
+            background: #f0f8ff;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-database me-2"></i>DataKru Portal
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Home</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="toolsDropdown" role="button" data-bs-toggle="dropdown">
+                            Tools
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/tools/ingestion"><i class="fas fa-upload me-2"></i>Data Ingestion</a></li>
+                            <li><a class="dropdown-item" href="/tools/quality"><i class="fas fa-check-circle me-2"></i>Data Quality</a></li>
+                            <li><a class="dropdown-item" href="/tools/standardization"><i class="fas fa-ruler me-2"></i>Data Standardization</a></li>
+                            <li><a class="dropdown-item" href="/tools/mapping"><i class="fas fa-map me-2"></i>Data Mapping</a></li>
+                            <li><a class="dropdown-item" href="/tools/transformation"><i class="fas fa-exchange-alt me-2"></i>Data Transformation</a></li>
+                            <li><a class="dropdown-item" href="/tools/eda"><i class="fas fa-chart-bar me-2"></i>EDA Reports</a></li>
+                            <li><a class="dropdown-item" href="/tools/pipeline"><i class="fas fa-cogs me-2"></i>Data Pipeline</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    {% if user %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user-circle me-1"></i>{{ user.username }}
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/auth/dashboard"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
+                            <li><a class="dropdown-item" href="/api/auth/me"><i class="fas fa-user me-2"></i>Profile</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/auth/logout"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="/auth/login">Login</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/auth/register">Register</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-4">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-lg-3">
+                <div class="sidebar">
+                    <h5><i class="fas fa-tools me-2"></i>Data Tools</h5>
+                    <nav class="nav flex-column">
+                        <a class="nav-link {% if title == 'Data Ingestion' %}active{% endif %}" href="/tools/ingestion">
+                            <i class="fas fa-upload me-2"></i>Data Ingestion
+                        </a>
+                        <a class="nav-link {% if title == 'Data Quality' %}active{% endif %}" href="/tools/quality">
+                            <i class="fas fa-check-circle me-2"></i>Data Quality
+                        </a>
+                        <a class="nav-link {% if title == 'Data Standardization' %}active{% endif %}" href="/tools/standardization">
+                            <i class="fas fa-ruler me-2"></i>Data Standardization
+                        </a>
+                        <a class="nav-link {% if title == 'Data Mapping' %}active{% endif %}" href="/tools/mapping">
+                            <i class="fas fa-map me-2"></i>Data Mapping
+                        </a>
+                        <a class="nav-link {% if title == 'Data Transformation' %}active{% endif %}" href="/tools/transformation">
+                            <i class="fas fa-exchange-alt me-2"></i>Data Transformation
+                        </a>
+                        <a class="nav-link {% if title == 'Exploratory Data Analysis' %}active{% endif %}" href="/tools/eda">
+                            <i class="fas fa-chart-bar me-2"></i>EDA Reports
+                        </a>
+                        <a class="nav-link {% if title == 'Data Pipeline' %}active{% endif %}" href="/tools/pipeline">
+                            <i class="fas fa-cogs me-2"></i>Data Pipeline
+                        </a>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="col-lg-9">
+                <!-- Page Header -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2>{% block page_title %}{{ title }}{% endblock %}</h2>
+                        <p class="text-muted mb-0">{% block page_description %}{% endblock %}</p>
+                    </div>
+                    {% block page_actions %}{% endblock %}
+                </div>
+
+                <!-- Alerts -->
+                <div id="alertContainer"></div>
+
+                <!-- Page Content -->
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Common utility functions
+        function showAlert(message, type = 'info') {
+            const alertContainer = document.getElementById('alertContainer');
+            const alertId = 'alert-' + Date.now();
+            const alert = document.createElement('div');
+            alert.id = alertId;
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alert.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            alertContainer.appendChild(alert);
+            
+            // Auto-dismiss after 5 seconds
+            setTimeout(() => {
+                const alertElement = document.getElementById(alertId);
+                if (alertElement) {
+                    alertElement.remove();
+                }
+            }, 5000);
+        }
+
+        function showProgress(percentage) {
+            const progressContainer = document.getElementById('progressContainer');
+            if (progressContainer) {
+                progressContainer.innerHTML = `
+                    <div class="progress">
+                        <div class="progress-bar" role="progressbar" style="width: ${percentage}%"></div>
+                    </div>
+                `;
+            }
+        }
+
+        function hideProgress() {
+            const progressContainer = document.getElementById('progressContainer');
+            if (progressContainer) {
+                progressContainer.innerHTML = '';
+            }
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html> 

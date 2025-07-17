@@ -1,0 +1,12 @@
+{
+  "column_average": {
+    "status": "success",
+    "message": "Created new column 'avg_of_price_quantity' with average of ['price', 'quantity']",
+    "new_column": "avg_of_price_quantity",
+    "source_columns": [
+      "price",
+      "quantity"
+    ],
+    "rows_processed": 10
+  }
+}

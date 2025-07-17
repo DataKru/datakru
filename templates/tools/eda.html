@@ -1,0 +1,400 @@
+{% extends "tools/base.html" %}
+
+{% block title %}EDA Reports{% endblock %}
+
+{% block page_title %}EDA Reports{% endblock %}
+{% block page_description %}Generate comprehensive exploratory data analysis reports with visualizations and statistical insights.{% endblock %}
+
+{% block page_content %}
+<div class="row">
+    <!-- File Selection -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-file-alt text-primary me-2"></i>Select Data File
+                </h5>
+                <p class="card-text text-muted">Choose a file for analysis</p>
+                
+                <div class="mb-3">
+                    <label for="sourceFile" class="form-label">Source File</label>
+                    <select class="form-select" id="sourceFile" required>
+                        <option value="">Select file...</option>
+                    </select>
+                </div>
+                
+                <button type="button" class="btn btn-primary" onclick="loadFileInfo()">
+                    <i class="fas fa-info-circle me-2"></i>Load File Info
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDA Options -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-cogs text-success me-2"></i>Analysis Options
+                </h5>
+                <p class="card-text text-muted">Configure your analysis</p>
+                
+                <div class="mb-3">
+                    <label class="form-label">Report Type</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="basicStats" checked>
+                        <label class="form-check-label" for="basicStats">
+                            Basic Statistics
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="distributions" checked>
+                        <label class="form-check-label" for="distributions">
+                            Data Distributions
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="correlations" checked>
+                        <label class="form-check-label" for="correlations">
+                            Correlation Analysis
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="missingData" checked>
+                        <label class="form-check-label" for="missingData">
+                            Missing Data Analysis
+                        </label>
+                    </div>
+                </div>
+                
+                <button type="button" class="btn btn-success" onclick="generateEDAReport()" id="generateBtn" disabled>
+                    <i class="fas fa-chart-bar me-2"></i>Generate Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Information -->
+    <div class="col-12 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-info text-info me-2"></i>File Information
+                </h5>
+                
+                <div id="fileInfo">
+                    <p class="text-muted">Select a file to view information.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDA Results -->
+    <div class="col-12">
+        <div class="card tool-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-line text-warning me-2"></i>Analysis Results
+                    </h5>
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="downloadReport()" id="downloadBtn" disabled>
+                        <i class="fas fa-download me-2"></i>Download Report
+                    </button>
+                </div>
+                
+                <div id="edaResults">
+                    <p class="text-muted">EDA results will appear here after generating a report.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+let currentReportPath = null;
+
+// Load recent files on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadRecentFiles();
+});
+
+async function loadRecentFiles() {
+    try {
+        const response = await fetch('/api/ingestion/recent-files');
+        if (response.ok) {
+            const data = await response.json();
+            populateSourceFiles(data.files);
+        }
+    } catch (error) {
+        showAlert('Error loading recent files', 'danger');
+    }
+}
+
+function populateSourceFiles(files) {
+    const sourceFile = document.getElementById('sourceFile');
+    sourceFile.innerHTML = '<option value="">Select file...</option>';
+    
+    files.forEach(file => {
+        const option = document.createElement('option');
+        option.value = file.path;
+        option.textContent = file.filename;
+        sourceFile.appendChild(option);
+    });
+}
+
+async function loadFileInfo() {
+    const sourceFile = document.getElementById('sourceFile').value;
+    
+    if (!sourceFile) {
+        showAlert('Please select a source file', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(sourceFile)}`);
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayFileInfo(data);
+            document.getElementById('generateBtn').disabled = false;
+            showAlert('File information loaded successfully', 'success');
+        } else {
+            const error = await response.json();
+            showAlert(`Failed to load file info: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Error: ${error.message}`, 'danger');
+    }
+}
+
+function displayFileInfo(data) {
+    const fileInfo = document.getElementById('fileInfo');
+    
+    const infoHtml = `
+        <div class="row">
+            <div class="col-md-3">
+                <strong>Total Rows:</strong><br>
+                <span class="h5 text-primary">${data.total_rows.toLocaleString()}</span>
+            </div>
+            <div class="col-md-3">
+                <strong>Total Columns:</strong><br>
+                <span class="h5 text-success">${data.columns.length}</span>
+            </div>
+            <div class="col-md-3">
+                <strong>Memory Usage:</strong><br>
+                <span class="h5 text-warning">${(data.memory_usage / 1024).toFixed(1)} KB</span>
+            </div>
+            <div class="col-md-3">
+                <strong>File Size:</strong><br>
+                <span class="h5 text-info">${data.file_size ? (data.file_size / 1024).toFixed(1) + ' KB' : 'N/A'}</span>
+            </div>
+        </div>
+        
+        <hr>
+        
+        <div class="row">
+            <div class="col-12">
+                <strong>Columns:</strong><br>
+                <div class="mt-2">
+                    ${data.columns.map(col => `<span class="badge bg-secondary me-1 mb-1">${col}</span>`).join('')}
+                </div>
+            </div>
+        </div>
+        
+        ${data.sample_data && data.sample_data.length > 0 ? `
+            <hr>
+            <div class="row">
+                <div class="col-12">
+                    <strong>Sample Data (First 3 rows):</strong>
+                    <div class="table-responsive mt-2">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    ${data.columns.map(col => `<th>${col}</th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.sample_data.slice(0, 3).map(row => `
+                                    <tr>
+                                        ${Object.values(row).map(val => `<td>${val}</td>`).join('')}
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        ` : ''}
+    `;
+    
+    fileInfo.innerHTML = infoHtml;
+}
+
+async function generateEDAReport() {
+    const sourceFile = document.getElementById('sourceFile').value;
+    
+    if (!sourceFile) {
+        showAlert('Please select a source file', 'warning');
+        return;
+    }
+    
+    const options = {
+        basic_stats: document.getElementById('basicStats').checked,
+        distributions: document.getElementById('distributions').checked,
+        correlations: document.getElementById('correlations').checked,
+        missing_data: document.getElementById('missingData').checked
+    };
+    
+    try {
+        showAlert('Generating EDA report... This may take a moment.', 'info');
+        const generateBtn = document.getElementById('generateBtn');
+        generateBtn.disabled = true;
+        generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generating...';
+        
+        const formData = new FormData();
+        formData.append('source_file', sourceFile);
+        formData.append('options', JSON.stringify(options));
+        
+        const response = await fetch('/api/eda/generate-report', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayEDAResults(data);
+            currentReportPath = data.report_path;
+            document.getElementById('downloadBtn').disabled = false;
+            showAlert('EDA report generated successfully!', 'success');
+        } else {
+            const error = await response.json();
+            showAlert(`Failed to generate report: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Error: ${error.message}`, 'danger');
+    } finally {
+        const generateBtn = document.getElementById('generateBtn');
+        generateBtn.disabled = false;
+        generateBtn.innerHTML = '<i class="fas fa-chart-bar me-2"></i>Generate Report';
+    }
+}
+
+function displayEDAResults(data) {
+    const resultsContainer = document.getElementById('edaResults');
+    
+    let resultsHtml = `
+        <div class="alert alert-success">
+            <h6><i class="fas fa-check-circle me-2"></i>Report Generated Successfully</h6>
+            <p class="mb-0">
+                <strong>Report File:</strong> ${data.report_filename}<br>
+                <strong>Analysis Time:</strong> ${data.analysis_time || 'N/A'}<br>
+                <strong>Report Size:</strong> ${data.report_size || 'N/A'}
+            </p>
+        </div>
+    `;
+    
+    if (data.summary) {
+        resultsHtml += `
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-chart-pie me-2"></i>Summary Statistics</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        ${data.summary.numeric_columns ? `
+                            <div class="col-md-3">
+                                <strong>Numeric Columns:</strong><br>
+                                <span class="h5 text-primary">${data.summary.numeric_columns}</span>
+                            </div>
+                        ` : ''}
+                        ${data.summary.categorical_columns ? `
+                            <div class="col-md-3">
+                                <strong>Categorical Columns:</strong><br>
+                                <span class="h5 text-success">${data.summary.categorical_columns}</span>
+                            </div>
+                        ` : ''}
+                        ${data.summary.missing_values ? `
+                            <div class="col-md-3">
+                                <strong>Missing Values:</strong><br>
+                                <span class="h5 text-warning">${data.summary.missing_values}</span>
+                            </div>
+                        ` : ''}
+                        ${data.summary.duplicate_rows ? `
+                            <div class="col-md-3">
+                                <strong>Duplicate Rows:</strong><br>
+                                <span class="h5 text-danger">${data.summary.duplicate_rows}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    if (data.visualizations && data.visualizations.length > 0) {
+        resultsHtml += `
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-chart-bar me-2"></i>Generated Visualizations</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        ${data.visualizations.map(viz => `
+                            <div class="col-md-4 mb-3">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-chart-line fa-2x text-primary mb-2"></i>
+                                        <h6>${viz.name}</h6>
+                                        <p class="small text-muted">${viz.description}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    resultsHtml += `
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            The complete EDA report with all visualizations and detailed analysis is available for download.
+            Click the "Download Report" button above to get the full HTML report.
+        </div>
+    `;
+    
+    resultsContainer.innerHTML = resultsHtml;
+}
+
+async function downloadReport() {
+    if (!currentReportPath) {
+        showAlert('No report available for download', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/eda/download-report/${encodeURIComponent(currentReportPath)}`);
+        
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = currentReportPath.split('/').pop() || 'eda_report.html';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            showAlert('Report downloaded successfully!', 'success');
+        } else {
+            showAlert('Failed to download report', 'danger');
+        }
+    } catch (error) {
+        showAlert(`Download error: ${error.message}`, 'danger');
+    }
+}
+</script>
+{% endblock %} 

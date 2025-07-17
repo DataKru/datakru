@@ -1,0 +1,12 @@
+dataquality:
+  checks:
+  - check_name: completeness
+    columns:
+    - column1
+    - column2
+    expressions: []
+    values:
+    - 0.95
+  - check_name: row_count
+    max_rows: null
+    min_rows: 1

@@ -1,0 +1,28 @@
+{
+  "case_conversion": {
+    "product_name": {
+      "status": "success",
+      "message": "Converted to title case"
+    },
+    "category": {
+      "status": "success",
+      "message": "Converted to title case"
+    }
+  },
+  "trim_whitespace": {
+    "product_name": {
+      "status": "success",
+      "message": "Trimmed whitespace"
+    },
+    "category": {
+      "status": "success",
+      "message": "Trimmed whitespace"
+    }
+  },
+  "remove_special_chars": {
+    "product_name": {
+      "status": "success",
+      "message": "Removed special characters"
+    }
+  }
+}

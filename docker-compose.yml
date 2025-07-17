@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: dataengineering_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: dataengineering_db
+      MYSQL_USER: dataeng_user
+      MYSQL_PASSWORD: dataeng_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - dataeng_network
+
+  # FastAPI Application
+  app:
+    build: .
+    container_name: dataengineering_app
+    environment:
+      DATABASE_URL: mysql+pymysql://dataeng_user:dataeng_pass@mysql:3306/dataengineering_db
+      SECRET_KEY: your-super-secret-key-change-this-in-production
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./uploads:/app/uploads
+      - ./static:/app/static
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - dataeng_network
+    command: ["python", "main.py"]
+
+volumes:
+  mysql_data:
+
+networks:
+  dataeng_network:
+    driver: bridge 

@@ -1,0 +1,477 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Data Pipeline{% endblock %}
+
+{% block page_title %}Data Pipeline{% endblock %}
+{% block page_description %}Create and manage automated data processing pipelines with multiple stages and configurations.{% endblock %}
+
+{% block page_content %}
+<div class="row">
+    <!-- Pipeline Configuration -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-cogs text-primary me-2"></i>Pipeline Configuration
+                </h5>
+                <p class="card-text text-muted">Set up your data processing pipeline</p>
+                
+                <form id="pipelineForm">
+                    <div class="mb-3">
+                        <label for="pipelineName" class="form-label">Pipeline Name</label>
+                        <input type="text" class="form-control" id="pipelineName" placeholder="Enter pipeline name" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="sourceFile" class="form-label">Source File</label>
+                        <select class="form-select" id="sourceFile" required>
+                            <option value="">Select source file...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="schedule" class="form-label">Schedule</label>
+                        <select class="form-select" id="schedule">
+                            <option value="manual">Manual Execution</option>
+                            <option value="hourly">Every Hour</option>
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                        </select>
+                    </div>
+                    
+                    <button type="button" class="btn btn-primary" onclick="initializePipeline()">
+                        <i class="fas fa-play me-2"></i>Initialize Pipeline
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pipeline Stages -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-layer-group text-success me-2"></i>Pipeline Stages
+                </h5>
+                <p class="card-text text-muted">Add processing stages to your pipeline</p>
+                
+                <div id="pipelineStages">
+                    <p class="text-muted">Initialize pipeline to add stages.</p>
+                </div>
+                
+                <div class="dropdown">
+                    <button class="btn btn-outline-success dropdown-toggle btn-sm" type="button" id="addStageBtn" data-bs-toggle="dropdown" disabled>
+                        <i class="fas fa-plus me-2"></i>Add Stage
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="addStage('quality')">Data Quality Check</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="addStage('standardization')">Data Standardization</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="addStage('transformation')">Data Transformation</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="addStage('mapping')">Data Mapping</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="addStage('export')">Export Data</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pipeline Visualization -->
+    <div class="col-12 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-sitemap text-info me-2"></i>Pipeline Flow
+                </h5>
+                
+                <div id="pipelineVisualization">
+                    <div class="text-center py-5">
+                        <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Pipeline flow will be visualized here</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pipeline Execution -->
+    <div class="col-12">
+        <div class="card tool-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-play-circle text-warning me-2"></i>Pipeline Execution
+                    </h5>
+                    <div>
+                        <button type="button" class="btn btn-outline-info btn-sm me-2" onclick="validatePipeline()" id="validateBtn" disabled>
+                            <i class="fas fa-check me-2"></i>Validate
+                        </button>
+                        <button type="button" class="btn btn-warning btn-sm me-2" onclick="executePipeline()" id="executeBtn" disabled>
+                            <i class="fas fa-play me-2"></i>Execute
+                        </button>
+                        <button type="button" class="btn btn-success" onclick="savePipeline()" id="saveBtn" disabled>
+                            <i class="fas fa-save me-2"></i>Save Pipeline
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="executionResults">
+                    <p class="text-muted">Execution results will appear here.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+let pipelineStages = [];
+let currentPipeline = null;
+
+// Load recent files on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadRecentFiles();
+});
+
+async function loadRecentFiles() {
+    try {
+        const response = await fetch('/api/ingestion/recent-files');
+        if (response.ok) {
+            const data = await response.json();
+            populateSourceFiles(data.files);
+        }
+    } catch (error) {
+        showAlert('Error loading recent files', 'danger');
+    }
+}
+
+function populateSourceFiles(files) {
+    const sourceFile = document.getElementById('sourceFile');
+    sourceFile.innerHTML = '<option value="">Select source file...</option>';
+    
+    files.forEach(file => {
+        const option = document.createElement('option');
+        option.value = file.path;
+        option.textContent = file.filename;
+        sourceFile.appendChild(option);
+    });
+}
+
+async function initializePipeline() {
+    const pipelineName = document.getElementById('pipelineName').value;
+    const sourceFile = document.getElementById('sourceFile').value;
+    const schedule = document.getElementById('schedule').value;
+    
+    if (!pipelineName || !sourceFile) {
+        showAlert('Please provide pipeline name and source file', 'warning');
+        return;
+    }
+    
+    currentPipeline = {
+        name: pipelineName,
+        source_file: sourceFile,
+        schedule: schedule,
+        stages: []
+    };
+    
+    pipelineStages = [];
+    
+    // Enable controls
+    document.getElementById('addStageBtn').disabled = false;
+    document.getElementById('validateBtn').disabled = false;
+    document.getElementById('executeBtn').disabled = false;
+    document.getElementById('saveBtn').disabled = false;
+    
+    // Add initial ingestion stage
+    addStage('ingestion', true);
+    
+    showAlert('Pipeline initialized successfully', 'success');
+    updatePipelineVisualization();
+}
+
+function addStage(stageType, isInitial = false) {
+    const stageId = `stage_${Date.now()}`;
+    const stage = {
+        id: stageId,
+        type: stageType,
+        name: getStageDisplayName(stageType),
+        config: {}
+    };
+    
+    pipelineStages.push(stage);
+    currentPipeline.stages = pipelineStages;
+    
+    renderPipelineStages();
+    updatePipelineVisualization();
+    
+    if (!isInitial) {
+        showAlert(`${stage.name} stage added`, 'info');
+    }
+}
+
+function getStageDisplayName(stageType) {
+    const names = {
+        'ingestion': 'Data Ingestion',
+        'quality': 'Data Quality Check',
+        'standardization': 'Data Standardization',
+        'transformation': 'Data Transformation',
+        'mapping': 'Data Mapping',
+        'export': 'Export Data'
+    };
+    return names[stageType] || stageType;
+}
+
+function renderPipelineStages() {
+    const stagesContainer = document.getElementById('pipelineStages');
+    
+    let stagesHtml = '';
+    pipelineStages.forEach((stage, index) => {
+        stagesHtml += `
+            <div class="card mb-2" id="${stage.id}">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge bg-primary me-2">${index + 1}</span>
+                            <strong>${stage.name}</strong>
+                        </div>
+                        <div>
+                            ${stage.type !== 'ingestion' ? `
+                                <button class="btn btn-outline-secondary btn-sm me-1" onclick="configureStage('${stage.id}')">
+                                    <i class="fas fa-cog"></i>
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" onclick="removeStage('${stage.id}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            ` : '<span class="badge bg-success">Source</span>'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    stagesContainer.innerHTML = stagesHtml;
+}
+
+function removeStage(stageId) {
+    pipelineStages = pipelineStages.filter(stage => stage.id !== stageId);
+    currentPipeline.stages = pipelineStages;
+    renderPipelineStages();
+    updatePipelineVisualization();
+    showAlert('Stage removed', 'info');
+}
+
+function configureStage(stageId) {
+    const stage = pipelineStages.find(s => s.id === stageId);
+    if (!stage) return;
+    
+    // Simple configuration dialog
+    const config = prompt(`Configure ${stage.name}:\nEnter configuration (JSON format):`, 
+                         JSON.stringify(stage.config || {}, null, 2));
+    
+    if (config !== null) {
+        try {
+            stage.config = JSON.parse(config);
+            showAlert(`${stage.name} configured`, 'success');
+        } catch (e) {
+            showAlert('Invalid JSON configuration', 'danger');
+        }
+    }
+}
+
+function updatePipelineVisualization() {
+    const vizContainer = document.getElementById('pipelineVisualization');
+    
+    if (pipelineStages.length === 0) {
+        vizContainer.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+                <p class="text-muted">Pipeline flow will be visualized here</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let vizHtml = '<div class="d-flex justify-content-center align-items-center flex-wrap">';
+    
+    pipelineStages.forEach((stage, index) => {
+        const iconMap = {
+            'ingestion': 'fa-download',
+            'quality': 'fa-check-circle',
+            'standardization': 'fa-ruler',
+            'transformation': 'fa-exchange-alt',
+            'mapping': 'fa-map',
+            'export': 'fa-upload'
+        };
+        
+        const colorMap = {
+            'ingestion': 'primary',
+            'quality': 'warning',
+            'standardization': 'info',
+            'transformation': 'success',
+            'mapping': 'secondary',
+            'export': 'danger'
+        };
+        
+        vizHtml += `
+            <div class="text-center mx-2 my-2">
+                <div class="rounded-circle bg-${colorMap[stage.type]} text-white d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                    <i class="fas ${iconMap[stage.type]} fa-lg"></i>
+                </div>
+                <small class="d-block mt-1">${stage.name}</small>
+            </div>
+        `;
+        
+        if (index < pipelineStages.length - 1) {
+            vizHtml += `
+                <div class="text-center mx-2">
+                    <i class="fas fa-arrow-right fa-lg text-muted"></i>
+                </div>
+            `;
+        }
+    });
+    
+    vizHtml += '</div>';
+    vizContainer.innerHTML = vizHtml;
+}
+
+async function validatePipeline() {
+    if (!currentPipeline || pipelineStages.length === 0) {
+        showAlert('No pipeline to validate', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/pipeline/validate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(currentPipeline)
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showAlert('Pipeline validation successful', 'success');
+            displayValidationResults(result);
+        } else {
+            const error = await response.json();
+            showAlert(`Validation failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Validation error: ${error.message}`, 'danger');
+    }
+}
+
+async function executePipeline() {
+    if (!currentPipeline || pipelineStages.length === 0) {
+        showAlert('No pipeline to execute', 'warning');
+        return;
+    }
+    
+    try {
+        showAlert('Executing pipeline... This may take a moment.', 'info');
+        const executeBtn = document.getElementById('executeBtn');
+        executeBtn.disabled = true;
+        executeBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Executing...';
+        
+        const response = await fetch('/api/pipeline/execute', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(currentPipeline)
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showAlert('Pipeline executed successfully!', 'success');
+            displayExecutionResults(result);
+        } else {
+            const error = await response.json();
+            showAlert(`Execution failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Execution error: ${error.message}`, 'danger');
+    } finally {
+        const executeBtn = document.getElementById('executeBtn');
+        executeBtn.disabled = false;
+        executeBtn.innerHTML = '<i class="fas fa-play me-2"></i>Execute';
+    }
+}
+
+async function savePipeline() {
+    if (!currentPipeline) {
+        showAlert('No pipeline to save', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/pipeline/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(currentPipeline)
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showAlert('Pipeline saved successfully!', 'success');
+        } else {
+            const error = await response.json();
+            showAlert(`Save failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Save error: ${error.message}`, 'danger');
+    }
+}
+
+function displayValidationResults(result) {
+    const resultsContainer = document.getElementById('executionResults');
+    
+    const resultsHtml = `
+        <div class="alert alert-success">
+            <h6><i class="fas fa-check-circle me-2"></i>Validation Results</h6>
+            <p><strong>Status:</strong> ${result.status}</p>
+            <p><strong>Stages Validated:</strong> ${result.stages_validated || pipelineStages.length}</p>
+            ${result.warnings && result.warnings.length > 0 ? `
+                <p><strong>Warnings:</strong></p>
+                <ul>
+                    ${result.warnings.map(warning => `<li>${warning}</li>`).join('')}
+                </ul>
+            ` : ''}
+        </div>
+    `;
+    
+    resultsContainer.innerHTML = resultsHtml;
+}
+
+function displayExecutionResults(result) {
+    const resultsContainer = document.getElementById('executionResults');
+    
+    const resultsHtml = `
+        <div class="alert alert-success">
+            <h6><i class="fas fa-check-circle me-2"></i>Execution Results</h6>
+            <p><strong>Status:</strong> ${result.status}</p>
+            <p><strong>Execution Time:</strong> ${result.execution_time || 'N/A'}</p>
+            <p><strong>Records Processed:</strong> ${result.records_processed || 'N/A'}</p>
+            <p><strong>Output File:</strong> ${result.output_file || 'N/A'}</p>
+            ${result.stage_results && result.stage_results.length > 0 ? `
+                <hr>
+                <h6>Stage Results:</h6>
+                ${result.stage_results.map(stage => `
+                    <div class="mb-2">
+                        <strong>${stage.name}:</strong> ${stage.status}
+                        ${stage.details ? `<br><small class="text-muted">${stage.details}</small>` : ''}
+                    </div>
+                `).join('')}
+            ` : ''}
+        </div>
+    `;
+    
+    resultsContainer.innerHTML = resultsHtml;
+}
+</script>
+{% endblock %} 

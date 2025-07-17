@@ -1,0 +1,90 @@
+{
+  "pipeline_start_time": "2025-07-10 22:43:15",
+  "input_file": "uploads/test_data.csv",
+  "steps": [
+    {
+      "step_type": "data_quality",
+      "step_name": "Quality_Pipeline",
+      "start_time": "2025-07-10 22:43:15",
+      "status": "success",
+      "details": {
+        "completeness": {
+          "column1": {
+            "error": "Column 'column1' not found in DataFrame",
+            "passed": false
+          },
+          "column2": {
+            "error": "Column 'column2' not found in DataFrame",
+            "passed": false
+          }
+        },
+        "row_count": {
+          "row_count": 10,
+          "min_rows": 1,
+          "max_rows": null,
+          "passed": true
+        }
+      },
+      "end_time": "2025-07-10 22:43:15"
+    },
+    {
+      "step_type": "data_standardization",
+      "step_name": "Standardization_Pipeline",
+      "start_time": "2025-07-10 22:43:15",
+      "status": "success",
+      "details": {
+        "date_conversion": {
+          "date_column": {
+            "status": "error",
+            "message": "Column 'date_column' not found in DataFrame"
+          }
+        },
+        "case_conversion": {
+          "text_column": {
+            "status": "error",
+            "message": "Column 'text_column' not found in DataFrame"
+          }
+        }
+      },
+      "end_time": "2025-07-10 22:43:15"
+    },
+    {
+      "step_type": "data_mapping",
+      "step_name": "Mapping_Pipeline",
+      "start_time": "2025-07-10 22:43:15",
+      "status": "success",
+      "details": {
+        "convert_to_datatype": {
+          "column1_converted": {
+            "status": "error",
+            "message": "Source column 'column1' not found"
+          }
+        },
+        "simple_field_mapping": {
+          "new_name": {
+            "status": "error",
+            "message": "Source column 'old_name' not found"
+          }
+        }
+      },
+      "end_time": "2025-07-10 22:43:15"
+    },
+    {
+      "step_type": "data_transformation",
+      "step_name": "Transformation_Pipeline",
+      "start_time": "2025-07-10 22:43:15",
+      "status": "success",
+      "details": {
+        "sum_column": {
+          "error": "Columns not found: ['numeric_column1', 'numeric_column2']"
+        },
+        "column_average": {
+          "error": "Columns not found: ['numeric_column1', 'numeric_column2']"
+        }
+      },
+      "end_time": "2025-07-10 22:43:15"
+    }
+  ],
+  "output_file": "uploads/pipeline_output_20250710224315.csv",
+  "pipeline_end_time": "2025-07-10 22:43:15"
+}

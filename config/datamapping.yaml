@@ -1,0 +1,14 @@
+datamapping:
+  checks:
+  - check_name: convert_to_datatype
+    source_columns:
+    - column1
+    target_columns:
+    - column1_converted
+    target_data_types:
+    - int
+  - check_name: simple_field_mapping
+    source_columns:
+    - old_name
+    target_columns:
+    - new_name

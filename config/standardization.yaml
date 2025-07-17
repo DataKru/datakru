@@ -1,0 +1,10 @@
+datastandardization:
+  checks:
+  - check_name: date_conversion
+    columns:
+    - date_column
+    format: '%Y-%m-%d'
+  - case_type: upper
+    check_name: case_conversion
+    columns:
+    - text_column

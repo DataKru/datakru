@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Data Engineering Portal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
+            color: #1e3a8a;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
+            box-shadow: 0 2px 20px rgba(59, 130, 246, 0.3);
+        }
+        .dashboard-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+        }
+        .card-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+        }
+        .welcome-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-database me-2"></i>Data Engineering Portal
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/auth/dashboard">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Data Tools</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user-circle me-1"></i>{{ user.username }}
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/api/auth/me"><i class="fas fa-user me-2"></i>Profile</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/auth/logout"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Welcome Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card welcome-card">
+                    <div class="card-body p-4">
+                        <div class="row align-items-center">
+                            <div class="col-lg-8">
+                                <h2 class="card-title mb-2">
+                                    Welcome back, {{ user.full_name or user.username }}! 
+                                    <i class="fas fa-hand-wave ms-2"></i>
+                                </h2>
+                                <p class="card-text mb-0">
+                                    You're logged into the Data Engineering Portal. Access your tools and manage your data workflows.
+                                </p>
+                            </div>
+                            <div class="col-lg-4 text-end">
+                                <div class="d-inline-block p-3 bg-white bg-opacity-20 rounded-circle">
+                                    <i class="fas fa-chart-line fa-3x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Info Section -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="card-icon bg-primary me-3">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <h5 class="card-title mb-0">Profile Information</h5>
+                        </div>
+                        <ul class="list-unstyled">
+                            <li><strong>Username:</strong> {{ user.username }}</li>
+                            <li><strong>Email:</strong> {{ user.email }}</li>
+                            {% if user.full_name %}
+                            <li><strong>Full Name:</strong> {{ user.full_name }}</li>
+                            {% endif %}
+                            <li><strong>Account Status:</strong> 
+                                {% if user.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Inactive</span>
+                                {% endif %}
+                            </li>
+                            <li><strong>Member Since:</strong> {{ user.created_at.strftime('%B %d, %Y') }}</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="card-icon bg-success me-3">
+                                <i class="fas fa-tools"></i>
+                            </div>
+                            <h5 class="card-title mb-0">Quick Actions</h5>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <a href="/" class="btn btn-outline-primary">
+                                <i class="fas fa-upload me-2"></i>Data Ingestion
+                            </a>
+                            <a href="/" class="btn btn-outline-info">
+                                <i class="fas fa-chart-bar me-2"></i>Exploratory Data Analysis
+                            </a>
+                            <a href="/" class="btn btn-outline-warning">
+                                <i class="fas fa-check-circle me-2"></i>Data Quality Check
+                            </a>
+                            <a href="/" class="btn btn-outline-success">
+                                <i class="fas fa-exchange-alt me-2"></i>Data Transformation
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Tools Grid -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h4><i class="fas fa-tools me-2"></i>Available Data Tools</h4>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-4">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body text-center">
+                        <div class="card-icon bg-primary mx-auto mb-3">
+                            <i class="fas fa-upload"></i>
+                        </div>
+                        <h6 class="card-title">Data Ingestion</h6>
+                        <p class="card-text small text-muted">Upload and process your data files</p>
+                        <a href="/tools/ingestion" class="btn btn-primary btn-sm">Access Tool</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-4">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body text-center">
+                        <div class="card-icon bg-info mx-auto mb-3">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <h6 class="card-title">EDA Reports</h6>
+                        <p class="card-text small text-muted">Generate exploratory data analysis</p>
+                        <a href="/tools/eda" class="btn btn-info btn-sm">Access Tool</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-4">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body text-center">
+                        <div class="card-icon bg-warning mx-auto mb-3">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <h6 class="card-title">Data Quality</h6>
+                        <p class="card-text small text-muted">Validate and check data quality</p>
+                        <a href="/tools/quality" class="btn btn-warning btn-sm">Access Tool</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-4">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body text-center">
+                        <div class="card-icon bg-success mx-auto mb-3">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <h6 class="card-title">Transformation</h6>
+                        <p class="card-text small text-muted">Transform and process data</p>
+                        <a href="/tools/transformation" class="btn btn-success btn-sm">Access Tool</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function logout() {
+            // For JWT-based authentication, we just need to remove the token from client storage
+            // Since we're using form-based auth for now, we can redirect to login
+            if (confirm('Are you sure you want to logout?')) {
+                window.location.href = '/auth/login';
+            }
+        }
+    </script>
+</body>
+</html> 

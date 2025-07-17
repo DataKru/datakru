@@ -1,0 +1,61 @@
+{
+  "completeness": {
+    "product_name": {
+      "total_records": 12,
+      "missing_values_before": 1,
+      "missing_values_after": 1,
+      "completeness_ratio_before": 0.9166666666666666,
+      "completeness_ratio_after": 0.9166666666666666,
+      "threshold": 0.8,
+      "passed": true,
+      "actions_taken": [],
+      "cleaned": false
+    },
+    "price": {
+      "total_records": 12,
+      "missing_values_before": 1,
+      "missing_values_after": 1,
+      "completeness_ratio_before": 0.9166666666666666,
+      "completeness_ratio_after": 0.9166666666666666,
+      "threshold": 0.8,
+      "passed": true,
+      "actions_taken": [],
+      "cleaned": false
+    },
+    "quantity": {
+      "total_records": 12,
+      "missing_values_before": 1,
+      "missing_values_after": 1,
+      "completeness_ratio_before": 0.9166666666666666,
+      "completeness_ratio_after": 0.9166666666666666,
+      "threshold": 0.8,
+      "passed": true,
+      "actions_taken": [],
+      "cleaned": false
+    }
+  },
+  "uniqueness": {
+    "product_name": {
+      "total_records_before": 12,
+      "total_records_after": 11,
+      "unique_values_before": 10,
+      "unique_values_after": 10,
+      "duplicate_values_before": 2,
+      "duplicate_values_after": 1,
+      "uniqueness_ratio_after": 0.9090909090909091,
+      "actions_taken": [
+        "Removed 2 duplicate rows based on column 'product_name'"
+      ],
+      "cleaned": true
+    }
+  },
+  "row_count": {
+    "row_count_before": 11,
+    "row_count_after": 11,
+    "min_rows": 5,
+    "max_rows": 15,
+    "passed": true,
+    "actions_taken": [],
+    "cleaned": false
+  }
+}

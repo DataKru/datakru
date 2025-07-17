@@ -1,0 +1,14 @@
+{
+  "case_conversion": {
+    "name": {
+      "status": "success",
+      "message": "Converted to upper case"
+    }
+  },
+  "date_conversion": {
+    "hire_date": {
+      "status": "success",
+      "message": "Converted to format %Y-%m-%d"
+    }
+  }
+}

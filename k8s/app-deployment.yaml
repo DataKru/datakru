@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+  namespace: datakru
+  labels:
+    app: datakru-app
+    tier: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: datakru-app
+  template:
+    metadata:
+      labels:
+        app: datakru-app
+        tier: application
+    spec:
+      imagePullSecrets:
+      - name: datakru-registry-secret
+      containers:
+      - name: datakru-app
+        image: registry.digitalocean.com/datakru/datakru-app:v1.0.2
+        env:
+        - name: DATABASE_URL
+          value: "mysql+pymysql://$(MYSQL_USER):$(MYSQL_PASSWORD)@mysql-service:3306/$(MYSQL_DATABASE)"
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: username
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: password
+        - name: MYSQL_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: database
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: secret-key
+        - name: ENVIRONMENT
+          value: "production"
+        ports:
+        - containerPort: 8000
+          name: http
+        volumeMounts:
+        - name: uploads-storage
+          mountPath: /app/uploads
+        - name: static-storage
+          mountPath: /app/static
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "200m"
+      volumes:
+      - name: uploads-storage
+        persistentVolumeClaim:
+          claimName: app-uploads-pvc
+      - name: static-storage
+        persistentVolumeClaim:
+          claimName: app-uploads-pvc 

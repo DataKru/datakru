@@ -1,0 +1,18 @@
+{
+  "completeness": {
+    "column1": {
+      "error": "Column 'column1' not found in DataFrame",
+      "passed": false
+    },
+    "column2": {
+      "error": "Column 'column2' not found in DataFrame",
+      "passed": false
+    }
+  },
+  "row_count": {
+    "row_count": 10,
+    "min_rows": 1,
+    "max_rows": null,
+    "passed": true
+  }
+}

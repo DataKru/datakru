@@ -1,0 +1,35 @@
+{
+  "pipeline_start_time": "2025-07-11 22:21:24",
+  "input_file": "uploads/peaks.csv",
+  "steps": [
+    {
+      "step_type": "data_quality",
+      "step_name": "quality",
+      "start_time": "2025-07-11 22:21:24",
+      "status": "success",
+      "details": {
+        "row_count": {
+          "row_count": 480,
+          "min_rows": 1,
+          "max_rows": null,
+          "passed": true
+        }
+      },
+      "end_time": "2025-07-11 22:21:24"
+    },
+    {
+      "step_type": "data_transformation",
+      "step_name": "transformation",
+      "start_time": "2025-07-11 22:21:24",
+      "status": "success",
+      "details": {
+        "column_average": {
+          "error": "Columns not found: ['numeric_column1', 'numeric_column2']"
+        }
+      },
+      "end_time": "2025-07-11 22:21:24"
+    }
+  ],
+  "output_file": "output/pipeline_output_20250711222124.csv",
+  "pipeline_end_time": "2025-07-11 22:21:24"
+}

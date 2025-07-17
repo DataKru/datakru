@@ -1,0 +1,363 @@
+{% extends "tools/base.html" %}
+
+{% block page_description %}
+Upload files, ingest data from APIs, or connect to databases to begin your data engineering workflow.
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- File Upload Section -->
+    <div class="col-12 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-upload text-primary me-2"></i>File Upload
+                </h5>
+                <p class="card-text text-muted">Upload CSV, Excel, JSON, or Parquet files for processing</p>
+                
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                    <h6>Drag & Drop files here</h6>
+                    <p class="text-muted mb-3">or click to browse</p>
+                    <input type="file" id="fileInput" class="d-none" accept=".csv,.xlsx,.xls,.json,.parquet">
+                    <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+                        <i class="fas fa-folder-open me-2"></i>Choose File
+                    </button>
+                </div>
+                
+                <div id="progressContainer" class="mt-3"></div>
+                
+                <div id="fileInfo" class="mt-3" style="display: none;">
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-info-circle me-2"></i>File Information</h6>
+                        <div id="fileDetails"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Data Ingestion -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-globe text-success me-2"></i>API Data Ingestion
+                </h5>
+                <p class="card-text text-muted">Fetch data from external APIs</p>
+                
+                <form id="apiForm">
+                    <div class="mb-3">
+                        <label for="apiUrl" class="form-label">API URL</label>
+                        <input type="url" class="form-control" id="apiUrl" placeholder="https://api.example.com/data" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="apiHeaders" class="form-label">Headers (JSON format, optional)</label>
+                        <textarea class="form-control" id="apiHeaders" rows="3" placeholder='{"Authorization": "Bearer token", "Content-Type": "application/json"}'></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-download me-2"></i>Fetch Data
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Database Connection -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-database text-warning me-2"></i>Database Connection
+                </h5>
+                <p class="card-text text-muted">Connect to SQL databases</p>
+                
+                <form id="sqlForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="dbType" class="form-label">Database Type</label>
+                            <select class="form-select" id="dbType">
+                                <option value="postgresql">PostgreSQL</option>
+                                <option value="mysql">MySQL</option>
+                                <option value="mssql">SQL Server</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="dbHost" class="form-label">Host</label>
+                            <input type="text" class="form-control" id="dbHost" placeholder="localhost" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="dbPort" class="form-label">Port</label>
+                            <input type="number" class="form-control" id="dbPort" placeholder="5432" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="dbName" class="form-label">Database Name</label>
+                            <input type="text" class="form-control" id="dbName" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="dbUsername" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="dbUsername" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="dbPassword" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="dbPassword" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="sqlQuery" class="form-label">SQL Query</label>
+                        <textarea class="form-control" id="sqlQuery" rows="3" placeholder="SELECT * FROM table_name LIMIT 100" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-play me-2"></i>Execute Query
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Files -->
+    <div class="col-12">
+        <div class="card tool-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-history text-info me-2"></i>Recent Files
+                    </h5>
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadRecentFiles()">
+                        <i class="fas fa-refresh me-1"></i>Refresh
+                    </button>
+                </div>
+                
+                <div id="recentFilesContainer">
+                    <p class="text-muted">Loading recent files...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// File upload functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+
+    // Drag and drop functionality
+    uploadArea.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+
+    uploadArea.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+    });
+
+    uploadArea.addEventListener('drop', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFileUpload(files[0]);
+        }
+    });
+
+    // File input change
+    fileInput.addEventListener('change', function(e) {
+        if (e.target.files.length > 0) {
+            handleFileUpload(e.target.files[0]);
+        }
+    });
+
+    // Load recent files on page load
+    loadRecentFiles();
+});
+
+async function handleFileUpload(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        showProgress(20);
+        showAlert('Uploading file...', 'info');
+
+        const response = await fetch('/api/ingestion/upload-file', {
+            method: 'POST',
+            body: formData
+        });
+
+        showProgress(100);
+
+        if (response.ok) {
+            const result = await response.json();
+            showFileInfo(result);
+            showAlert('File uploaded successfully!', 'success');
+            loadRecentFiles(); // Refresh recent files
+        } else {
+            const error = await response.json();
+            showAlert(`Upload failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Upload error: ${error.message}`, 'danger');
+    } finally {
+        hideProgress();
+    }
+}
+
+function showFileInfo(info) {
+    const fileInfo = document.getElementById('fileInfo');
+    const fileDetails = document.getElementById('fileDetails');
+    
+    fileDetails.innerHTML = `
+        <strong>Filename:</strong> ${info.filename}<br>
+        <strong>Rows:</strong> ${info.rows.toLocaleString()}<br>
+        <strong>Columns:</strong> ${info.columns}<br>
+        <strong>Memory Usage:</strong> ${(info.memory_usage / 1024).toFixed(1)} KB<br>
+        <strong>Column Names:</strong> ${info.column_names.join(', ')}
+    `;
+    
+    fileInfo.style.display = 'block';
+}
+
+// API form submission
+document.getElementById('apiForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const apiUrl = document.getElementById('apiUrl').value;
+    const apiHeaders = document.getElementById('apiHeaders').value;
+    
+    const formData = new FormData();
+    formData.append('api_url', apiUrl);
+    if (apiHeaders.trim()) {
+        formData.append('headers', apiHeaders);
+    }
+    
+    try {
+        showAlert('Fetching data from API...', 'info');
+        
+        const response = await fetch('/api/ingestion/api-data', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showFileInfo(result);
+            showAlert('API data fetched successfully!', 'success');
+            loadRecentFiles();
+        } else {
+            const error = await response.json();
+            showAlert(`API fetch failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`API error: ${error.message}`, 'danger');
+    }
+});
+
+// SQL form submission
+document.getElementById('sqlForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData();
+    formData.append('db_type', document.getElementById('dbType').value);
+    formData.append('host', document.getElementById('dbHost').value);
+    formData.append('port', document.getElementById('dbPort').value);
+    formData.append('database', document.getElementById('dbName').value);
+    formData.append('username', document.getElementById('dbUsername').value);
+    formData.append('password', document.getElementById('dbPassword').value);
+    formData.append('query', document.getElementById('sqlQuery').value);
+    
+    try {
+        showAlert('Executing SQL query...', 'info');
+        
+        const response = await fetch('/api/ingestion/sql-data', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showFileInfo(result);
+            showAlert('SQL query executed successfully!', 'success');
+            loadRecentFiles();
+        } else {
+            const error = await response.json();
+            showAlert(`SQL execution failed: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`SQL error: ${error.message}`, 'danger');
+    }
+});
+
+// Load recent files
+async function loadRecentFiles() {
+    try {
+        const response = await fetch('/api/ingestion/recent-files');
+        if (response.ok) {
+            const data = await response.json();
+            displayRecentFiles(data.files);
+        } else {
+            document.getElementById('recentFilesContainer').innerHTML = 
+                '<p class="text-muted">Failed to load recent files</p>';
+        }
+    } catch (error) {
+        document.getElementById('recentFilesContainer').innerHTML = 
+            '<p class="text-muted">Error loading recent files</p>';
+    }
+}
+
+function displayRecentFiles(files) {
+    const container = document.getElementById('recentFilesContainer');
+    
+    if (files.length === 0) {
+        container.innerHTML = '<p class="text-muted">No recent files found</p>';
+        return;
+    }
+    
+    const filesList = files.slice(0, 5).map(file => {
+        const date = new Date(file.created_at * 1000).toLocaleString();
+        const size = (file.size / 1024).toFixed(1);
+        
+        return `
+            <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                <div>
+                    <strong>${file.filename}</strong><br>
+                    <small class="text-muted">Size: ${size} KB | Created: ${date}</small>
+                </div>
+                <div>
+                    <button class="btn btn-outline-primary btn-sm me-2" onclick="previewFile('${file.path}')">
+                        <i class="fas fa-eye me-1"></i>Preview
+                    </button>
+                    <a href="/tools/quality" class="btn btn-outline-success btn-sm">
+                        <i class="fas fa-arrow-right me-1"></i>Process
+                    </a>
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    container.innerHTML = filesList;
+}
+
+async function previewFile(filePath) {
+    try {
+        const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
+        if (response.ok) {
+            const data = await response.json();
+            // Show preview in a modal or expand in place
+            showAlert(`Preview: ${data.total_rows} rows, ${data.columns.length} columns`, 'info');
+        } else {
+            showAlert('Failed to preview file', 'warning');
+        }
+    } catch (error) {
+        showAlert('Error previewing file', 'danger');
+    }
+}
+</script>
+{% endblock %} 

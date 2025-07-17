@@ -1,0 +1,24 @@
+datapipeline:
+  Catlog: 'Yes'
+  pipelines:
+  - checks:
+    - completeness
+    - row_count
+    pipelinename: Quality_Pipeline
+    pipelinetype: data_quality
+  - checks:
+    - date_conversion
+    - case_conversion
+    pipelinename: Standardization_Pipeline
+    pipelinetype: data_standardization
+  - checks:
+    - convert_to_datatype
+    - simple_field_mapping
+    pipelinename: Mapping_Pipeline
+    pipelinetype: data_mapping
+  - checks:
+    - sum_column
+    - column_average
+    pipelinename: Transformation_Pipeline
+    pipelinetype: data_transformation
+  version: 0.0.1

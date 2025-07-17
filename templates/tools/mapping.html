@@ -1,0 +1,225 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Data Mapping{% endblock %}
+
+{% block page_title %}Data Mapping{% endblock %}
+{% block page_description %}Map and transform data columns according to business rules and schema definitions.{% endblock %}
+
+{% block page_content %}
+<div class="row">
+    <!-- Column Mapping Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-columns text-primary me-2"></i>Column Mapping
+                </h5>
+                <p class="card-text text-muted">Map source columns to target schema</p>
+                
+                <form id="mappingForm">
+                    <div class="mb-3">
+                        <label for="sourceFile" class="form-label">Source File</label>
+                        <select class="form-select" id="sourceFile" required>
+                            <option value="">Select source file...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="targetSchema" class="form-label">Target Schema</label>
+                        <select class="form-select" id="targetSchema" required>
+                            <option value="">Select target schema...</option>
+                            <option value="sales_schema">Sales Schema</option>
+                            <option value="customer_schema">Customer Schema</option>
+                            <option value="product_schema">Product Schema</option>
+                        </select>
+                    </div>
+                    
+                    <button type="button" class="btn btn-primary" onclick="loadMapping()">
+                        <i class="fas fa-map me-2"></i>Load Mapping
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mapping Rules Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-rules text-success me-2"></i>Mapping Rules
+                </h5>
+                <p class="card-text text-muted">Define transformation rules</p>
+                
+                <div id="mappingRules">
+                    <p class="text-muted">Select source file and target schema to configure mapping rules.</p>
+                </div>
+                
+                <button type="button" class="btn btn-success" onclick="applyMapping()" disabled id="applyBtn">
+                    <i class="fas fa-play me-2"></i>Apply Mapping
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schema Preview -->
+    <div class="col-12">
+        <div class="card tool-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-eye text-info me-2"></i>Schema Preview
+                </h5>
+                
+                <div id="schemaPreview">
+                    <p class="text-muted">Schema preview will appear here after loading mapping.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+// Load recent files on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadRecentFiles();
+});
+
+async function loadRecentFiles() {
+    try {
+        const response = await fetch('/api/ingestion/recent-files');
+        if (response.ok) {
+            const data = await response.json();
+            populateSourceFiles(data.files);
+        }
+    } catch (error) {
+        showAlert('Error loading recent files', 'danger');
+    }
+}
+
+function populateSourceFiles(files) {
+    const sourceFile = document.getElementById('sourceFile');
+    sourceFile.innerHTML = '<option value="">Select source file...</option>';
+    
+    files.forEach(file => {
+        const option = document.createElement('option');
+        option.value = file.path;
+        option.textContent = file.filename;
+        sourceFile.appendChild(option);
+    });
+}
+
+async function loadMapping() {
+    const sourceFile = document.getElementById('sourceFile').value;
+    const targetSchema = document.getElementById('targetSchema').value;
+    
+    if (!sourceFile || !targetSchema) {
+        showAlert('Please select both source file and target schema', 'warning');
+        return;
+    }
+    
+    try {
+        const formData = new FormData();
+        formData.append('source_file', sourceFile);
+        formData.append('target_schema', targetSchema);
+        
+        const response = await fetch('/api/mapping/load-mapping', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayMappingRules(data);
+            document.getElementById('applyBtn').disabled = false;
+            showAlert('Mapping loaded successfully', 'success');
+        } else {
+            const error = await response.json();
+            showAlert(`Failed to load mapping: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Error: ${error.message}`, 'danger');
+    }
+}
+
+function displayMappingRules(data) {
+    const rulesContainer = document.getElementById('mappingRules');
+    const previewContainer = document.getElementById('schemaPreview');
+    
+    // Display mapping rules
+    let rulesHtml = '<div class="mb-3">';
+    data.source_columns.forEach((col, index) => {
+        rulesHtml += `
+            <div class="row mb-2">
+                <div class="col-6">
+                    <input type="text" class="form-control" value="${col}" readonly>
+                </div>
+                <div class="col-6">
+                    <select class="form-select" id="target_${index}">
+                        <option value="">Select target column...</option>
+                        ${data.target_columns.map(tcol => `<option value="${tcol}">${tcol}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+        `;
+    });
+    rulesHtml += '</div>';
+    rulesContainer.innerHTML = rulesHtml;
+    
+    // Display schema preview
+    previewContainer.innerHTML = `
+        <div class="row">
+            <div class="col-6">
+                <h6>Source Schema</h6>
+                <ul class="list-group">
+                    ${data.source_columns.map(col => `<li class="list-group-item">${col}</li>`).join('')}
+                </ul>
+            </div>
+            <div class="col-6">
+                <h6>Target Schema</h6>
+                <ul class="list-group">
+                    ${data.target_columns.map(col => `<li class="list-group-item">${col}</li>`).join('')}
+                </ul>
+            </div>
+        </div>
+    `;
+}
+
+async function applyMapping() {
+    const sourceFile = document.getElementById('sourceFile').value;
+    const targetSchema = document.getElementById('targetSchema').value;
+    
+    // Collect mapping rules
+    const mappings = {};
+    const sourceColumns = document.querySelectorAll('[id^="target_"]');
+    sourceColumns.forEach((select, index) => {
+        if (select.value) {
+            mappings[`column_${index}`] = select.value;
+        }
+    });
+    
+    try {
+        const formData = new FormData();
+        formData.append('source_file', sourceFile);
+        formData.append('target_schema', targetSchema);
+        formData.append('mappings', JSON.stringify(mappings));
+        
+        const response = await fetch('/api/mapping/apply-mapping', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showAlert('Mapping applied successfully! File processed.', 'success');
+        } else {
+            const error = await response.json();
+            showAlert(`Failed to apply mapping: ${error.detail}`, 'danger');
+        }
+    } catch (error) {
+        showAlert(`Error: ${error.message}`, 'danger');
+    }
+}
+</script>
+{% endblock %} 

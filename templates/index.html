@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Engineering Portal</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+        }
+        .gradient-bg {
+            background: linear-gradient(90deg, rgba(18,18,18,0.9) 0%, rgba(18,18,18,0.7) 100%), url('/static/images/bg-pattern.svg');
+            background-size: cover;
+        }
+        .card {
+            background-color: rgba(30, 30, 30, 0.8);
+            border-radius: 0.75rem;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        .logo-text {
+            background: linear-gradient(90deg, #FF6B6B 0%, #FFD166 25%, #06D6A0 50%, #118AB2 75%, #073B4C 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #118AB2 0%, #06D6A0 100%);
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        .feature-icon {
+            font-size: 1.5rem;
+            margin-right: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="p-4 flex items-center justify-between">
+        <div class="flex items-center">
+            <svg class="w-10 h-10 mr-2" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M20 80L50 20L80 80L50 60L20 80Z" fill="url(#logo-gradient)" />
+                <defs>
+                    <linearGradient id="logo-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#FF6B6B" />
+                        <stop offset="50%" stop-color="#06D6A0" />
+                        <stop offset="100%" stop-color="#118AB2" />
+                    </linearGradient>
+                </defs>
+            </svg>
+            <h1 class="text-4xl font-bold logo-text">DataKru</h1>
+        </div>
+        <nav>
+            <ul class="flex space-x-6 items-center">
+                <li><a href="#" class="hover:text-blue-400 transition-colors">Home</a></li>
+                <li><a href="#" class="hover:text-blue-400 transition-colors">Documentation</a></li>
+                <li><a href="#" class="hover:text-blue-400 transition-colors">About</a></li>
+                <li><a href="/auth/login" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg transition-colors">Login</a></li>
+                <li><a href="/auth/register" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg transition-colors">Register</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Hero Section -->
+        <section class="gradient-bg rounded-xl p-8 mb-12 text-center">
+            <div class="flex justify-center mb-4">
+                <svg class="w-16 h-16" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="20" y="20" width="25" height="25" rx="5" fill="#118AB2" />
+                    <rect x="55" y="20" width="25" height="25" rx="5" fill="#06D6A0" />
+                    <rect x="20" y="55" width="25" height="25" rx="5" fill="#FFD166" />
+                    <rect x="55" y="55" width="25" height="25" rx="5" fill="#FF6B6B" />
+                </svg>
+            </div>
+            <h2 class="text-4xl font-bold mb-4">Welcome to DataKru - Your Data Engineering Partner</h2>
+            <p class="text-xl mb-8 max-w-3xl mx-auto">
+                Streamline your data lifecycle with DataKru, from ingestion to visualization, 
+                ensuring high-quality, ready-to-use data. Stay tuned for our upcoming features:
+                <ul>
+                    <li>Data Warehousing</li>
+                    <li>Machine Learning Integration</li>
+                    <li>Real-time Analytics</li>
+                </ul>
+            </p>
+        </section>
+
+        <!-- Features Grid -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+            <!-- Data Ingestion Card -->
+            <div class="card p-6 cursor-pointer" id="data-ingestion-card">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-download feature-icon text-blue-400"></i>
+                    <h3 class="text-xl font-semibold">Data Ingestion</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Import data from various sources including files, APIs, and databases.</p>
+                <button class="btn-primary px-4 py-2 rounded-lg w-full">
+                    <i class="fas fa-arrow-right mr-2"></i> Get Started
+                </button>
+            </div>
+
+            <!-- Data Quality Card -->
+            <div class="card p-6 cursor-pointer" id="data-quality-card">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-check-circle feature-icon text-green-400"></i>
+                    <h3 class="text-xl font-semibold">Data Quality</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Validate and ensure the quality of your data with automated checks.</p>
+                <button class="btn-primary px-4 py-2 rounded-lg w-full">
+                    <i class="fas fa-arrow-right mr-2"></i> Get Started
+                </button>
+            </div>
+
+            <!-- Data Visualization Card -->
+            <div class="card p-6 cursor-pointer" id="data-visualization-card">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-chart-bar feature-icon text-purple-400"></i>
+                    <h3 class="text-xl font-semibold">Data Visualization</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Create interactive visualizations to gain insights from your data.</p>
+                <button class="btn-primary px-4 py-2 rounded-lg w-full">
+                    <i class="fas fa-arrow-right mr-2"></i> Get Started
+                </button>
+            </div>
+        </section>
+
+        <!-- Coming Soon Features -->
+        <section class="mb-12">
+            <h2 class="text-2xl font-bold mb-6 text-center">Coming Soon Features</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Data Standardization -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-ruler feature-icon text-yellow-400"></i>
+                        <h3 class="text-lg font-semibold">Data Standardization</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Standardize data formats and structures across your organization.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Data Transformation -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-exchange-alt feature-icon text-blue-400"></i>
+                        <h3 class="text-lg font-semibold">Data Transformation</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Transform your data with powerful ETL capabilities and workflows.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Logging and Monitoring -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-heartbeat feature-icon text-red-400"></i>
+                        <h3 class="text-lg font-semibold">Logging and Monitoring</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Monitor data pipelines and track performance metrics in real-time.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Data Lineage -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-project-diagram feature-icon text-green-400"></i>
+                        <h3 class="text-lg font-semibold">Data Lineage</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Track data origins and transformations throughout its lifecycle.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Data Engineering AI Agent -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-robot feature-icon text-purple-400"></i>
+                        <h3 class="text-lg font-semibold">Data Engineering AI Agent</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">AI-powered assistance for data engineering tasks and optimizations.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- All in One -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-cube feature-icon text-indigo-400"></i>
+                        <h3 class="text-lg font-semibold">All in One</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Unified platform for all your data engineering needs in one place.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Data Orchestration -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-sitemap feature-icon text-orange-400"></i>
+                        <h3 class="text-lg font-semibold">Data Orchestration</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Orchestrate complex data workflows and pipeline dependencies.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+
+                <!-- Enhanced Visualization -->
+                <div class="card p-4 opacity-75">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-chart-line feature-icon text-teal-400"></i>
+                        <h3 class="text-lg font-semibold">Enhanced Visualization</h3>
+                    </div>
+                    <p class="text-gray-400 text-sm">Advanced visualization capabilities with interactive dashboards.</p>
+                    <span class="inline-block mt-2 text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Coming Soon</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal templates -->
+    <!-- Data Ingestion Modal -->
+    <div id="ingestion-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Data Ingestion</h2>
+                <button class="text-gray-400 hover:text-white" onclick="closeModal('ingestion-modal')">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Tabs -->
+            <div class="border-b border-gray-700 mb-6">
+                <ul class="flex flex-wrap -mb-px">
+                    <li class="mr-2">
+                        <button class="ingestion-tab inline-block p-4 border-b-2 border-blue-500 text-blue-500" 
+                                data-target="file-upload">File Upload</button>
+                    </li>
+                    <li class="mr-2">
+                        <button class="ingestion-tab inline-block p-4 border-b-2 border-transparent hover:text-gray-300" 
+                                data-target="api-connection">API Connection</button>
+                    </li>
+                    <li class="mr-2">
+                        <button class="ingestion-tab inline-block p-4 border-b-2 border-transparent hover:text-gray-300" 
+                                data-target="database-connection">Database Connection</button>
+                    </li>
+                </ul>
+            </div>
+            
+            <!-- Tab Content -->
+            <div id="file-upload" class="ingestion-content">
+                <div class="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center mb-6">
+                    <input type="file" id="file-input" class="hidden" accept=".csv,.xlsx,.xls,.parquet,.json">
+                    <label for="file-input" class="cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-blue-400 mb-4"></i>
+                        <p class="text-lg mb-2">Drag and drop your file here or click to browse</p>
+                        <p class="text-sm text-gray-400">Supported formats: CSV, Excel, Parquet, JSON</p>
+                    </label>
+                </div>
+                <div id="file-upload-progress" class="hidden">
+                    <div class="w-full bg-gray-700 rounded-full h-2.5 mb-4">
+                        <div class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <p class="text-sm text-gray-400 text-center">Uploading file...</p>
+                </div>
+            </div>
+            
+            <div id="api-connection" class="ingestion-content hidden">
+                <form id="api-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">API URL</label>
+                        <input type="url" id="api-url" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                               placeholder="https://api.example.com/data">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Headers (JSON)</label>
+                        <textarea id="api-headers" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" rows="3"
+                                  placeholder='{"Authorization": "Bearer token", "Content-Type": "application/json"}'></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary px-4 py-2 rounded-lg w-full">
+                        <i class="fas fa-plug mr-2"></i> Connect to API
+                    </button>
+                </form>
+            </div>
+            
+            <div id="database-connection" class="ingestion-content hidden">
+                <form id="db-form" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Database Type</label>
+                            <select id="db-type" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2">
+                                <option value="postgresql">PostgreSQL</option>
+                                <option value="mysql">MySQL</option>
+                                <option value="mssql">SQL Server</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Host</label>
+                            <input type="text" id="db-host" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                                   placeholder="localhost or IP address">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Port</label>
+                            <input type="number" id="db-port" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                                   placeholder="5432">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Database Name</label>
+                            <input type="text" id="db-name" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                                   placeholder="mydatabase">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Username</label>
+                            <input type="text" id="db-username" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                                   placeholder="username">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Password</label>
+                            <input type="password" id="db-password" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" 
+                                   placeholder="password">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">SQL Query</label>
+                        <textarea id="db-query" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2" rows="3"
+                                  placeholder="SELECT * FROM table LIMIT 1000"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary px-4 py-2 rounded-lg w-full">
+                        <i class="fas fa-database mr-2"></i> Connect to Database
+                    </button>
+                </form>
+            </div>
+            
+            <!-- Results Section -->
+            <div id="ingestion-results" class="mt-6 hidden">
+                <h3 class="text-xl font-semibold mb-4">Data Preview</h3>
+                <div class="bg-gray-900 p-4 rounded-lg mb-4">
+                    <div id="data-stats" class="grid grid-cols-3 gap-4 mb-4">
+                        <!-- Stats will be inserted here -->
+                    </div>
+                    <div id="data-preview" class="overflow-x-auto">
+                        <!-- Table will be inserted here -->
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <button id="proceed-to-eda" class="btn-primary px-4 py-2 rounded-lg">
+                        <i class="fas fa-chart-line mr-2"></i> Proceed to EDA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Data Quality Modal -->
+    <div id="quality-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Data Quality</h2>
+                <button class="text-gray-400 hover:text-white" onclick="closeModal('quality-modal')">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="quality-loading" class="text-center py-12">
+                <i class="fas fa-spinner fa-spin text-4xl text-blue-400 mb-4"></i>
+                <p class="text-lg">Analyzing data quality...</p>
+            </div>
+            
+            <div id="quality-results" class="hidden">
+                <!-- Missing Values -->
+                <div class="mb-6">
+                    <h3 class="text-xl font-semibold mb-2">Missing Values</h3>
+                    <div class="bg-gray-900 p-4 rounded-lg">
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <p class="text-sm text-gray-400">Total Missing Values</p>
+                                <p id="missing-total" class="text-2xl font-bold">0</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-400">Missing Values Percentage</p>
+                                <p id="missing-percentage" class="text-2xl font-bold">0%</p>
+                            </div>
+                        </div>
+                        <div id="missing-by-column" class="mt-4">
+                            <!-- Missing values by column will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Duplicates -->
+                <div class="mb-6">
+                    <h3 class="text-xl font-semibold mb-2">Duplicates</h3>
+                    <div class="bg-gray-900 p-4 rounded-lg">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-400">Total Duplicates</p>
+                                <p id="duplicates-total" class="text-2xl font-bold">0</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-400">Duplicates Percentage</p>
+                                <p id="duplicates-percentage" class="text-2xl font-bold">0%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Column Types -->
+                <div class="mb-6">
+                    <h3 class="text-xl font-semibold mb-2">Column Types</h3>
+                    <div class="bg-gray-900 p-4 rounded-lg">
+                        <div id="column-types" class="grid grid-cols-3 gap-4">
+                            <!-- Column types will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end">
+                    <button id="generate-report" class="btn-primary px-4 py-2 rounded-lg">
+                        <i class="fas fa-file-alt mr-2"></i> Generate Full Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Data Visualization Modal -->
+    <div id="visualization-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Data Visualization</h2>
+                <button class="text-gray-400 hover:text-white" onclick="closeModal('visualization-modal')">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="visualization-form" class="mb-6">
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Chart Type</label>
+                        <select id="chart-type" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2">
+                            <option value="histogram">Histogram</option>
+                            <option value="scatter">Scatter Plot</option>
+                            <option value="bar">Bar Chart</option>
+                            <option value="line">Line Chart</option>
+                            <option value="box">Box Plot</option>
+                            <option value="pie">Pie Chart</option>
+                            <option value="heatmap">Heatmap</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">X Axis</label>
+                        <select id="x-column" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2">
+                            <!-- Options will be dynamically populated -->
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Y Axis (optional)</label>
+                        <select id="y-column" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2">
+                            <option value="">None</option>
+                            <!-- Options will be dynamically populated -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Color By (optional)</label>
+                        <select id="color-column" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-2">
+                            <option value="">None</option>
+                            <!-- Options will be dynamically populated -->
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary px-4 py-2 rounded-lg w-full">
+                    <i class="fas fa-chart-bar mr-2"></i> Generate Visualization
+                </button>
+            </form>
+            
+            <div id="visualization-loading" class="text-center py-12 hidden">
+                <i class="fas fa-spinner fa-spin text-4xl text-blue-400 mb-4"></i>
+                <p class="text-lg">Generating visualization...</p>
+            </div>
+            
+            <div id="visualization-result" class="hidden">
+                <div class="bg-gray-900 p-4 rounded-lg">
+                    <iframe id="visualization-iframe" class="w-full h-96 border-0"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        // Global variables
+        let currentFilePath = null;
+        let columns = [];
+
+        // Modal handling
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // Card click handlers
+        document.getElementById('data-ingestion-card').addEventListener('click', function() {
+            openModal('ingestion-modal');
+        });
+
+        document.getElementById('data-quality-card').addEventListener('click', function() {
+            if (currentFilePath) {
+                openModal('quality-modal');
+                fetchDataQuality(currentFilePath);
+            } else {
+                alert('Please ingest data first');
+            }
+        });
+
+        document.getElementById('data-visualization-card').addEventListener('click', function() {
+            if (currentFilePath && columns.length > 0) {
+                openModal('visualization-modal');
+                populateColumnSelects();
+            } else {
+                alert('Please ingest data first');
+            }
+        });
+
+        // Tab handling for ingestion modal
+        const ingestionTabs = document.querySelectorAll('.ingestion-tab');
+        ingestionTabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                // Remove active class from all tabs
+                ingestionTabs.forEach(t => {
+                    t.classList.remove('border-blue-500', 'text-blue-500');
+                    t.classList.add('border-transparent');
+                });
+                
+                // Add active class to clicked tab
+                this.classList.add('border-blue-500', 'text-blue-500');
+                this.classList.remove('border-transparent');
+                
+                // Hide all content
+                document.querySelectorAll('.ingestion-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                
+                // Show selected content
+                document.getElementById(this.dataset.target).classList.remove('hidden');
+            });
+        });
+
+        // File upload handling
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.querySelector('label[for="file-input"]').parentElement;
+        
+        // Drag and drop functionality
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, highlight, false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, unhighlight, false);
+        });
+        
+        function highlight() {
+            dropZone.classList.add('border-blue-500');
+        }
+        
+        function unhighlight() {
+            dropZone.classList.remove('border-blue-500');
+        }
+        
+        dropZone.addEventListener('drop', handleDrop, false);
+        
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            fileInput.files = files;
+            handleFiles(files);
+        }
+        
+        fileInput.addEventListener('change', function() {
+            handleFiles(this.files);
+        });
+        
+        function handleFiles(files) {
+            if (files.length > 0) {
+                uploadFile(files[0]);
+            }
+        }
+        
+        function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Show progress
+            document.getElementById('file-upload-progress').classList.remove('hidden');
+            
+            // Upload file
+            axios.post('/api/ingestion/upload-file', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            })
+            .then(response => {
+                document.getElementById('file-upload-progress').classList.add('hidden');
+                handleIngestionResponse(response.data);
+            })
+            .catch(error => {
+                document.getElementById('file-upload-progress').classList.add('hidden');
+                alert('Error uploading file: ' + error.response?.data?.detail || error.message);
+            });
+        }
+
+        // API form handling
+        document.getElementById('api-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const apiUrl = document.getElementById('api-url').value;
+            const headers = document.getElementById('api-headers').value;
+            
+            if (!apiUrl) {
+                alert('Please enter an API URL');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('api_url', apiUrl);
+            if (headers) {
+                formData.append('headers', headers);
+            }
+            
+            axios.post('/api/ingestion/api-data', formData)
+            .then(response => {
+                handleIngestionResponse(response.data);
+            })
+            .catch(error => {
+                alert('Error connecting to API: ' + error.response?.data?.detail || error.message);
+            });
+        });
+
+        // Database form handling
+        document.getElementById('db-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const dbType = document.getElementById('db-type').value;
+            const host = document.getElementById('db-host').value;
+            const port = document.getElementById('db-port').value;
+            const database = document.getElementById('db-name').value;
+            const username = document.getElementById('db-username').value;
+            const password = document.getElementById('db-password').value;
+            const query = document.getElementById('db-query').value;
+            
+            if (!host || !port || !database || !username || !query) {
+                alert('Please fill in all required fields');
+                return;
+            }
+            
+            const data = {
+                db_type: dbType,
+                host: host,
+                port: parseInt(port),
+                database: database,
+                username: username,
+                password: password,
+                query: query
+            };
+            
+            axios.post('/api/ingestion/sql-data', data)
+            .then(response => {
+                handleIngestionResponse(response.data);
+            })
+            .catch(error => {
+                alert('Error connecting to database: ' + error.response?.data?.detail || error.message);
+            });
+        });
+
+        // Handle ingestion response
+        function handleIngestionResponse(data) {
+            currentFilePath = data.file_path;
+            columns = data.column_names;
+            
+            // Show results section
+            document.getElementById('ingestion-results').classList.remove('hidden');
+            
+            // Populate stats
+            const statsDiv = document.getElementById('data-stats');
+            statsDiv.innerHTML = `
+                <div>
+                    <p class="text-sm text-gray-400">Rows</p>
+                    <p class="text-2xl font-bold">${data.rows.toLocaleString()}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-400">Columns</p>
+                    <p class="text-2xl font-bold">${data.columns.toLocaleString()}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-400">Memory Usage</p>
+                    <p class="text-2xl font-bold">${formatBytes(data.memory_usage)}</p>
+                </div>
+            `;
+            
+            // Add event listener to EDA button
+            document.getElementById('proceed-to-eda').addEventListener('click', function() {
+                closeModal('ingestion-modal');
+                openModal('quality-modal');
+                fetchDataQuality(currentFilePath);
+            });
+        }
+
+        // Data quality handling
+        function fetchDataQuality(filePath) {
+            document.getElementById('quality-loading').classList.remove('hidden');
+            document.getElementById('quality-results').classList.add('hidden');
+            
+            axios.get(`/api/eda/data-quality?file_path=${filePath}`)
+            .then(response => {
+                document.getElementById('quality-loading').classList.add('hidden');
+                document.getElementById('quality-results').classList.remove('hidden');
+                
+                const data = response.data;
+                
+                // Update missing values
+                document.getElementById('missing-total').textContent = data.missing_values.total.toLocaleString();
+                document.getElementById('missing-percentage').textContent = data.missing_values.percentage.toFixed(2) + '%';
+                
+                // Update missing values by column
+                const missingByColumnDiv = document.getElementById('missing-by-column');
+                missingByColumnDiv.innerHTML = '';
+                
+                for (const [column, count] of Object.entries(data.missing_values.by_column)) {
+                    if (count > 0) {
+                        const percentage = (count / data.rows) * 100;
+                        missingByColumnDiv.innerHTML += `
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm">${column}</span>
+                                <div class="flex items-center">
+                                    <div class="w-32 bg-gray-700 rounded-full h-2 mr-2">
+                                        <div class="bg-red-500 h-2 rounded-full" style="width: ${percentage}%"></div>
+                                    </div>
+                                    <span class="text-sm">${count} (${percentage.toFixed(1)}%)</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+                
+                // Update duplicates
+                document.getElementById('duplicates-total').textContent = data.duplicates.total.toLocaleString();
+                document.getElementById('duplicates-percentage').textContent = data.duplicates.percentage.toFixed(2) + '%';
+                
+                // Update column types
+                const columnTypesDiv = document.getElementById('column-types');
+                columnTypesDiv.innerHTML = '';
+                
+                for (const [column, type] of Object.entries(data.column_types)) {
+                    columnTypesDiv.innerHTML += `
+                        <div>
+                            <p class="text-sm text-gray-400">${column}</p>
+                            <p class="font-semibold">${type}</p>
+                        </div>
+                    `;
+                }
+                
+                // Add event listener to generate report button
+                document.getElementById('generate-report').addEventListener('click', function() {
+                    generateEDAReport(currentFilePath);
+                });
+            })
+            .catch(error => {
+                document.getElementById('quality-loading').classList.add('hidden');
+                alert('Error analyzing data quality: ' + error.response?.data?.detail || error.message);
+            });
+        }
+
+        // Generate EDA report
+        function generateEDAReport(filePath) {
+            axios.post(`/api/eda/generate-report?file_path=${filePath}`)
+            .then(response => {
+                const reportUrl = response.data.report_path;
+                window.open(reportUrl, '_blank');
+            })
+            .catch(error => {
+                alert('Error generating report: ' + error.response?.data?.detail || error.message);
+            });
+        }
+
+        // Visualization handling
+        function populateColumnSelects() {
+            const xSelect = document.getElementById('x-column');
+            const ySelect = document.getElementById('y-column');
+            const colorSelect = document.getElementById('color-column');
+            
+            // Clear existing options
+            xSelect.innerHTML = '';
+            ySelect.innerHTML = '<option value="">None</option>';
+            colorSelect.innerHTML = '<option value="">None</option>';
+            
+            // Add options for each column
+            columns.forEach(column => {
+                xSelect.innerHTML += `<option value="${column}">${column}</option>`;
+                ySelect.innerHTML += `<option value="${column}">${column}</option>`;
+                colorSelect.innerHTML += `<option value="${column}">${column}</option>`;
+            });
+        }
+
+        // Visualization form handling
+        document.getElementById('visualization-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const chartType = document.getElementById('chart-type').value;
+            const xColumn = document.getElementById('x-column').value;
+            const yColumn = document.getElementById('y-column').value;
+            const colorColumn = document.getElementById('color-column').value;
+            
+            if (!xColumn) {
+                alert('Please select an X axis column');
+                return;
+            }
+            
+            document.getElementById('visualization-loading').classList.remove('hidden');
+            document.getElementById('visualization-result').classList.add('hidden');
+            
+            let url = `/api/eda/visualize?file_path=${currentFilePath}&chart_type=${chartType}&x_column=${xColumn}`;
+            if (yColumn) {
+                url += `&y_column=${yColumn}`;
+            }
+            if (colorColumn) {
+                url += `&color_column=${colorColumn}`;
+            }
+            
+            axios.get(url)
+            .then(response => {
+                document.getElementById('visualization-loading').classList.add('hidden');
+                document.getElementById('visualization-result').classList.remove('hidden');
+                
+                const iframe = document.getElementById('visualization-iframe');
+                iframe.src = response.data.visualization_path;
+            })
+            .catch(error => {
+                document.getElementById('visualization-loading').classList.add('hidden');
+                alert('Error generating visualization: ' + error.response?.data?.detail || error.message);
+            });
+        });
+
+        // Utility functions
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>

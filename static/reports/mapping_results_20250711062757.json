@@ -1,0 +1,14 @@
+{
+  "simple_field_mapping": {
+    "full_name": {
+      "status": "success",
+      "message": "Mapped from 'name' to 'full_name'"
+    }
+  },
+  "concatenate_columns": {
+    "department_id": {
+      "status": "success",
+      "message": "Concatenated ['department', 'id'] into 'department_id'"
+    }
+  }
+}

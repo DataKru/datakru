@@ -1,0 +1,8 @@
+{
+  "case_conversion": {
+    "fname": {
+      "status": "success",
+      "message": "Converted to upper case"
+    }
+  }
+}

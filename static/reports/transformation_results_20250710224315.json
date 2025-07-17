@@ -1,0 +1,11 @@
+{
+  "column_average": {
+    "age": 47.5,
+    "salary": 95000.0
+  },
+  "expression_column": {
+    "status": "success",
+    "message": "Created new column 'new_salary' using expression: salary * 1.1",
+    "new_column": "new_salary"
+  }
+}

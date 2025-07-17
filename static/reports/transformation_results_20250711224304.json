@@ -1,0 +1,19 @@
+{
+  "sum_column": {
+    "status": "success",
+    "message": "Created new column 'sum_of_price_quantity' with sum of ['price', 'quantity']",
+    "new_column": "sum_of_price_quantity",
+    "source_columns": [
+      "price",
+      "quantity"
+    ],
+    "rows_processed": 10
+  },
+  "expression_column": {
+    "status": "success",
+    "message": "Created new column 'total_value' using expression: price * quantity * (1 - discount)",
+    "new_column": "total_value",
+    "expression": "price * quantity * (1 - discount)",
+    "rows_processed": 10
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "completeness": {
+    "heightm": {
+      "total_records": 480,
+      "missing_values_before": 0,
+      "missing_values_after": 0,
+      "completeness_ratio_before": 1.0,
+      "completeness_ratio_after": 1.0,
+      "threshold": 0.95,
+      "passed": true,
+      "actions_taken": [],
+      "cleaned": false
+    }
+  }
+}

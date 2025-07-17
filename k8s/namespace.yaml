@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: datakru
+  labels:
+    name: datakru
+    app: dataengineering 

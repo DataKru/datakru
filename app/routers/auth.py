@@ -1,0 +1,218 @@
+from datetime import timedelta
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Form, Cookie, Response
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from typing import Optional
+from app.database import get_db
+from app.schemas.user import User, UserCreate, Token, UserLogin
+from app.services.auth import (
+    authenticate_user, 
+    create_access_token, 
+    create_user, 
+    get_user, 
+    get_user_by_email,
+    verify_token,
+    ACCESS_TOKEN_EXPIRE_MINUTES
+)
+from app.models.user import User as UserModel
+
+router = APIRouter()
+templates = Jinja2Templates(directory="templates")
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/token")
+
+async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    """Get current authenticated user"""
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    
+    token_data = verify_token(token)
+    if token_data is None or token_data.username is None:
+        raise credentials_exception
+    
+    user = get_user(db, username=token_data.username)
+    if user is None:
+        raise credentials_exception
+    
+    return user
+
+async def get_current_active_user(current_user: UserModel = Depends(get_current_user)):
+    """Get current active user"""
+    if current_user.is_active is False:
+        raise HTTPException(status_code=400, detail="Inactive user")
+    return current_user
+
+async def get_current_user_from_cookie(session_token: Optional[str] = Cookie(None), db: Session = Depends(get_db)):
+    """Get current user from session cookie for web interface"""
+    if not session_token:
+        return None
+    
+    token_data = verify_token(session_token)
+    if token_data is None or token_data.username is None:
+        return None
+    
+    user = get_user(db, username=token_data.username)
+    if user is None or user.is_active is False:
+        return None
+    
+    return user
+
+@router.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    """Display login page"""
+    return templates.TemplateResponse("auth/login.html", {"request": request})
+
+@router.get("/register", response_class=HTMLResponse)
+async def register_page(request: Request):
+    """Display registration page"""
+    return templates.TemplateResponse("auth/register.html", {"request": request})
+
+@router.post("/token", response_model=Token)
+async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    """API endpoint for token-based authentication"""
+    user = authenticate_user(db, form_data.username, form_data.password)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user.username}, expires_delta=access_token_expires
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@router.post("/login")
+async def login(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    """Form-based login"""
+    user = authenticate_user(db, username, password)
+    if not user:
+        return templates.TemplateResponse(
+            "auth/login.html", 
+            {"request": request, "error": "Invalid username or password"}
+        )
+    
+    # Create access token for session
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user.username}, expires_delta=access_token_expires
+    )
+    
+    # Create redirect response with session cookie
+    response = RedirectResponse(url="/auth/dashboard", status_code=status.HTTP_302_FOUND)
+    response.set_cookie(
+        key="session_token",
+        value=access_token,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert to seconds
+        httponly=True,  # Prevent JavaScript access
+        secure=False,   # Set to True in production with HTTPS
+        samesite="lax"  # CSRF protection
+    )
+    
+    return response
+
+@router.post("/register")
+async def register(
+    request: Request,
+    username: str = Form(...),
+    email: str = Form(...),
+    password: str = Form(...),
+    confirm_password: str = Form(...),
+    full_name: str = Form(None),
+    db: Session = Depends(get_db)
+):
+    """Form-based registration"""
+    # Validation
+    if password != confirm_password:
+        return templates.TemplateResponse(
+            "auth/register.html", 
+            {"request": request, "error": "Passwords do not match"}
+        )
+    
+    # Check if user already exists
+    if get_user(db, username):
+        return templates.TemplateResponse(
+            "auth/register.html", 
+            {"request": request, "error": "Username already exists"}
+        )
+    
+    if get_user_by_email(db, email):
+        return templates.TemplateResponse(
+            "auth/register.html", 
+            {"request": request, "error": "Email already registered"}
+        )
+    
+    try:
+        # Create user
+        user = create_user(db, username, email, password, full_name or "")
+        return RedirectResponse(url="/auth/login?message=Registration successful", status_code=status.HTTP_302_FOUND)
+    except Exception as e:
+        return templates.TemplateResponse(
+            "auth/register.html", 
+            {"request": request, "error": f"Registration failed: {str(e)}"}
+        )
+
+@router.post("/api/register", response_model=User)
+async def api_register(user: UserCreate, db: Session = Depends(get_db)):
+    """API endpoint for user registration"""
+    # Check if user already exists
+    if get_user(db, user.username):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username already registered"
+        )
+    
+    if get_user_by_email(db, user.email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered"
+        )
+    
+    try:
+        db_user = create_user(db, user.username, user.email, user.password, user.full_name)
+        return db_user
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Registration failed: {str(e)}"
+        )
+
+@router.get("/me", response_model=User)
+async def read_users_me(current_user: UserModel = Depends(get_current_active_user)):
+    """Get current user profile"""
+    return current_user
+
+@router.get("/dashboard", response_class=HTMLResponse)
+async def dashboard(request: Request, current_user: UserModel = Depends(get_current_user_from_cookie)):
+    """Protected dashboard page"""
+    if not current_user:
+        # Redirect to login if not authenticated
+        return RedirectResponse(url="/auth/login?message=Please log in to access the dashboard", status_code=status.HTTP_302_FOUND)
+    
+    return templates.TemplateResponse(
+        "auth/dashboard.html", 
+        {"request": request, "user": current_user}
+    )
+
+@router.post("/logout")
+async def logout():
+    """Logout (for API, client should discard token)"""
+    return {"message": "Successfully logged out"}
+
+@router.get("/logout")
+async def logout_web():
+    """Web logout - clear session cookie and redirect"""
+    response = RedirectResponse(url="/auth/login?message=Successfully logged out", status_code=status.HTTP_302_FOUND)
+    response.delete_cookie(key="session_token")
+    return response 
