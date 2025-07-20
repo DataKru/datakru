@@ -1,362 +1,593 @@
 {% extends "tools/base.html" %}
 
-{% block title %}Data Transformation{% endblock %}
+{% block page_description %}
+Transform your data with mathematical operations, aggregations, and custom expressions to derive new insights.
+{% endblock %}
 
-{% block page_title %}Data Transformation{% endblock %}
-{% block page_description %}Transform and manipulate data using mathematical operations, aggregations, and custom functions.{% endblock %}
-
-{% block page_content %}
+{% block content %}
 <div class="row">
-    <!-- File Selection -->
-    <div class="col-md-6 mb-4">
+    <div class="col-12 mb-4">
         <div class="card tool-card">
             <div class="card-body">
                 <h5 class="card-title">
-                    <i class="fas fa-file-alt text-primary me-2"></i>Select Data File
+                    <i class="fas fa-chart-line text-success me-2"></i>Data Transformation
                 </h5>
-                <p class="card-text text-muted">Choose a file to transform</p>
+                <p class="card-text text-muted">Transform your data with mathematical operations, aggregations, and custom expressions</p>
                 
-                <div class="mb-3">
-                    <label for="sourceFile" class="form-label">Source File</label>
-                    <select class="form-select" id="sourceFile" required>
-                        <option value="">Select file...</option>
+                <!-- File Selection -->
+                <div class="mb-4">
+                    <label for="fileSelect" class="form-label">Select File to Transform:</label>
+                    <select id="fileSelect" class="form-select">
+                        <option value="">Choose a file...</option>
                     </select>
                 </div>
-                
-                <button type="button" class="btn btn-primary" onclick="loadFileColumns()">
-                    <i class="fas fa-columns me-2"></i>Load Columns
-                </button>
-            </div>
-        </div>
-    </div>
 
-    <!-- Transformation Rules -->
-    <div class="col-md-6 mb-4">
-        <div class="card tool-card">
-            <div class="card-body">
-                <h5 class="card-title">
-                    <i class="fas fa-cogs text-success me-2"></i>Transformation Rules
-                </h5>
-                <p class="card-text text-muted">Add transformation operations</p>
-                
-                <div id="transformationRules">
-                    <p class="text-muted">Select a file to add transformation rules.</p>
-                </div>
-                
-                <button type="button" class="btn btn-outline-success btn-sm" onclick="addTransformationRule()" id="addRuleBtn" disabled>
-                    <i class="fas fa-plus me-2"></i>Add Rule
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Available Columns -->
-    <div class="col-12 mb-4">
-        <div class="card tool-card">
-            <div class="card-body">
-                <h5 class="card-title">
-                    <i class="fas fa-list text-info me-2"></i>Available Columns
-                </h5>
-                
-                <div id="columnsPreview">
-                    <p class="text-muted">File columns will appear here after loading.</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Transformation Preview -->
-    <div class="col-12 mb-4">
-        <div class="card tool-card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-eye text-warning me-2"></i>Transformation Preview
-                    </h5>
-                    <div>
-                        <button type="button" class="btn btn-warning btn-sm me-2" onclick="previewTransformation()" id="previewBtn" disabled>
-                            <i class="fas fa-eye me-2"></i>Preview
-                        </button>
-                        <button type="button" class="btn btn-success" onclick="applyTransformation()" id="applyBtn" disabled>
-                            <i class="fas fa-play me-2"></i>Apply Transformation
-                        </button>
+                <!-- Data Preview Section -->
+                <div id="dataPreview" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-eye me-2"></i>Data Preview (First 5 Rows)</h6>
+                    <div class="table-responsive">
+                        <table id="previewTable" class="table table-sm table-bordered">
+                            <thead class="table-light">
+                                <tr id="previewHeaders"></tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Total rows: <span id="totalRows">0</span> | Total columns: <span id="totalColumns">0</span></small>
                     </div>
                 </div>
-                
-                <div id="transformationPreview">
-                    <p class="text-muted">Transformation preview will appear here.</p>
+
+                <!-- Transformation Rules Configuration -->
+                <div id="transformationConfig" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-cogs me-2"></i>Transformation Rules</h6>
+                    
+                    <!-- Statistical Operations -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Statistical Operations</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="sumCheck">
+                                        <label class="form-check-label" for="sumCheck">
+                                            <i class="fas fa-plus me-2"></i>Sum Columns
+                                        </label>
+                                    </div>
+                                    <select id="sumColumns" class="form-select mt-2" multiple size="3" style="display: none;">
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="minCheck">
+                                        <label class="form-check-label" for="minCheck">
+                                            <i class="fas fa-arrow-down me-2"></i>Minimum
+                                        </label>
+                                    </div>
+                                    <select id="minColumns" class="form-select mt-2" multiple size="3" style="display: none;">
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="maxCheck">
+                                        <label class="form-check-label" for="maxCheck">
+                                            <i class="fas fa-arrow-up me-2"></i>Maximum
+                                        </label>
+                                    </div>
+                                    <select id="maxColumns" class="form-select mt-2" multiple size="3" style="display: none;">
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="avgCheck">
+                                        <label class="form-check-label" for="avgCheck">
+                                            <i class="fas fa-divide me-2"></i>Average
+                                        </label>
+                                    </div>
+                                    <select id="avgColumns" class="form-select mt-2" multiple size="3" style="display: none;">
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="stddevCheck">
+                                        <label class="form-check-label" for="stddevCheck">
+                                            <i class="fas fa-chart-bar me-2"></i>Standard Deviation
+                                        </label>
+                                    </div>
+                                    <select id="stddevColumns" class="form-select mt-2" multiple size="3" style="display: none;">
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Expression -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="expressionCheck">
+                                <label class="form-check-label" for="expressionCheck">
+                                    <i class="fas fa-code me-2"></i>Custom Expression
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="expressionConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <label class="form-label">Expression:</label>
+                                    <input type="text" id="customExpression" class="form-control" placeholder="Example: column1 + column2 * 2">
+                                    <small class="text-muted">Use column names and mathematical operators (+, -, *, /, **)</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">New Column Name:</label>
+                                    <input type="text" id="newColumnName" class="form-control" placeholder="result_column">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex gap-2 mb-4">
+                    <button id="previewData" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-2"></i>Preview Data
+                    </button>
+                    <button id="runTransformation" class="btn btn-primary" disabled>
+                        <i class="fas fa-play me-2"></i>Run Transformation
+                    </button>
+                    <button id="loadConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-cog me-2"></i>Load Configuration
+                    </button>
+                    <button id="saveConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-save me-2"></i>Save Configuration
+                    </button>
+                </div>
+
+                <!-- Results Section -->
+                <div id="transformationResults" class="mt-4" style="display: none;">
+                    <h6>Transformation Results</h6>
+                    <div id="resultsContent"></div>
+                    
+                    <!-- Transformed Data Preview -->
+                    <div id="transformedDataPreview" class="mt-4" style="display: none;">
+                        <h6><i class="fas fa-eye me-2"></i>Transformed Data Preview</h6>
+                        <div class="table-responsive">
+                            <table id="transformedPreviewTable" class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr id="transformedPreviewHeaders"></tr>
+                                </thead>
+                                <tbody id="transformedPreviewBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-2">
+                            <small class="text-muted">Transformed rows: <span id="transformedRows">0</span> | Transformed columns: <span id="transformedColumns">0</span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loadingSpinner" class="text-center" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Running transformation...</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
 
-{% block page_scripts %}
 <script>
-let transformationRuleCount = 0;
-let availableColumns = [];
-
-// Load recent files on page load
 document.addEventListener('DOMContentLoaded', function() {
-    loadRecentFiles();
-});
+    const fileSelect = document.getElementById('fileSelect');
+    const previewData = document.getElementById('previewData');
+    const runTransformation = document.getElementById('runTransformation');
+    const loadConfig = document.getElementById('loadConfig');
+    const saveConfig = document.getElementById('saveConfig');
+    const transformationResults = document.getElementById('transformationResults');
+    const resultsContent = document.getElementById('resultsContent');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const dataPreview = document.getElementById('dataPreview');
+    const transformationConfig = document.getElementById('transformationConfig');
+    const transformedDataPreview = document.getElementById('transformedDataPreview');
 
-async function loadRecentFiles() {
-    try {
-        const response = await fetch('/api/ingestion/recent-files');
-        if (response.ok) {
+    let currentFileData = null;
+
+    // Load available files
+    async function loadFiles() {
+        try {
+            const response = await fetch('/api/ingestion/recent-files');
             const data = await response.json();
-            populateSourceFiles(data.files);
-        }
-    } catch (error) {
-        showAlert('Error loading recent files', 'danger');
-    }
-}
-
-function populateSourceFiles(files) {
-    const sourceFile = document.getElementById('sourceFile');
-    sourceFile.innerHTML = '<option value="">Select file...</option>';
-    
-    files.forEach(file => {
-        const option = document.createElement('option');
-        option.value = file.path;
-        option.textContent = file.filename;
-        sourceFile.appendChild(option);
-    });
-}
-
-async function loadFileColumns() {
-    const sourceFile = document.getElementById('sourceFile').value;
-    
-    if (!sourceFile) {
-        showAlert('Please select a source file', 'warning');
-        return;
-    }
-    
-    try {
-        const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(sourceFile)}`);
-        
-        if (response.ok) {
-            const data = await response.json();
-            availableColumns = data.columns;
-            displayColumns(data.columns);
-            enableTransformationControls();
-            showAlert('File columns loaded successfully', 'success');
-        } else {
-            const error = await response.json();
-            showAlert(`Failed to load columns: ${error.detail}`, 'danger');
-        }
-    } catch (error) {
-        showAlert(`Error: ${error.message}`, 'danger');
-    }
-}
-
-function displayColumns(columns) {
-    const columnsPreview = document.getElementById('columnsPreview');
-    
-    let columnsHtml = '<div class="row">';
-    columns.forEach((col, index) => {
-        columnsHtml += `
-            <div class="col-md-3 mb-2">
-                <span class="badge bg-primary">${col}</span>
-            </div>
-        `;
-    });
-    columnsHtml += '</div>';
-    
-    columnsPreview.innerHTML = columnsHtml;
-}
-
-function enableTransformationControls() {
-    document.getElementById('addRuleBtn').disabled = false;
-    document.getElementById('previewBtn').disabled = false;
-    document.getElementById('applyBtn').disabled = false;
-    
-    // Initialize with one transformation rule
-    addTransformationRule();
-}
-
-function addTransformationRule() {
-    transformationRuleCount++;
-    const rulesContainer = document.getElementById('transformationRules');
-    
-    if (transformationRuleCount === 1) {
-        rulesContainer.innerHTML = '';
-    }
-    
-    const ruleHtml = `
-        <div class="card mb-3" id="rule_${transformationRuleCount}">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="mb-0">Transformation Rule #${transformationRuleCount}</h6>
-                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeTransformationRule(${transformationRuleCount})">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-                
-                <div class="row">
-                    <div class="col-md-4 mb-2">
-                        <label class="form-label">Operation</label>
-                        <select class="form-select" id="operation_${transformationRuleCount}">
-                            <option value="multiply">Multiply</option>
-                            <option value="divide">Divide</option>
-                            <option value="add">Add</option>
-                            <option value="subtract">Subtract</option>
-                            <option value="round">Round</option>
-                            <option value="uppercase">Uppercase</option>
-                            <option value="lowercase">Lowercase</option>
-                            <option value="trim">Trim</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4 mb-2">
-                        <label class="form-label">Column</label>
-                        <select class="form-select" id="column_${transformationRuleCount}">
-                            ${availableColumns.map(col => `<option value="${col}">${col}</option>`).join('')}
-                        </select>
-                    </div>
-                    <div class="col-md-4 mb-2">
-                        <label class="form-label">Value</label>
-                        <input type="text" class="form-control" id="value_${transformationRuleCount}" placeholder="Enter value">
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-    
-    rulesContainer.innerHTML += ruleHtml;
-}
-
-function removeTransformationRule(ruleId) {
-    const rule = document.getElementById(`rule_${ruleId}`);
-    if (rule) {
-        rule.remove();
-    }
-}
-
-async function previewTransformation() {
-    const rules = collectTransformationRules();
-    const sourceFile = document.getElementById('sourceFile').value;
-    
-    if (rules.length === 0) {
-        showAlert('Please add at least one transformation rule', 'warning');
-        return;
-    }
-    
-    try {
-        const formData = new FormData();
-        formData.append('source_file', sourceFile);
-        formData.append('transformation_rules', JSON.stringify(rules));
-        formData.append('preview_only', 'true');
-        
-        const response = await fetch('/api/transformation/apply-transformation', {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (response.ok) {
-            const data = await response.json();
-            displayTransformationPreview(data);
-            showAlert('Transformation preview generated', 'success');
-        } else {
-            const error = await response.json();
-            showAlert(`Preview failed: ${error.detail}`, 'danger');
-        }
-    } catch (error) {
-        showAlert(`Error: ${error.message}`, 'danger');
-    }
-}
-
-async function applyTransformation() {
-    const rules = collectTransformationRules();
-    const sourceFile = document.getElementById('sourceFile').value;
-    
-    if (rules.length === 0) {
-        showAlert('Please add at least one transformation rule', 'warning');
-        return;
-    }
-    
-    try {
-        const formData = new FormData();
-        formData.append('source_file', sourceFile);
-        formData.append('transformation_rules', JSON.stringify(rules));
-        
-        const response = await fetch('/api/transformation/apply-transformation', {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (response.ok) {
-            const result = await response.json();
-            showAlert('Transformation applied successfully! File has been processed.', 'success');
-            // Optionally refresh the file list
-            loadRecentFiles();
-        } else {
-            const error = await response.json();
-            showAlert(`Transformation failed: ${error.detail}`, 'danger');
-        }
-    } catch (error) {
-        showAlert(`Error: ${error.message}`, 'danger');
-    }
-}
-
-function collectTransformationRules() {
-    const rules = [];
-    const ruleElements = document.querySelectorAll('[id^="rule_"]');
-    
-    ruleElements.forEach(rule => {
-        const ruleId = rule.id.split('_')[1];
-        const operation = document.getElementById(`operation_${ruleId}`).value;
-        const column = document.getElementById(`column_${ruleId}`).value;
-        const value = document.getElementById(`value_${ruleId}`).value;
-        
-        if (operation && column) {
-            rules.push({
-                operation,
-                column,
-                value: value || null
+            
+            fileSelect.innerHTML = '<option value="">Choose a file...</option>';
+            data.files.forEach(file => {
+                const option = document.createElement('option');
+                option.value = file.path;
+                option.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                fileSelect.appendChild(option);
             });
+        } catch (error) {
+            console.error('Error loading files:', error);
+        }
+    }
+
+    // Enable/disable buttons based on file selection
+    fileSelect.addEventListener('change', function() {
+        const hasFile = this.value;
+        previewData.disabled = !hasFile;
+        runTransformation.disabled = !hasFile;
+        
+        if (!hasFile) {
+            dataPreview.style.display = 'none';
+            transformationConfig.style.display = 'none';
         }
     });
-    
-    return rules;
-}
 
-function displayTransformationPreview(data) {
-    const previewContainer = document.getElementById('transformationPreview');
-    
-    let previewHtml = `
-        <div class="alert alert-info">
-            <h6><i class="fas fa-info-circle me-2"></i>Preview Results</h6>
-            <p><strong>Original Rows:</strong> ${data.original_rows}</p>
-            <p><strong>Transformed Rows:</strong> ${data.transformed_rows}</p>
-            <p><strong>Rules Applied:</strong> ${data.rules_applied}</p>
-        </div>
-    `;
-    
-    if (data.sample_data && data.sample_data.length > 0) {
-        previewHtml += `
-            <h6>Sample Transformed Data (First 5 rows):</h6>
-            <div class="table-responsive">
-                <table class="table table-sm">
-                    <thead>
-                        <tr>
-                            ${Object.keys(data.sample_data[0]).map(col => `<th>${col}</th>`).join('')}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${data.sample_data.slice(0, 5).map(row => `
-                            <tr>
-                                ${Object.values(row).map(val => `<td>${val}</td>`).join('')}
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
+    // Preview data
+    previewData.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        dataPreview.style.display = 'none';
+
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(fileSelect.value)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayDataPreview(data);
+                currentFileData = data;
+            } else {
+                throw new Error(data.detail || 'Failed to preview data');
+            }
+        } catch (error) {
+            console.error('Error previewing data:', error);
+            alert('Error previewing data: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Display data preview
+    function displayDataPreview(data) {
+        dataPreview.style.display = 'block';
+        transformationConfig.style.display = 'block';
+
+        // Update file info
+        document.getElementById('totalRows').textContent = data.total_rows;
+        document.getElementById('totalColumns').textContent = data.columns.length;
+
+        // Display preview table
+        const headers = document.getElementById('previewHeaders');
+        const body = document.getElementById('previewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+
+        // Populate column dropdowns
+        populateColumnDropdowns(data.columns);
+    }
+
+    // Populate column dropdowns
+    function populateColumnDropdowns(columns) {
+        const dropdowns = ['sumColumns', 'minColumns', 'maxColumns', 'avgColumns', 'stddevColumns'];
+        
+        dropdowns.forEach(dropdownId => {
+            const select = document.getElementById(dropdownId);
+            if (select) {
+                select.innerHTML = '';
+                columns.forEach(col => {
+                    const option = document.createElement('option');
+                    option.value = col;
+                    option.textContent = col;
+                    select.appendChild(option);
+                });
+            }
+        });
+    }
+
+    // Handle checkbox toggles for statistical operations
+    document.getElementById('sumCheck').addEventListener('change', function() {
+        document.getElementById('sumColumns').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('minCheck').addEventListener('change', function() {
+        document.getElementById('minColumns').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('maxCheck').addEventListener('change', function() {
+        document.getElementById('maxColumns').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('avgCheck').addEventListener('change', function() {
+        document.getElementById('avgColumns').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('stddevCheck').addEventListener('change', function() {
+        document.getElementById('stddevColumns').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('expressionCheck').addEventListener('change', function() {
+        document.getElementById('expressionConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    // Run transformation
+    runTransformation.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        transformationResults.style.display = 'none';
+        transformedDataPreview.style.display = 'none';
+
+        try {
+            const checks = [];
+            
+            if (document.getElementById('sumCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('sumColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'sum_column',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('minCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('minColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'column_min',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('maxCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('maxColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'column_max',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('avgCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('avgColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'column_average',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('stddevCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('stddevColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'column_stddev',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('expressionCheck').checked) {
+                const expression = document.getElementById('customExpression').value;
+                const newColumn = document.getElementById('newColumnName').value || `expression_result_${Date.now()}`;
+                if (expression) {
+                    checks.push({
+                        check_name: 'expression_column',
+                        expression: expression,
+                        new_column: newColumn
+                    });
+                }
+            }
+
+            const response = await fetch('/api/transformation/run-transformation', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    file_path: fileSelect.value,
+                    checks: checks
+                })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok) {
+                displayResults(result);
+                if (result.transformed_file) {
+                    await loadTransformedDataPreview(result.transformed_file);
+                }
+            } else {
+                throw new Error(result.detail || 'Transformation failed');
+            }
+        } catch (error) {
+            console.error('Error running transformation:', error);
+            alert('Error running transformation: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Load transformed data preview
+    async function loadTransformedDataPreview(filePath) {
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayTransformedDataPreview(data);
+            }
+        } catch (error) {
+            console.error('Error loading transformed data preview:', error);
+        }
+    }
+
+    // Display transformed data preview
+    function displayTransformedDataPreview(data) {
+        transformedDataPreview.style.display = 'block';
+
+        // Update transformed file info
+        document.getElementById('transformedRows').textContent = data.total_rows;
+        document.getElementById('transformedColumns').textContent = data.columns.length;
+
+        // Display transformed preview table
+        const headers = document.getElementById('transformedPreviewHeaders');
+        const body = document.getElementById('transformedPreviewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+    }
+
+    // Display results
+    function displayResults(result) {
+        transformationResults.style.display = 'block';
+        
+        let html = `
+            <div class="alert alert-success">
+                <h6><i class="fas fa-check-circle me-2"></i>Transformation Completed</h6>
+                <p class="mb-0">Data has been transformed successfully</p>
             </div>
         `;
+
+        if (result.results) {
+            html += '<div class="row">';
+            Object.entries(result.results).forEach(([ruleName, ruleResult]) => {
+                const status = ruleResult.success ? 'success' : 'danger';
+                const icon = ruleResult.success ? 'check-circle' : 'times-circle';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="fas fa-${icon} text-${status} me-2"></i>${ruleName}
+                                </h6>
+                                <p class="card-text">${ruleResult.message || 'Transformation applied successfully'}</p>
+                                ${ruleResult.details ? `<small class="text-muted">${ruleResult.details}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+        }
+
+        if (result.transformed_file) {
+            html += `
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-download me-2"></i>Transformed Data Available</h6>
+                    <p class="mb-0">Transformed data has been saved to: ${result.transformed_file}</p>
+                </div>
+            `;
+        }
+
+        resultsContent.innerHTML = html;
     }
-    
-    previewContainer.innerHTML = previewHtml;
-}
+
+    // Load configuration
+    loadConfig.addEventListener('click', async function() {
+        try {
+            const response = await fetch('/api/transformation/get-transformation-config');
+            const config = await response.json();
+            console.log('Loaded configuration:', config);
+            alert('Configuration loaded successfully');
+        } catch (error) {
+            console.error('Error loading configuration:', error);
+            alert('Error loading configuration');
+        }
+    });
+
+    // Save configuration
+    saveConfig.addEventListener('click', async function() {
+        const config = {
+            datatransformation: {
+                checks: [
+                    {
+                        check_name: 'sum_column',
+                        columns: []
+                    },
+                    {
+                        check_name: 'column_min',
+                        columns: []
+                    },
+                    {
+                        check_name: 'column_max',
+                        columns: []
+                    },
+                    {
+                        check_name: 'column_average',
+                        columns: []
+                    },
+                    {
+                        check_name: 'column_stddev',
+                        columns: []
+                    },
+                    {
+                        check_name: 'expression_column',
+                        expression: '',
+                        new_column: ''
+                    }
+                ]
+            }
+        };
+
+        try {
+            const response = await fetch('/api/transformation/save-transformation-config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            });
+
+            if (response.ok) {
+                alert('Configuration saved successfully');
+            } else {
+                throw new Error('Failed to save configuration');
+            }
+        } catch (error) {
+            console.error('Error saving configuration:', error);
+            alert('Error saving configuration');
+        }
+    });
+
+    // Load files on page load
+    loadFiles();
+});
 </script>
 {% endblock %} 

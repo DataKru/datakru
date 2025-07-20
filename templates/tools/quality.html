@@ -14,21 +14,486 @@ Run comprehensive data quality checks on your datasets to ensure data integrity 
                 </h5>
                 <p class="card-text text-muted">Select a file and configure quality checks</p>
                 
-                <div class="alert alert-info">
-                    <h6><i class="fas fa-info-circle me-2"></i>Coming Soon</h6>
-                    <p class="mb-0">This feature is under development. You can currently access the API at <code>/api/quality/run-quality-checks</code></p>
+                <!-- File Selection -->
+                <div class="mb-4">
+                    <label for="fileSelect" class="form-label">Select File to Check:</label>
+                    <select id="fileSelect" class="form-select">
+                        <option value="">Choose a file...</option>
+                    </select>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <a href="/tools/ingestion" class="btn btn-primary">
-                        <i class="fas fa-upload me-2"></i>Upload Data First
-                    </a>
-                    <a href="/docs" class="btn btn-outline-primary">
-                        <i class="fas fa-book me-2"></i>API Documentation
-                    </a>
+                <!-- Data Preview Section -->
+                <div id="dataPreview" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-eye me-2"></i>Data Preview (First 5 Rows)</h6>
+                    <div class="table-responsive">
+                        <table id="previewTable" class="table table-sm table-bordered">
+                            <thead class="table-light">
+                                <tr id="previewHeaders"></tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Total rows: <span id="totalRows">0</span> | Total columns: <span id="totalColumns">0</span></small>
+                    </div>
+                </div>
+
+                <!-- Column Selection for Quality Checks -->
+                <div id="columnSelection" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-columns me-2"></i>Column Selection for Quality Checks</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Completeness Check Columns:</label>
+                            <select id="completenessColumns" class="form-select" multiple size="4">
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Uniqueness Check Columns:</label>
+                            <select id="uniquenessColumns" class="form-select" multiple size="4">
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Hold Ctrl/Cmd to select multiple columns</small>
+                    </div>
+                </div>
+
+                <!-- Quality Check Configuration -->
+                <div class="mb-4">
+                    <h6>Quality Check Configuration</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="completenessCheck" checked>
+                                <label class="form-check-label" for="completenessCheck">
+                                    Completeness Check
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="uniquenessCheck" checked>
+                                <label class="form-check-label" for="uniquenessCheck">
+                                    Uniqueness Check
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="rowCountCheck" checked>
+                                <label class="form-check-label" for="rowCountCheck">
+                                    Row Count Check
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="dataTypeCheck" checked>
+                                <label class="form-check-label" for="dataTypeCheck">
+                                    Data Type Check
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex gap-2 mb-4">
+                    <button id="previewData" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-2"></i>Preview Data
+                    </button>
+                    <button id="runQualityChecks" class="btn btn-primary" disabled>
+                        <i class="fas fa-play me-2"></i>Run Quality Checks
+                    </button>
+                    <button id="loadConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-cog me-2"></i>Load Configuration
+                    </button>
+                    <button id="saveConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-save me-2"></i>Save Configuration
+                    </button>
+                </div>
+
+                <!-- Results Section -->
+                <div id="qualityResults" class="mt-4" style="display: none;">
+                    <h6>Quality Check Results</h6>
+                    <div id="resultsContent"></div>
+                    
+                    <!-- Processed Data Preview -->
+                    <div id="processedDataPreview" class="mt-4" style="display: none;">
+                        <h6><i class="fas fa-eye me-2"></i>Processed Data Preview</h6>
+                        <div class="table-responsive">
+                            <table id="processedPreviewTable" class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr id="processedPreviewHeaders"></tr>
+                                </thead>
+                                <tbody id="processedPreviewBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-2">
+                            <small class="text-muted">Processed rows: <span id="processedRows">0</span> | Processed columns: <span id="processedColumns">0</span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loadingSpinner" class="text-center" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Running quality checks...</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileSelect = document.getElementById('fileSelect');
+    const previewData = document.getElementById('previewData');
+    const runQualityChecks = document.getElementById('runQualityChecks');
+    const loadConfig = document.getElementById('loadConfig');
+    const saveConfig = document.getElementById('saveConfig');
+    const qualityResults = document.getElementById('qualityResults');
+    const resultsContent = document.getElementById('resultsContent');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const dataPreview = document.getElementById('dataPreview');
+    const columnSelection = document.getElementById('columnSelection');
+    const processedDataPreview = document.getElementById('processedDataPreview');
+
+    let currentFileData = null;
+
+    // Load available files
+    async function loadFiles() {
+        try {
+            const response = await fetch('/api/ingestion/recent-files');
+            const data = await response.json();
+            
+            fileSelect.innerHTML = '<option value="">Choose a file...</option>';
+            if (data.files && data.files.length > 0) {
+                data.files.forEach(file => {
+                    const option = document.createElement('option');
+                    option.value = file.path;
+                    option.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                    fileSelect.appendChild(option);
+                });
+            } else {
+                console.log('No files found');
+            }
+        } catch (error) {
+            console.error('Error loading files:', error);
+        }
+    }
+
+    // Enable/disable buttons based on file selection
+    fileSelect.addEventListener('change', function() {
+        const hasFile = this.value;
+        previewData.disabled = !hasFile;
+        runQualityChecks.disabled = !hasFile;
+        
+        if (!hasFile) {
+            dataPreview.style.display = 'none';
+            columnSelection.style.display = 'none';
+        }
+    });
+
+    // Preview data
+    previewData.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        dataPreview.style.display = 'none';
+
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(fileSelect.value)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayDataPreview(data);
+                currentFileData = data;
+            } else {
+                throw new Error(data.detail || 'Failed to preview data');
+            }
+        } catch (error) {
+            console.error('Error previewing data:', error);
+            alert('Error previewing data: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Display data preview
+    function displayDataPreview(data) {
+        dataPreview.style.display = 'block';
+        columnSelection.style.display = 'block';
+
+        // Update file info
+        document.getElementById('totalRows').textContent = data.total_rows;
+        document.getElementById('totalColumns').textContent = data.columns.length;
+
+        // Display preview table
+        const headers = document.getElementById('previewHeaders');
+        const body = document.getElementById('previewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+
+        // Populate column selection dropdowns
+        populateColumnDropdowns(data.columns);
+    }
+
+    // Populate column dropdowns
+    function populateColumnDropdowns(columns) {
+        const completenessSelect = document.getElementById('completenessColumns');
+        const uniquenessSelect = document.getElementById('uniquenessColumns');
+        
+        completenessSelect.innerHTML = '';
+        uniquenessSelect.innerHTML = '';
+        
+        columns.forEach(col => {
+            // Completeness columns
+            const option1 = document.createElement('option');
+            option1.value = col;
+            option1.textContent = col;
+            completenessSelect.appendChild(option1);
+            
+            // Uniqueness columns
+            const option2 = document.createElement('option');
+            option2.value = col;
+            option2.textContent = col;
+            uniquenessSelect.appendChild(option2);
+        });
+    }
+
+    // Run quality checks
+    runQualityChecks.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        qualityResults.style.display = 'none';
+        processedDataPreview.style.display = 'none';
+
+        try {
+            const checks = [];
+            
+            if (document.getElementById('completenessCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('completenessColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'completeness',
+                    columns: selectedColumns,
+                    expressions: [],
+                    values: [0.95]
+                });
+            }
+            
+            if (document.getElementById('uniquenessCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('uniquenessColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'uniqueness',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('rowCountCheck').checked) {
+                checks.push({
+                    check_name: 'row_count'
+                });
+            }
+
+            const response = await fetch('/api/quality/run-quality-checks', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    file_path: fileSelect.value,
+                    checks: checks
+                })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok) {
+                displayResults(result);
+                if (result.cleaned_data_path) {
+                    await loadProcessedDataPreview(result.cleaned_data_path);
+                }
+            } else {
+                throw new Error(result.detail || 'Quality check failed');
+            }
+        } catch (error) {
+            console.error('Error running quality checks:', error);
+            alert('Error running quality checks: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Load processed data preview
+    async function loadProcessedDataPreview(filePath) {
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayProcessedDataPreview(data);
+            }
+        } catch (error) {
+            console.error('Error loading processed data preview:', error);
+        }
+    }
+
+    // Display processed data preview
+    function displayProcessedDataPreview(data) {
+        processedDataPreview.style.display = 'block';
+
+        // Update processed file info
+        document.getElementById('processedRows').textContent = data.total_rows;
+        document.getElementById('processedColumns').textContent = data.columns.length;
+
+        // Display processed preview table
+        const headers = document.getElementById('processedPreviewHeaders');
+        const body = document.getElementById('processedPreviewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+    }
+
+    // Display results
+    function displayResults(result) {
+        qualityResults.style.display = 'block';
+        
+        let html = `
+            <div class="alert alert-success">
+                <h6><i class="fas fa-check-circle me-2"></i>Quality Checks Completed</h6>
+                <p class="mb-0">Original rows: ${result.original_rows}, Cleaned rows: ${result.cleaned_rows}</p>
+            </div>
+        `;
+
+        if (result.results) {
+            html += '<div class="row">';
+            Object.entries(result.results).forEach(([checkName, checkResult]) => {
+                const status = checkResult.passed ? 'success' : 'danger';
+                const icon = checkResult.passed ? 'check-circle' : 'times-circle';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="fas fa-${icon} text-${status} me-2"></i>${checkName}
+                                </h6>
+                                <p class="card-text">${checkResult.message || 'Check completed'}</p>
+                                ${checkResult.details ? `<small class="text-muted">${checkResult.details}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+        }
+
+        if (result.cleaned_data_path) {
+            html += `
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-download me-2"></i>Cleaned Data Available</h6>
+                    <p class="mb-0">Cleaned data has been saved to: ${result.cleaned_data_path}</p>
+                </div>
+            `;
+        }
+
+        resultsContent.innerHTML = html;
+    }
+
+    // Load configuration
+    loadConfig.addEventListener('click', async function() {
+        try {
+            const response = await fetch('/api/quality/get-quality-config');
+            const config = await response.json();
+            console.log('Loaded configuration:', config);
+            alert('Configuration loaded successfully');
+        } catch (error) {
+            console.error('Error loading configuration:', error);
+            alert('Error loading configuration');
+        }
+    });
+
+    // Save configuration
+    saveConfig.addEventListener('click', async function() {
+        const config = {
+            dataquality: {
+                checks: [
+                    {
+                        check_name: 'completeness',
+                        columns: [],
+                        expressions: [],
+                        values: [0.95]
+                    },
+                    {
+                        check_name: 'uniqueness',
+                        columns: []
+                    },
+                    {
+                        check_name: 'row_count'
+                    }
+                ]
+            }
+        };
+
+        try {
+            const response = await fetch('/api/quality/save-quality-config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            });
+
+            if (response.ok) {
+                alert('Configuration saved successfully');
+            } else {
+                throw new Error('Failed to save configuration');
+            }
+        } catch (error) {
+            console.error('Error saving configuration:', error);
+            alert('Error saving configuration');
+        }
+    });
+
+    // Load files on page load
+    loadFiles();
+});
+</script>
 {% endblock %} 

@@ -194,16 +194,32 @@ async function handleFileUpload(file) {
 
         showProgress(100);
 
+        // Read response text once and store it
+        const responseText = await response.text();
+        console.log('Response status:', response.status);
+        console.log('Response text:', responseText);
+
         if (response.ok) {
-            const result = await response.json();
-            showFileInfo(result);
-            showAlert('File uploaded successfully!', 'success');
-            loadRecentFiles(); // Refresh recent files
+            try {
+                const result = JSON.parse(responseText);
+                showFileInfo(result);
+                showAlert('File uploaded successfully!', 'success');
+                loadRecentFiles(); // Refresh recent files
+            } catch (jsonError) {
+                console.error('Error parsing JSON response:', jsonError);
+                showAlert('Upload failed: Invalid response from server', 'danger');
+            }
         } else {
-            const error = await response.json();
-            showAlert(`Upload failed: ${error.detail}`, 'danger');
+            try {
+                const error = JSON.parse(responseText);
+                showAlert(`Upload failed: ${error.detail || error.error || 'Unknown error'}`, 'danger');
+            } catch (jsonError) {
+                console.error('Error response text:', responseText);
+                showAlert(`Upload failed: Server error (${response.status})`, 'danger');
+            }
         }
     } catch (error) {
+        console.error('Network error:', error);
         showAlert(`Upload error: ${error.message}`, 'danger');
     } finally {
         hideProgress();
@@ -246,16 +262,31 @@ document.getElementById('apiForm').addEventListener('submit', async function(e) 
             body: formData
         });
         
+        const responseText = await response.text();
+        console.log('API Response status:', response.status);
+        console.log('API Response text:', responseText);
+        
         if (response.ok) {
-            const result = await response.json();
-            showFileInfo(result);
-            showAlert('API data fetched successfully!', 'success');
-            loadRecentFiles();
+            try {
+                const result = JSON.parse(responseText);
+                showFileInfo(result);
+                showAlert('API data fetched successfully!', 'success');
+                loadRecentFiles();
+            } catch (jsonError) {
+                console.error('Error parsing API JSON response:', jsonError);
+                showAlert('API fetch failed: Invalid response from server', 'danger');
+            }
         } else {
-            const error = await response.json();
-            showAlert(`API fetch failed: ${error.detail}`, 'danger');
+            try {
+                const error = JSON.parse(responseText);
+                showAlert(`API fetch failed: ${error.detail || error.error || 'Unknown error'}`, 'danger');
+            } catch (jsonError) {
+                console.error('API Error response text:', responseText);
+                showAlert(`API fetch failed: Server error (${response.status})`, 'danger');
+            }
         }
     } catch (error) {
+        console.error('API Network error:', error);
         showAlert(`API error: ${error.message}`, 'danger');
     }
 });
@@ -281,16 +312,31 @@ document.getElementById('sqlForm').addEventListener('submit', async function(e) 
             body: formData
         });
         
+        const responseText = await response.text();
+        console.log('SQL Response status:', response.status);
+        console.log('SQL Response text:', responseText);
+        
         if (response.ok) {
-            const result = await response.json();
-            showFileInfo(result);
-            showAlert('SQL query executed successfully!', 'success');
-            loadRecentFiles();
+            try {
+                const result = JSON.parse(responseText);
+                showFileInfo(result);
+                showAlert('SQL query executed successfully!', 'success');
+                loadRecentFiles();
+            } catch (jsonError) {
+                console.error('Error parsing SQL JSON response:', jsonError);
+                showAlert('SQL execution failed: Invalid response from server', 'danger');
+            }
         } else {
-            const error = await response.json();
-            showAlert(`SQL execution failed: ${error.detail}`, 'danger');
+            try {
+                const error = JSON.parse(responseText);
+                showAlert(`SQL execution failed: ${error.detail || error.error || 'Unknown error'}`, 'danger');
+            } catch (jsonError) {
+                console.error('SQL Error response text:', responseText);
+                showAlert(`SQL execution failed: Server error (${response.status})`, 'danger');
+            }
         }
     } catch (error) {
+        console.error('SQL Network error:', error);
         showAlert(`SQL error: ${error.message}`, 'danger');
     }
 });
@@ -321,13 +367,13 @@ function displayRecentFiles(files) {
     }
     
     const filesList = files.slice(0, 5).map(file => {
-        const date = new Date(file.created_at * 1000).toLocaleString();
+        const date = new Date(file.modified * 1000).toLocaleString();
         const size = (file.size / 1024).toFixed(1);
         
         return `
             <div class="d-flex justify-content-between align-items-center border-bottom py-2">
                 <div>
-                    <strong>${file.filename}</strong><br>
+                    <strong>${file.name}</strong><br>
                     <small class="text-muted">Size: ${size} KB | Created: ${date}</small>
                 </div>
                 <div>

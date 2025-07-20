@@ -1,225 +1,622 @@
 {% extends "tools/base.html" %}
 
-{% block title %}Data Mapping{% endblock %}
+{% block page_description %}
+Map and transform your data fields, convert data types, and create new columns from existing data.
+{% endblock %}
 
-{% block page_title %}Data Mapping{% endblock %}
-{% block page_description %}Map and transform data columns according to business rules and schema definitions.{% endblock %}
-
-{% block page_content %}
+{% block content %}
 <div class="row">
-    <!-- Column Mapping Section -->
-    <div class="col-md-6 mb-4">
+    <div class="col-12 mb-4">
         <div class="card tool-card">
             <div class="card-body">
                 <h5 class="card-title">
-                    <i class="fas fa-columns text-primary me-2"></i>Column Mapping
+                    <i class="fas fa-building-blocks text-info me-2"></i>Data Mapping
                 </h5>
-                <p class="card-text text-muted">Map source columns to target schema</p>
+                <p class="card-text text-muted">Map and transform your data fields, convert data types, and create new columns</p>
                 
-                <form id="mappingForm">
-                    <div class="mb-3">
-                        <label for="sourceFile" class="form-label">Source File</label>
-                        <select class="form-select" id="sourceFile" required>
-                            <option value="">Select source file...</option>
-                        </select>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="targetSchema" class="form-label">Target Schema</label>
-                        <select class="form-select" id="targetSchema" required>
-                            <option value="">Select target schema...</option>
-                            <option value="sales_schema">Sales Schema</option>
-                            <option value="customer_schema">Customer Schema</option>
-                            <option value="product_schema">Product Schema</option>
-                        </select>
-                    </div>
-                    
-                    <button type="button" class="btn btn-primary" onclick="loadMapping()">
-                        <i class="fas fa-map me-2"></i>Load Mapping
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Mapping Rules Section -->
-    <div class="col-md-6 mb-4">
-        <div class="card tool-card">
-            <div class="card-body">
-                <h5 class="card-title">
-                    <i class="fas fa-rules text-success me-2"></i>Mapping Rules
-                </h5>
-                <p class="card-text text-muted">Define transformation rules</p>
-                
-                <div id="mappingRules">
-                    <p class="text-muted">Select source file and target schema to configure mapping rules.</p>
+                <!-- File Selection -->
+                <div class="mb-4">
+                    <label for="fileSelect" class="form-label">Select File to Map:</label>
+                    <select id="fileSelect" class="form-select">
+                        <option value="">Choose a file...</option>
+                    </select>
                 </div>
-                
-                <button type="button" class="btn btn-success" onclick="applyMapping()" disabled id="applyBtn">
-                    <i class="fas fa-play me-2"></i>Apply Mapping
-                </button>
-            </div>
-        </div>
-    </div>
 
-    <!-- Schema Preview -->
-    <div class="col-12">
-        <div class="card tool-card">
-            <div class="card-body">
-                <h5 class="card-title">
-                    <i class="fas fa-eye text-info me-2"></i>Schema Preview
-                </h5>
-                
-                <div id="schemaPreview">
-                    <p class="text-muted">Schema preview will appear here after loading mapping.</p>
+                <!-- Data Preview Section -->
+                <div id="dataPreview" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-eye me-2"></i>Data Preview (First 5 Rows)</h6>
+                    <div class="table-responsive">
+                        <table id="previewTable" class="table table-sm table-bordered">
+                            <thead class="table-light">
+                                <tr id="previewHeaders"></tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Total rows: <span id="totalRows">0</span> | Total columns: <span id="totalColumns">0</span></small>
+                    </div>
+                </div>
+
+                <!-- Mapping Rules Configuration -->
+                <div id="mappingConfig" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-cogs me-2"></i>Mapping Rules</h6>
+                    
+                    <!-- Data Type Conversion -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="dataTypeConversionCheck">
+                                <label class="form-check-label" for="dataTypeConversionCheck">
+                                    <i class="fas fa-exchange-alt me-2"></i>Data Type Conversion
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="dataTypeConversionConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label class="form-label">Source Columns:</label>
+                                    <select id="sourceColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Target Columns:</label>
+                                    <select id="targetColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Target Data Types:</label>
+                                    <select id="targetDataTypes" class="form-select" multiple size="3">
+                                        <option value="int">Integer</option>
+                                        <option value="float">Float</option>
+                                        <option value="str">String</option>
+                                        <option value="datetime">DateTime</option>
+                                        <option value="bool">Boolean</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simple Field Mapping -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="simpleMappingCheck">
+                                <label class="form-check-label" for="simpleMappingCheck">
+                                    <i class="fas fa-arrow-right me-2"></i>Simple Field Mapping
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="simpleMappingConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Source Columns:</label>
+                                    <select id="simpleSourceColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Target Columns:</label>
+                                    <select id="simpleTargetColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column Concatenation -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="concatenationCheck">
+                                <label class="form-check-label" for="concatenationCheck">
+                                    <i class="fas fa-link me-2"></i>Column Concatenation
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="concatenationConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label class="form-label">Source Columns:</label>
+                                    <select id="concatSourceColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Target Columns:</label>
+                                    <select id="concatTargetColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Separators:</label>
+                                    <input type="text" id="concatenationSeparators" class="form-control" placeholder=", | - | _">
+                                    <small class="text-muted">Separate multiple separators with |</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Code Value Mapping -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="codeValueMappingCheck">
+                                <label class="form-check-label" for="codeValueMappingCheck">
+                                    <i class="fas fa-code me-2"></i>Code Value Mapping
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="codeValueMappingConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Source Columns:</label>
+                                    <select id="codeSourceColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Target Columns:</label>
+                                    <select id="codeTargetColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <label class="form-label">Mapping Dictionary (JSON):</label>
+                                <textarea id="mappingDictionary" class="form-control" rows="4" placeholder='{"old_value": "new_value", "code1": "description1"}'></textarea>
+                                <small class="text-muted">Enter mapping as JSON object</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex gap-2 mb-4">
+                    <button id="previewData" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-2"></i>Preview Data
+                    </button>
+                    <button id="runMapping" class="btn btn-primary" disabled>
+                        <i class="fas fa-play me-2"></i>Run Mapping
+                    </button>
+                    <button id="loadConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-cog me-2"></i>Load Configuration
+                    </button>
+                    <button id="saveConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-save me-2"></i>Save Configuration
+                    </button>
+                </div>
+
+                <!-- Results Section -->
+                <div id="mappingResults" class="mt-4" style="display: none;">
+                    <h6>Mapping Results</h6>
+                    <div id="resultsContent"></div>
+                    
+                    <!-- Mapped Data Preview -->
+                    <div id="mappedDataPreview" class="mt-4" style="display: none;">
+                        <h6><i class="fas fa-eye me-2"></i>Mapped Data Preview</h6>
+                        <div class="table-responsive">
+                            <table id="mappedPreviewTable" class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr id="mappedPreviewHeaders"></tr>
+                                </thead>
+                                <tbody id="mappedPreviewBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-2">
+                            <small class="text-muted">Mapped rows: <span id="mappedRows">0</span> | Mapped columns: <span id="mappedColumns">0</span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loadingSpinner" class="text-center" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Running mapping...</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
 
-{% block page_scripts %}
 <script>
-// Load recent files on page load
 document.addEventListener('DOMContentLoaded', function() {
-    loadRecentFiles();
-});
+    const fileSelect = document.getElementById('fileSelect');
+    const previewData = document.getElementById('previewData');
+    const runMapping = document.getElementById('runMapping');
+    const loadConfig = document.getElementById('loadConfig');
+    const saveConfig = document.getElementById('saveConfig');
+    const mappingResults = document.getElementById('mappingResults');
+    const resultsContent = document.getElementById('resultsContent');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const dataPreview = document.getElementById('dataPreview');
+    const mappingConfig = document.getElementById('mappingConfig');
+    const mappedDataPreview = document.getElementById('mappedDataPreview');
 
-async function loadRecentFiles() {
-    try {
-        const response = await fetch('/api/ingestion/recent-files');
-        if (response.ok) {
+    let currentFileData = null;
+
+    // Load available files
+    async function loadFiles() {
+        try {
+            const response = await fetch('/api/ingestion/recent-files');
             const data = await response.json();
-            populateSourceFiles(data.files);
+            
+            fileSelect.innerHTML = '<option value="">Choose a file...</option>';
+            data.files.forEach(file => {
+                const option = document.createElement('option');
+                option.value = file.path;
+                option.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                fileSelect.appendChild(option);
+            });
+        } catch (error) {
+            console.error('Error loading files:', error);
         }
-    } catch (error) {
-        showAlert('Error loading recent files', 'danger');
     }
-}
 
-function populateSourceFiles(files) {
-    const sourceFile = document.getElementById('sourceFile');
-    sourceFile.innerHTML = '<option value="">Select source file...</option>';
-    
-    files.forEach(file => {
-        const option = document.createElement('option');
-        option.value = file.path;
-        option.textContent = file.filename;
-        sourceFile.appendChild(option);
+    // Enable/disable buttons based on file selection
+    fileSelect.addEventListener('change', function() {
+        const hasFile = this.value;
+        previewData.disabled = !hasFile;
+        runMapping.disabled = !hasFile;
+        
+        if (!hasFile) {
+            dataPreview.style.display = 'none';
+            mappingConfig.style.display = 'none';
+        }
     });
-}
 
-async function loadMapping() {
-    const sourceFile = document.getElementById('sourceFile').value;
-    const targetSchema = document.getElementById('targetSchema').value;
-    
-    if (!sourceFile || !targetSchema) {
-        showAlert('Please select both source file and target schema', 'warning');
-        return;
-    }
-    
-    try {
-        const formData = new FormData();
-        formData.append('source_file', sourceFile);
-        formData.append('target_schema', targetSchema);
-        
-        const response = await fetch('/api/mapping/load-mapping', {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (response.ok) {
+    // Preview data
+    previewData.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        dataPreview.style.display = 'none';
+
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(fileSelect.value)}`);
             const data = await response.json();
-            displayMappingRules(data);
-            document.getElementById('applyBtn').disabled = false;
-            showAlert('Mapping loaded successfully', 'success');
-        } else {
-            const error = await response.json();
-            showAlert(`Failed to load mapping: ${error.detail}`, 'danger');
+            
+            if (response.ok) {
+                displayDataPreview(data);
+                currentFileData = data;
+            } else {
+                throw new Error(data.detail || 'Failed to preview data');
+            }
+        } catch (error) {
+            console.error('Error previewing data:', error);
+            alert('Error previewing data: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
         }
-    } catch (error) {
-        showAlert(`Error: ${error.message}`, 'danger');
-    }
-}
+    });
 
-function displayMappingRules(data) {
-    const rulesContainer = document.getElementById('mappingRules');
-    const previewContainer = document.getElementById('schemaPreview');
-    
-    // Display mapping rules
-    let rulesHtml = '<div class="mb-3">';
-    data.source_columns.forEach((col, index) => {
-        rulesHtml += `
-            <div class="row mb-2">
-                <div class="col-6">
-                    <input type="text" class="form-control" value="${col}" readonly>
-                </div>
-                <div class="col-6">
-                    <select class="form-select" id="target_${index}">
-                        <option value="">Select target column...</option>
-                        ${data.target_columns.map(tcol => `<option value="${tcol}">${tcol}</option>`).join('')}
-                    </select>
-                </div>
+    // Display data preview
+    function displayDataPreview(data) {
+        dataPreview.style.display = 'block';
+        mappingConfig.style.display = 'block';
+
+        // Update file info
+        document.getElementById('totalRows').textContent = data.total_rows;
+        document.getElementById('totalColumns').textContent = data.columns.length;
+
+        // Display preview table
+        const headers = document.getElementById('previewHeaders');
+        const body = document.getElementById('previewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+
+        // Populate column dropdowns
+        populateColumnDropdowns(data.columns);
+    }
+
+    // Populate column dropdowns
+    function populateColumnDropdowns(columns) {
+        const dropdowns = [
+            'sourceColumns', 'targetColumns', 'simpleSourceColumns', 'simpleTargetColumns',
+            'concatSourceColumns', 'concatTargetColumns', 'codeSourceColumns', 'codeTargetColumns'
+        ];
+        
+        dropdowns.forEach(dropdownId => {
+            const select = document.getElementById(dropdownId);
+            if (select) {
+                select.innerHTML = '';
+                columns.forEach(col => {
+                    const option = document.createElement('option');
+                    option.value = col;
+                    option.textContent = col;
+                    select.appendChild(option);
+                });
+            }
+        });
+    }
+
+    // Handle checkbox toggles
+    document.getElementById('dataTypeConversionCheck').addEventListener('change', function() {
+        document.getElementById('dataTypeConversionConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('simpleMappingCheck').addEventListener('change', function() {
+        document.getElementById('simpleMappingConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('concatenationCheck').addEventListener('change', function() {
+        document.getElementById('concatenationConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('codeValueMappingCheck').addEventListener('change', function() {
+        document.getElementById('codeValueMappingConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    // Run mapping
+    runMapping.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        mappingResults.style.display = 'none';
+        mappedDataPreview.style.display = 'none';
+
+        try {
+            const checks = [];
+            
+            if (document.getElementById('dataTypeConversionCheck').checked) {
+                const sourceColumns = Array.from(document.getElementById('sourceColumns').selectedOptions).map(opt => opt.value);
+                const targetColumns = Array.from(document.getElementById('targetColumns').selectedOptions).map(opt => opt.value);
+                const targetDataTypes = Array.from(document.getElementById('targetDataTypes').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'convert_to_datatype',
+                    source_columns: sourceColumns,
+                    target_columns: targetColumns,
+                    target_data_types: targetDataTypes
+                });
+            }
+            
+            if (document.getElementById('simpleMappingCheck').checked) {
+                const sourceColumns = Array.from(document.getElementById('simpleSourceColumns').selectedOptions).map(opt => opt.value);
+                const targetColumns = Array.from(document.getElementById('simpleTargetColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'simple_field_mapping',
+                    source_columns: sourceColumns,
+                    target_columns: targetColumns
+                });
+            }
+            
+            if (document.getElementById('concatenationCheck').checked) {
+                const sourceColumns = Array.from(document.getElementById('concatSourceColumns').selectedOptions).map(opt => opt.value);
+                const targetColumns = Array.from(document.getElementById('concatTargetColumns').selectedOptions).map(opt => opt.value);
+                const separators = document.getElementById('concatenationSeparators').value.split('|').map(s => s.trim());
+                checks.push({
+                    check_name: 'concatenate_columns',
+                    source_columns_list: [sourceColumns],
+                    target_columns: targetColumns,
+                    separators: separators
+                });
+            }
+            
+            if (document.getElementById('codeValueMappingCheck').checked) {
+                const sourceColumns = Array.from(document.getElementById('codeSourceColumns').selectedOptions).map(opt => opt.value);
+                const targetColumns = Array.from(document.getElementById('codeTargetColumns').selectedOptions).map(opt => opt.value);
+                const mappingDict = document.getElementById('mappingDictionary').value;
+                let mappingDicts = [];
+                try {
+                    mappingDicts = [JSON.parse(mappingDict)];
+                } catch (e) {
+                    console.error('Invalid JSON in mapping dictionary');
+                }
+                checks.push({
+                    check_name: 'code_value_mapping',
+                    source_columns: sourceColumns,
+                    target_columns: targetColumns,
+                    mapping_dicts: mappingDicts
+                });
+            }
+
+            const response = await fetch('/api/mapping/run-mapping', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    file_path: fileSelect.value,
+                    checks: checks
+                })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok) {
+                displayResults(result);
+                if (result.mapped_file) {
+                    await loadMappedDataPreview(result.mapped_file);
+                }
+            } else {
+                throw new Error(result.detail || 'Mapping failed');
+            }
+        } catch (error) {
+            console.error('Error running mapping:', error);
+            alert('Error running mapping: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Load mapped data preview
+    async function loadMappedDataPreview(filePath) {
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayMappedDataPreview(data);
+            }
+        } catch (error) {
+            console.error('Error loading mapped data preview:', error);
+        }
+    }
+
+    // Display mapped data preview
+    function displayMappedDataPreview(data) {
+        mappedDataPreview.style.display = 'block';
+
+        // Update mapped file info
+        document.getElementById('mappedRows').textContent = data.total_rows;
+        document.getElementById('mappedColumns').textContent = data.columns.length;
+
+        // Display mapped preview table
+        const headers = document.getElementById('mappedPreviewHeaders');
+        const body = document.getElementById('mappedPreviewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+    }
+
+    // Display results
+    function displayResults(result) {
+        mappingResults.style.display = 'block';
+        
+        let html = `
+            <div class="alert alert-success">
+                <h6><i class="fas fa-check-circle me-2"></i>Mapping Completed</h6>
+                <p class="mb-0">Data has been mapped successfully</p>
             </div>
         `;
-    });
-    rulesHtml += '</div>';
-    rulesContainer.innerHTML = rulesHtml;
-    
-    // Display schema preview
-    previewContainer.innerHTML = `
-        <div class="row">
-            <div class="col-6">
-                <h6>Source Schema</h6>
-                <ul class="list-group">
-                    ${data.source_columns.map(col => `<li class="list-group-item">${col}</li>`).join('')}
-                </ul>
-            </div>
-            <div class="col-6">
-                <h6>Target Schema</h6>
-                <ul class="list-group">
-                    ${data.target_columns.map(col => `<li class="list-group-item">${col}</li>`).join('')}
-                </ul>
-            </div>
-        </div>
-    `;
-}
 
-async function applyMapping() {
-    const sourceFile = document.getElementById('sourceFile').value;
-    const targetSchema = document.getElementById('targetSchema').value;
-    
-    // Collect mapping rules
-    const mappings = {};
-    const sourceColumns = document.querySelectorAll('[id^="target_"]');
-    sourceColumns.forEach((select, index) => {
-        if (select.value) {
-            mappings[`column_${index}`] = select.value;
+        if (result.results) {
+            html += '<div class="row">';
+            Object.entries(result.results).forEach(([ruleName, ruleResult]) => {
+                const status = ruleResult.success ? 'success' : 'danger';
+                const icon = ruleResult.success ? 'check-circle' : 'times-circle';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="fas fa-${icon} text-${status} me-2"></i>${ruleName}
+                                </h6>
+                                <p class="card-text">${ruleResult.message || 'Rule applied successfully'}</p>
+                                ${ruleResult.details ? `<small class="text-muted">${ruleResult.details}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+        }
+
+        if (result.mapped_file) {
+            html += `
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-download me-2"></i>Mapped Data Available</h6>
+                    <p class="mb-0">Mapped data has been saved to: ${result.mapped_file}</p>
+                </div>
+            `;
+        }
+
+        resultsContent.innerHTML = html;
+    }
+
+    // Load configuration
+    loadConfig.addEventListener('click', async function() {
+        try {
+            const response = await fetch('/api/mapping/get-mapping-config');
+            const config = await response.json();
+            console.log('Loaded configuration:', config);
+            alert('Configuration loaded successfully');
+        } catch (error) {
+            console.error('Error loading configuration:', error);
+            alert('Error loading configuration');
         }
     });
-    
-    try {
-        const formData = new FormData();
-        formData.append('source_file', sourceFile);
-        formData.append('target_schema', targetSchema);
-        formData.append('mappings', JSON.stringify(mappings));
-        
-        const response = await fetch('/api/mapping/apply-mapping', {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (response.ok) {
-            const result = await response.json();
-            showAlert('Mapping applied successfully! File processed.', 'success');
-        } else {
-            const error = await response.json();
-            showAlert(`Failed to apply mapping: ${error.detail}`, 'danger');
+
+    // Save configuration
+    saveConfig.addEventListener('click', async function() {
+        const config = {
+            datamapping: {
+                checks: [
+                    {
+                        check_name: 'convert_to_datatype',
+                        source_columns: [],
+                        target_columns: [],
+                        target_data_types: []
+                    },
+                    {
+                        check_name: 'simple_field_mapping',
+                        source_columns: [],
+                        target_columns: []
+                    },
+                    {
+                        check_name: 'concatenate_columns',
+                        source_columns_list: [],
+                        target_columns: [],
+                        separators: []
+                    },
+                    {
+                        check_name: 'code_value_mapping',
+                        source_columns: [],
+                        target_columns: [],
+                        mapping_dicts: []
+                    }
+                ]
+            }
+        };
+
+        try {
+            const response = await fetch('/api/mapping/save-mapping-config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            });
+
+            if (response.ok) {
+                alert('Configuration saved successfully');
+            } else {
+                throw new Error('Failed to save configuration');
+            }
+        } catch (error) {
+            console.error('Error saving configuration:', error);
+            alert('Error saving configuration');
         }
-    } catch (error) {
-        showAlert(`Error: ${error.message}`, 'danger');
-    }
-}
+    });
+
+    // Load files on page load
+    loadFiles();
+});
 </script>
 {% endblock %} 

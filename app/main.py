@@ -7,6 +7,12 @@ import os
 import uvicorn
 import json
 import numpy as np
+import traceback
+import logging
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Custom JSON encoder to handle NumPy types
 class NumpyEncoder(json.JSONEncoder):
@@ -19,8 +25,8 @@ class NumpyEncoder(json.JSONEncoder):
             return obj.tolist()
         return super(NumpyEncoder, self).default(obj)
 
-# Import routers - skip EDA to avoid dependency issues, add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages
+# Import routers - add auth and web pages
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
@@ -36,6 +42,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Global exception handler
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Global exception handler caught: {str(exc)}")
+    logger.error(f"Traceback: {traceback.format_exc()}")
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "Internal server error",
+            "detail": str(exc),
+            "type": "global_exception"
+        }
+    )
 
 # Custom JSON response class to handle NumPy types
 class CustomJSONResponse(JSONResponse):
@@ -63,7 +83,7 @@ app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication API"])
 app.include_router(web_pages.router, prefix="/tools", tags=["Web Tools"])
 app.include_router(ingestion.router, prefix="/api/ingestion", tags=["Data Ingestion API"])
-# app.include_router(eda.router, prefix="/api/eda", tags=["Exploratory Data Analysis"])  # Commented out to avoid dependencies
+app.include_router(eda.router, prefix="/api/eda", tags=["Exploratory Data Analysis"])
 app.include_router(quality.router, prefix="/api/quality", tags=["Data Quality API"])
 app.include_router(standardization.router, prefix="/api/standardization", tags=["Data Standardization API"])
 app.include_router(mapping.router, prefix="/api/mapping", tags=["Data Mapping API"])
@@ -95,4 +115,15 @@ async def health_check():
     return {"status": "healthy"}
 
 if __name__ == "__main__":
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(
+        "app.main:app", 
+        host="0.0.0.0", 
+        port=8000, 
+        reload=True,
+        # Configure for large file uploads
+        limit_concurrency=1000,
+        limit_max_requests=10000,
+        # Increase timeout for large files
+        timeout_keep_alive=300,
+        timeout_graceful_shutdown=300
+    )

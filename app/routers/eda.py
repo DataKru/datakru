@@ -1,180 +1,340 @@
-from fastapi import APIRouter, HTTPException, BackgroundTasks
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi import APIRouter, HTTPException, Body, UploadFile, File, Form
+from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
+from typing import List, Dict, Any, Optional
 import pandas as pd
 import os
 import json
-from ydata_profiling import ProfileReport
-import plotly.express as px
-import plotly.graph_objects as go
-import plotly.io as pio
-import numpy as np
-from typing import List, Dict, Any, Optional
+import tempfile
+from io import BytesIO
+import requests
+import zipfile
+from datetime import datetime
+from pydantic import BaseModel
+
+# Import EDA analysis classes
+from app.utils.eda_analysis import (
+    EDADataQuality, UnivariateAnalysis, BivariateAnalysis, 
+    FitCurvesAnalysis, StatisticalTests, MultivariateAnalysis, TimeSeriesAnalysis
+)
 
 router = APIRouter()
 
-def generate_profile_report(file_path: str, output_path: str):
-    """
-    Generate a profile report for the given file
-    """
-    try:
-        # Read the file based on its extension
-        file_extension = file_path.split(".")[-1].lower()
-        if file_extension == "csv":
-            df = pd.read_csv(file_path)
-        elif file_extension in ["xlsx", "xls"]:
-            df = pd.read_excel(file_path)
-        elif file_extension == "parquet":
-            df = pd.read_parquet(file_path)
-        elif file_extension == "json":
-            df = pd.read_json(file_path)
-        else:
-            df = pd.read_csv(file_path)  # Default to CSV
-        
-        # Generate profile report
-        profile = ProfileReport(df, title="Data Profiling Report", explorative=True)
-        profile.to_file(output_path)
-    except Exception as e:
-        print(f"Error generating profile report: {str(e)}")
+class EDARequest(BaseModel):
+    file_path: str
+    analysis_types: List[str]
+    target_column: Optional[str] = None
 
-@router.post("/generate-report")
-async def create_eda_report(background_tasks: BackgroundTasks, file_path: str):
+class AutoEDARequest(BaseModel):
+    file_path: str
+    target_column: Optional[str] = None
+
+class UploadAnalyzeRequest(BaseModel):
+    file_path: str
+    analysis_types: List[str]
+    target_column: Optional[str] = None
+
+@router.post("/run-eda")
+async def run_eda_analysis(request: EDARequest):
     """
-    Generate an EDA report for the given file
+    Run specific EDA analysis types on a file
     """
     try:
-        if not os.path.exists(file_path):
+        if not os.path.exists(request.file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Create output path
-        filename = os.path.basename(file_path)
-        output_path = os.path.join("static", "reports", f"{os.path.splitext(filename)[0]}_report.html")
+        # Read the file
+        file_extension = request.file_path.split(".")[-1].lower()
+        if file_extension == "csv":
+            df = pd.read_csv(request.file_path)
+        elif file_extension in ["xlsx", "xls"]:
+            df = pd.read_excel(request.file_path)
+        elif file_extension == "parquet":
+            df = pd.read_parquet(request.file_path)
+        elif file_extension == "json":
+            df = pd.read_json(request.file_path)
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported file format")
         
-        # Generate report in the background
-        background_tasks.add_task(generate_profile_report, file_path, output_path)
+        results = {}
+        
+        # Run selected analysis types
+        if "basic" in request.analysis_types:
+            eda_quality = EDADataQuality(df)
+            stats, plots = eda_quality.create_plots()
+            quality_checks = eda_quality.data_quality_checks()
+            results["basic_eda"] = {
+                "statistics": stats.to_dict(),
+                "plots": plots,
+                "quality_checks": quality_checks.to_dict()
+            }
+        
+        if "univariate" in request.analysis_types:
+            univariate = UnivariateAnalysis(df)
+            results["univariate"] = univariate.analyze()
+        
+        if "bivariate" in request.analysis_types:
+            bivariate = BivariateAnalysis(df)
+            bivariate.analyze()
+            results["bivariate"] = bivariate.plots_html
+        
+        if "multivariate" in request.analysis_types:
+            results["multivariate"] = MultivariateAnalysis(df)
+        
+        if "statistical" in request.analysis_types:
+            results["statistical"] = StatisticalTests(df)
+        
+        if "fit_curves" in request.analysis_types:
+            fit_curves = FitCurvesAnalysis(df)
+            results["fit_curves"] = fit_curves.analyze()
+        
+        if "time_series" in request.analysis_types:
+            results["time_series"] = TimeSeriesAnalysis(df)
+        
+        # Save results to a temporary file for download
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        results_file = f"eda_results_{timestamp}.json"
+        results_path = os.path.join("output", results_file)
+        
+        # Ensure output directory exists
+        os.makedirs("output", exist_ok=True)
+        
+        # Save results as JSON
+        with open(results_path, 'w') as f:
+            json.dump(results, f, indent=2, default=str)
         
         return JSONResponse(content={
-            "message": "Report generation started",
-            "report_path": f"/static/reports/{os.path.splitext(filename)[0]}_report.html"
+            "success": True,
+            "message": "Analysis completed successfully!",
+            "results": results,
+            "download_file": results_file,
+            "download_path": results_path
         })
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/data-quality")
-async def check_data_quality(file_path: str):
+@router.post("/run-auto-eda")
+async def run_auto_eda_analysis(request: AutoEDARequest):
     """
-    Perform data quality checks on the given file
+    Run comprehensive Auto EDA analysis
     """
     try:
-        if not os.path.exists(file_path):
+        if not os.path.exists(request.file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Read the file based on its extension
-        file_extension = file_path.split(".")[-1].lower()
+        # Read the file
+        file_extension = request.file_path.split(".")[-1].lower()
         if file_extension == "csv":
-            df = pd.read_csv(file_path)
+            df = pd.read_csv(request.file_path)
         elif file_extension in ["xlsx", "xls"]:
-            df = pd.read_excel(file_path)
+            df = pd.read_excel(request.file_path)
         elif file_extension == "parquet":
-            df = pd.read_parquet(file_path)
+            df = pd.read_parquet(request.file_path)
         elif file_extension == "json":
-            df = pd.read_json(file_path)
+            df = pd.read_json(request.file_path)
         else:
-            df = pd.read_csv(file_path)  # Default to CSV
+            raise HTTPException(status_code=400, detail="Unsupported file format")
         
-        # Perform data quality checks
-        quality_checks = {
-            "missing_values": {
-                "total": df.isna().sum().sum(),
-                "percentage": (df.isna().sum().sum() / (df.shape[0] * df.shape[1])) * 100,
-                "by_column": df.isna().sum().to_dict()
-            },
-            "duplicates": {
-                "total": df.duplicated().sum(),
-                "percentage": (df.duplicated().sum() / df.shape[0]) * 100
-            },
-            "column_types": df.dtypes.apply(lambda x: str(x)).to_dict(),
-            "numeric_stats": {
-                col: {
-                    "min": float(df[col].min()) if not pd.isna(df[col].min()) else None,
-                    "max": float(df[col].max()) if not pd.isna(df[col].max()) else None,
-                    "mean": float(df[col].mean()) if not pd.isna(df[col].mean()) else None,
-                    "median": float(df[col].median()) if not pd.isna(df[col].median()) else None,
-                    "std": float(df[col].std()) if not pd.isna(df[col].std()) else None
-                }
-                for col in df.select_dtypes(include=[np.number]).columns
-            },
-            "categorical_stats": {
-                col: {
-                    "unique_values": df[col].nunique(),
-                    "top_values": df[col].value_counts().head(5).to_dict()
-                }
-                for col in df.select_dtypes(include=["object", "category"]).columns
-            }
+        # Run all analysis types
+        results = {}
+        
+        # Basic EDA
+        eda_quality = EDADataQuality(df)
+        stats, plots = eda_quality.create_plots()
+        quality_checks = eda_quality.data_quality_checks()
+        results["basic_eda"] = {
+            "statistics": stats.to_dict(),
+            "plots": plots,
+            "quality_checks": quality_checks.to_dict()
         }
         
-        return JSONResponse(content=quality_checks)
+        # Univariate Analysis
+        univariate = UnivariateAnalysis(df)
+        results["univariate"] = univariate.analyze()
+        
+        # Bivariate Analysis
+        bivariate = BivariateAnalysis(df)
+        bivariate.analyze()
+        results["bivariate"] = bivariate.plots_html
+        
+        # Multivariate Analysis
+        results["multivariate"] = MultivariateAnalysis(df)
+        
+        # Statistical Tests
+        results["statistical"] = StatisticalTests(df)
+        
+        # Fit Curves
+        fit_curves = FitCurvesAnalysis(df)
+        results["fit_curves"] = fit_curves.analyze()
+        
+        # Time Series Analysis
+        results["time_series"] = TimeSeriesAnalysis(df)
+        
+        # Save results to a temporary file for download
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        results_file = f"auto_eda_results_{timestamp}.json"
+        results_path = os.path.join("output", results_file)
+        
+        # Ensure output directory exists
+        os.makedirs("output", exist_ok=True)
+        
+        # Save results as JSON
+        with open(results_path, 'w') as f:
+            json.dump(results, f, indent=2, default=str)
+        
+        return JSONResponse(content={
+            "success": True,
+            "message": "Auto EDA analysis completed successfully!",
+            "results": results,
+            "download_file": results_file,
+            "download_path": results_path
+        })
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/visualize")
-async def visualize_data(file_path: str, chart_type: str, x_column: str, y_column: Optional[str] = None, color_column: Optional[str] = None):
+@router.post("/upload-and-analyze")
+async def upload_and_analyze(request: UploadAnalyzeRequest):
     """
-    Generate visualizations for the given file
+    Upload a file and run EDA analysis
     """
     try:
-        if not os.path.exists(file_path):
+        if not os.path.exists(request.file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Read the file based on its extension
-        file_extension = file_path.split(".")[-1].lower()
+        # Read the file
+        file_extension = request.file_path.split(".")[-1].lower()
         if file_extension == "csv":
-            df = pd.read_csv(file_path)
+            df = pd.read_csv(request.file_path)
         elif file_extension in ["xlsx", "xls"]:
-            df = pd.read_excel(file_path)
+            df = pd.read_excel(request.file_path)
         elif file_extension == "parquet":
-            df = pd.read_parquet(file_path)
+            df = pd.read_parquet(request.file_path)
         elif file_extension == "json":
-            df = pd.read_json(file_path)
+            df = pd.read_json(request.file_path)
         else:
-            df = pd.read_csv(file_path)  # Default to CSV
+            raise HTTPException(status_code=400, detail="Unsupported file format")
         
-        # Generate visualization based on chart type
-        filename = os.path.basename(file_path)
-        output_path = os.path.join("static", "reports", f"{os.path.splitext(filename)[0]}_{chart_type}.html")
+        # Run analysis based on selected types
+        results = {}
         
-        if chart_type == "histogram":
-            fig = px.histogram(df, x=x_column, color=color_column)
-        elif chart_type == "scatter":
-            if not y_column:
-                raise HTTPException(status_code=400, detail="Y column is required for scatter plot")
-            fig = px.scatter(df, x=x_column, y=y_column, color=color_column)
-        elif chart_type == "bar":
-            fig = px.bar(df, x=x_column, y=y_column, color=color_column)
-        elif chart_type == "line":
-            fig = px.line(df, x=x_column, y=y_column, color=color_column)
-        elif chart_type == "box":
-            fig = px.box(df, x=x_column, y=y_column, color=color_column)
-        elif chart_type == "violin":
-            fig = px.violin(df, x=x_column, y=y_column, color=color_column)
-        elif chart_type == "pie":
-            fig = px.pie(df, names=x_column, values=y_column)
-        elif chart_type == "heatmap":
-            if not y_column:
-                raise HTTPException(status_code=400, detail="Y column is required for heatmap")
-            pivot_table = df.pivot_table(index=x_column, columns=y_column, aggfunc="count")
-            fig = px.imshow(pivot_table)
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported chart type")
+        if "basic" in request.analysis_types:
+            eda_quality = EDADataQuality(df)
+            stats, plots = eda_quality.create_plots()
+            quality_checks = eda_quality.data_quality_checks()
+            results["basic_eda"] = {
+                "statistics": stats.to_dict(),
+                "plots": plots,
+                "quality_checks": quality_checks.to_dict()
+            }
         
-        # Save visualization
-        pio.write_html(fig, file=output_path)
+        if "univariate" in request.analysis_types:
+            univariate = UnivariateAnalysis(df)
+            results["univariate"] = univariate.analyze()
+        
+        if "bivariate" in request.analysis_types:
+            bivariate = BivariateAnalysis(df)
+            bivariate.analyze()
+            results["bivariate"] = bivariate.plots_html
+        
+        if "multivariate" in request.analysis_types:
+            results["multivariate"] = MultivariateAnalysis(df)
+        
+        if "statistical" in request.analysis_types:
+            results["statistical"] = StatisticalTests(df)
+        
+        if "fit_curves" in request.analysis_types:
+            fit_curves = FitCurvesAnalysis(df)
+            results["fit_curves"] = fit_curves.analyze()
+        
+        if "time_series" in request.analysis_types:
+            results["time_series"] = TimeSeriesAnalysis(df)
+        
+        # Save results to a temporary file for download
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        results_file = f"upload_eda_results_{timestamp}.json"
+        results_path = os.path.join("output", results_file)
+        
+        # Ensure output directory exists
+        os.makedirs("output", exist_ok=True)
+        
+        # Save results as JSON
+        with open(results_path, 'w') as f:
+            json.dump(results, f, indent=2, default=str)
         
         return JSONResponse(content={
-            "message": "Visualization generated",
-            "visualization_path": f"/static/reports/{os.path.splitext(filename)[0]}_{chart_type}.html"
+            "success": True,
+            "message": "Upload and analysis completed successfully!",
+            "results": results,
+            "download_file": results_file,
+            "download_path": results_path
         })
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/get-eda-config")
+async def get_eda_config():
+    """
+    Get EDA configuration options
+    """
+    return JSONResponse(content={
+        "analysis_types": [
+            {"id": "basic", "name": "Basic EDA (Statistics, Quality Checks)", "description": "Basic exploratory data analysis"},
+            {"id": "univariate", "name": "Univariate Analysis", "description": "Analysis of individual variables"},
+            {"id": "bivariate", "name": "Bivariate Analysis", "description": "Analysis of relationships between two variables"},
+            {"id": "multivariate", "name": "Multivariate Analysis (PCA)", "description": "Principal Component Analysis and multivariate techniques"},
+            {"id": "statistical", "name": "Statistical Tests", "description": "Various statistical tests and significance testing"},
+            {"id": "fit_curves", "name": "Fit Curves & Distributions", "description": "Curve fitting and distribution analysis"},
+            {"id": "time_series", "name": "Time Series Analysis", "description": "Time series specific analysis"}
+        ]
+    })
+
+@router.get("/download-results/{filename}")
+async def download_eda_results(filename: str):
+    """
+    Download EDA results as a file
+    """
+    try:
+        file_path = os.path.join("output", filename)
+        if not os.path.exists(file_path):
+            raise HTTPException(status_code=404, detail="Results file not found")
+        
+        return FileResponse(
+            path=file_path,
+            filename=filename,
+            media_type='application/json'
+        )
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/download-all-results")
+async def download_all_eda_results():
+    """
+    Download all EDA results as a ZIP file
+    """
+    try:
+        output_dir = "output"
+        if not os.path.exists(output_dir):
+            raise HTTPException(status_code=404, detail="No results found")
+        
+        # Create a temporary ZIP file
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        zip_filename = f"eda_results_{timestamp}.zip"
+        zip_path = os.path.join(output_dir, zip_filename)
+        
+        with zipfile.ZipFile(zip_path, 'w') as zipf:
+            for filename in os.listdir(output_dir):
+                if filename.endswith('.json'):
+                    file_path = os.path.join(output_dir, filename)
+                    zipf.write(file_path, filename)
+        
+        return FileResponse(
+            path=zip_path,
+            filename=zip_filename,
+            media_type='application/zip'
+        )
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

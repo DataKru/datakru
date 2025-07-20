@@ -1,7 +1,7 @@
 {% extends "tools/base.html" %}
 
 {% block page_description %}
-Standardize your data formats, column names, and data types for consistency across your datasets.
+Standardize your data formats, convert data types, and ensure consistency across your datasets.
 {% endblock %}
 
 {% block content %}
@@ -10,25 +10,558 @@ Standardize your data formats, column names, and data types for consistency acro
         <div class="card tool-card">
             <div class="card-body">
                 <h5 class="card-title">
-                    <i class="fas fa-ruler text-warning me-2"></i>Data Standardization
+                    <i class="fas fa-ruler text-primary me-2"></i>Data Standardization
                 </h5>
-                <p class="card-text text-muted">Standardize data formats and structures</p>
+                <p class="card-text text-muted">Standardize your data formats, convert data types, and ensure consistency</p>
                 
-                <div class="alert alert-info">
-                    <h6><i class="fas fa-info-circle me-2"></i>Coming Soon</h6>
-                    <p class="mb-0">This feature is under development. You can currently access the API at <code>/api/standardization/run-standardization</code></p>
+                <!-- File Selection -->
+                <div class="mb-4">
+                    <label for="fileSelect" class="form-label">Select File to Standardize:</label>
+                    <select id="fileSelect" class="form-select">
+                        <option value="">Choose a file...</option>
+                    </select>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <a href="/tools/ingestion" class="btn btn-primary">
-                        <i class="fas fa-upload me-2"></i>Upload Data First
-                    </a>
-                    <a href="/docs" class="btn btn-outline-primary">
-                        <i class="fas fa-book me-2"></i>API Documentation
-                    </a>
+                <!-- Data Preview Section -->
+                <div id="dataPreview" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-eye me-2"></i>Data Preview (First 5 Rows)</h6>
+                    <div class="table-responsive">
+                        <table id="previewTable" class="table table-sm table-bordered">
+                            <thead class="table-light">
+                                <tr id="previewHeaders"></tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Total rows: <span id="totalRows">0</span> | Total columns: <span id="totalColumns">0</span></small>
+                    </div>
+                </div>
+
+                <!-- Standardization Rules Configuration -->
+                <div id="standardizationConfig" class="mb-4" style="display: none;">
+                    <h6><i class="fas fa-cogs me-2"></i>Standardization Rules</h6>
+                    
+                    <!-- Date Conversion -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="dateConversionCheck">
+                                <label class="form-check-label" for="dateConversionCheck">
+                                    <i class="fas fa-calendar me-2"></i>Date Format Conversion
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="dateConversionConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Date Columns:</label>
+                                    <select id="dateColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Target Format:</label>
+                                    <select id="dateFormat" class="form-select">
+                                        <option value="%Y-%m-%d">YYYY-MM-DD</option>
+                                        <option value="%d/%m/%Y">DD/MM/YYYY</option>
+                                        <option value="%m/%d/%Y">MM/DD/YYYY</option>
+                                        <option value="%Y-%m-%d %H:%M:%S">YYYY-MM-DD HH:MM:SS</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Case Conversion -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="caseConversionCheck">
+                                <label class="form-check-label" for="caseConversionCheck">
+                                    <i class="fas fa-font me-2"></i>Case Conversion
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="caseConversionConfig" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Text Columns:</label>
+                                    <select id="caseColumns" class="form-select" multiple size="3">
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Case Type:</label>
+                                    <select id="caseType" class="form-select">
+                                        <option value="upper">UPPERCASE</option>
+                                        <option value="lower">lowercase</option>
+                                        <option value="title">Title Case</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Special Characters -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="specialCharsCheck">
+                                <label class="form-check-label" for="specialCharsCheck">
+                                    <i class="fas fa-broom me-2"></i>Remove Special Characters
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="specialCharsConfig" style="display: none;">
+                            <label class="form-label">Columns to Clean:</label>
+                            <select id="specialCharsColumns" class="form-select" multiple size="3">
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Whitespace Trimming -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="whitespaceCheck">
+                                <label class="form-check-label" for="whitespaceCheck">
+                                    <i class="fas fa-cut me-2"></i>Trim Whitespace
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="whitespaceConfig" style="display: none;">
+                            <label class="form-label">Columns to Trim:</label>
+                            <select id="whitespaceColumns" class="form-select" multiple size="3">
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex gap-2 mb-4">
+                    <button id="previewData" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-2"></i>Preview Data
+                    </button>
+                    <button id="runStandardization" class="btn btn-primary" disabled>
+                        <i class="fas fa-play me-2"></i>Run Standardization
+                    </button>
+                    <button id="loadConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-cog me-2"></i>Load Configuration
+                    </button>
+                    <button id="saveConfig" class="btn btn-outline-secondary">
+                        <i class="fas fa-save me-2"></i>Save Configuration
+                    </button>
+                </div>
+
+                <!-- Results Section -->
+                <div id="standardizationResults" class="mt-4" style="display: none;">
+                    <h6>Standardization Results</h6>
+                    <div id="resultsContent"></div>
+                    
+                    <!-- Standardized Data Preview -->
+                    <div id="standardizedDataPreview" class="mt-4" style="display: none;">
+                        <h6><i class="fas fa-eye me-2"></i>Standardized Data Preview</h6>
+                        <div class="table-responsive">
+                            <table id="standardizedPreviewTable" class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr id="standardizedPreviewHeaders"></tr>
+                                </thead>
+                                <tbody id="standardizedPreviewBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-2">
+                            <small class="text-muted">Standardized rows: <span id="standardizedRows">0</span> | Standardized columns: <span id="standardizedColumns">0</span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loadingSpinner" class="text-center" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Running standardization...</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileSelect = document.getElementById('fileSelect');
+    const previewData = document.getElementById('previewData');
+    const runStandardization = document.getElementById('runStandardization');
+    const loadConfig = document.getElementById('loadConfig');
+    const saveConfig = document.getElementById('saveConfig');
+    const standardizationResults = document.getElementById('standardizationResults');
+    const resultsContent = document.getElementById('resultsContent');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const dataPreview = document.getElementById('dataPreview');
+    const standardizationConfig = document.getElementById('standardizationConfig');
+    const standardizedDataPreview = document.getElementById('standardizedDataPreview');
+
+    let currentFileData = null;
+
+    // Load available files
+    async function loadFiles() {
+        try {
+            const response = await fetch('/api/ingestion/recent-files');
+            const data = await response.json();
+            
+            fileSelect.innerHTML = '<option value="">Choose a file...</option>';
+            data.files.forEach(file => {
+                const option = document.createElement('option');
+                option.value = file.path;
+                option.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                fileSelect.appendChild(option);
+            });
+        } catch (error) {
+            console.error('Error loading files:', error);
+        }
+    }
+
+    // Enable/disable buttons based on file selection
+    fileSelect.addEventListener('change', function() {
+        const hasFile = this.value;
+        previewData.disabled = !hasFile;
+        runStandardization.disabled = !hasFile;
+        
+        if (!hasFile) {
+            dataPreview.style.display = 'none';
+            standardizationConfig.style.display = 'none';
+        }
+    });
+
+    // Preview data
+    previewData.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        dataPreview.style.display = 'none';
+
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(fileSelect.value)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayDataPreview(data);
+                currentFileData = data;
+            } else {
+                throw new Error(data.detail || 'Failed to preview data');
+            }
+        } catch (error) {
+            console.error('Error previewing data:', error);
+            alert('Error previewing data: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Display data preview
+    function displayDataPreview(data) {
+        dataPreview.style.display = 'block';
+        standardizationConfig.style.display = 'block';
+
+        // Update file info
+        document.getElementById('totalRows').textContent = data.total_rows;
+        document.getElementById('totalColumns').textContent = data.columns.length;
+
+        // Display preview table
+        const headers = document.getElementById('previewHeaders');
+        const body = document.getElementById('previewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+
+        // Populate column dropdowns
+        populateColumnDropdowns(data.columns);
+    }
+
+    // Populate column dropdowns
+    function populateColumnDropdowns(columns) {
+        const dateColumns = document.getElementById('dateColumns');
+        const caseColumns = document.getElementById('caseColumns');
+        const specialCharsColumns = document.getElementById('specialCharsColumns');
+        const whitespaceColumns = document.getElementById('whitespaceColumns');
+        
+        [dateColumns, caseColumns, specialCharsColumns, whitespaceColumns].forEach(select => {
+            select.innerHTML = '';
+            columns.forEach(col => {
+                const option = document.createElement('option');
+                option.value = col;
+                option.textContent = col;
+                select.appendChild(option);
+            });
+        });
+    }
+
+    // Handle checkbox toggles
+    document.getElementById('dateConversionCheck').addEventListener('change', function() {
+        document.getElementById('dateConversionConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('caseConversionCheck').addEventListener('change', function() {
+        document.getElementById('caseConversionConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('specialCharsCheck').addEventListener('change', function() {
+        document.getElementById('specialCharsConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    document.getElementById('whitespaceCheck').addEventListener('change', function() {
+        document.getElementById('whitespaceConfig').style.display = this.checked ? 'block' : 'none';
+    });
+
+    // Run standardization
+    runStandardization.addEventListener('click', async function() {
+        if (!fileSelect.value) return;
+
+        loadingSpinner.style.display = 'block';
+        standardizationResults.style.display = 'none';
+        standardizedDataPreview.style.display = 'none';
+
+        try {
+            const checks = [];
+            
+            if (document.getElementById('dateConversionCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('dateColumns').selectedOptions).map(opt => opt.value);
+                const format = document.getElementById('dateFormat').value;
+                checks.push({
+                    check_name: 'date_conversion',
+                    columns: selectedColumns,
+                    format: format
+                });
+            }
+            
+            if (document.getElementById('caseConversionCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('caseColumns').selectedOptions).map(opt => opt.value);
+                const caseType = document.getElementById('caseType').value;
+                checks.push({
+                    check_name: 'case_conversion',
+                    columns: selectedColumns,
+                    case_type: caseType
+                });
+            }
+            
+            if (document.getElementById('specialCharsCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('specialCharsColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'remove_special_chars',
+                    columns: selectedColumns
+                });
+            }
+            
+            if (document.getElementById('whitespaceCheck').checked) {
+                const selectedColumns = Array.from(document.getElementById('whitespaceColumns').selectedOptions).map(opt => opt.value);
+                checks.push({
+                    check_name: 'trim_whitespace',
+                    columns: selectedColumns
+                });
+            }
+
+            const response = await fetch('/api/standardization/run-standardization', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    file_path: fileSelect.value,
+                    checks: checks
+                })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok) {
+                displayResults(result);
+                if (result.standardized_file) {
+                    await loadStandardizedDataPreview(result.standardized_file);
+                }
+            } else {
+                throw new Error(result.detail || 'Standardization failed');
+            }
+        } catch (error) {
+            console.error('Error running standardization:', error);
+            alert('Error running standardization: ' + error.message);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
+
+    // Load standardized data preview
+    async function loadStandardizedDataPreview(filePath) {
+        try {
+            const response = await fetch(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
+            const data = await response.json();
+            
+            if (response.ok) {
+                displayStandardizedDataPreview(data);
+            }
+        } catch (error) {
+            console.error('Error loading standardized data preview:', error);
+        }
+    }
+
+    // Display standardized data preview
+    function displayStandardizedDataPreview(data) {
+        standardizedDataPreview.style.display = 'block';
+
+        // Update standardized file info
+        document.getElementById('standardizedRows').textContent = data.total_rows;
+        document.getElementById('standardizedColumns').textContent = data.columns.length;
+
+        // Display standardized preview table
+        const headers = document.getElementById('standardizedPreviewHeaders');
+        const body = document.getElementById('standardizedPreviewBody');
+        
+        headers.innerHTML = '';
+        body.innerHTML = '';
+
+        // Add headers
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headers.appendChild(th);
+        });
+
+        // Add data rows
+        Object.keys(data.preview_data[data.columns[0]] || {}).forEach(rowIndex => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = data.preview_data[col][rowIndex] || '';
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+    }
+
+    // Display results
+    function displayResults(result) {
+        standardizationResults.style.display = 'block';
+        
+        let html = `
+            <div class="alert alert-success">
+                <h6><i class="fas fa-check-circle me-2"></i>Standardization Completed</h6>
+                <p class="mb-0">Data has been standardized successfully</p>
+            </div>
+        `;
+
+        if (result.results) {
+            html += '<div class="row">';
+            Object.entries(result.results).forEach(([ruleName, ruleResult]) => {
+                const status = ruleResult.success ? 'success' : 'danger';
+                const icon = ruleResult.success ? 'check-circle' : 'times-circle';
+                
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    <i class="fas fa-${icon} text-${status} me-2"></i>${ruleName}
+                                </h6>
+                                <p class="card-text">${ruleResult.message || 'Rule applied successfully'}</p>
+                                ${ruleResult.details ? `<small class="text-muted">${ruleResult.details}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+        }
+
+        if (result.standardized_file) {
+            html += `
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-download me-2"></i>Standardized Data Available</h6>
+                    <p class="mb-0">Standardized data has been saved to: ${result.standardized_file}</p>
+                </div>
+            `;
+        }
+
+        resultsContent.innerHTML = html;
+    }
+
+    // Load configuration
+    loadConfig.addEventListener('click', async function() {
+        try {
+            const response = await fetch('/api/standardization/get-standardization-config');
+            const config = await response.json();
+            console.log('Loaded configuration:', config);
+            alert('Configuration loaded successfully');
+        } catch (error) {
+            console.error('Error loading configuration:', error);
+            alert('Error loading configuration');
+        }
+    });
+
+    // Save configuration
+    saveConfig.addEventListener('click', async function() {
+        const config = {
+            datastandardization: {
+                checks: [
+                    {
+                        check_name: 'date_conversion',
+                        columns: [],
+                        format: '%Y-%m-%d'
+                    },
+                    {
+                        check_name: 'case_conversion',
+                        columns: [],
+                        case_type: 'upper'
+                    },
+                    {
+                        check_name: 'remove_special_chars',
+                        columns: []
+                    },
+                    {
+                        check_name: 'trim_whitespace',
+                        columns: []
+                    }
+                ]
+            }
+        };
+
+        try {
+            const response = await fetch('/api/standardization/save-standardization-config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            });
+
+            if (response.ok) {
+                alert('Configuration saved successfully');
+            } else {
+                throw new Error('Failed to save configuration');
+            }
+        } catch (error) {
+            console.error('Error saving configuration:', error);
+            alert('Error saving configuration');
+        }
+    });
+
+    // Load files on page load
+    loadFiles();
+});
+</script>
 {% endblock %} 
