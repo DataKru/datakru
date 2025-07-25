@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, Depends
 from fastapi.responses import JSONResponse
 from typing import List, Dict, Any
 import pandas as pd
@@ -8,6 +8,8 @@ import json
 
 from app.utils.data_quality import DataQualityChecker
 from app.utils.config_loader import ConfigLoader
+from app.routers.auth import get_current_user_from_cookie
+from app.models.user import User
 
 # Custom JSON encoder to handle NumPy types
 class NumpyEncoder(json.JSONEncoder):
@@ -25,7 +27,8 @@ router = APIRouter()
 @router.post("/run-quality-checks")
 async def run_quality_checks(
     file_path: str = Body(...),
-    checks: List[Dict[str, Any]] = Body(None)
+    checks: List[Dict[str, Any]] = Body(None),
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """
     Run data quality checks on a file
@@ -37,6 +40,9 @@ async def run_quality_checks(
     Returns:
         Dictionary with quality check results
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         # Check if file exists
         if not os.path.exists(file_path):
@@ -120,7 +126,8 @@ async def run_quality_checks(
 
 @router.post("/save-quality-config")
 async def save_quality_config(
-    config: Dict[str, Any] = Body(...)
+    config: Dict[str, Any] = Body(...),
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """
     Save a data quality configuration
@@ -131,6 +138,9 @@ async def save_quality_config(
     Returns:
         Dictionary with save result
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         config_loader = ConfigLoader()
         config_loader.save_config('dataquality', config)
@@ -144,13 +154,16 @@ async def save_quality_config(
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/get-quality-config")
-async def get_quality_config():
+async def get_quality_config(current_user: User = Depends(get_current_user_from_cookie)):
     """
     Get the current data quality configuration
     
     Returns:
         Dictionary with quality configuration
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         config_loader = ConfigLoader()
         config = config_loader.load_config('dataquality')
@@ -161,7 +174,7 @@ async def get_quality_config():
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/get-quality-results/{results_file}")
-async def get_quality_results(results_file: str):
+async def get_quality_results(results_file: str, current_user: User = Depends(get_current_user_from_cookie)):
     """
     Get quality check results from a file
     
@@ -171,6 +184,9 @@ async def get_quality_results(results_file: str):
     Returns:
         Dictionary with quality check results
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         file_path = os.path.join("static", "reports", results_file)
         if not os.path.exists(file_path):

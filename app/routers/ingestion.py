@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Body
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Body, Depends
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Optional
@@ -9,6 +9,9 @@ import requests
 import chardet
 from pydantic import BaseModel
 import traceback
+
+from app.routers.auth import get_current_user_from_cookie
+from app.models.user import User
 
 router = APIRouter()
 
@@ -31,10 +34,13 @@ def detect_encoding(file_path: str) -> str:
         return 'utf-8'
 
 @router.post("/upload-file")
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(file: UploadFile = File(...), current_user: User = Depends(get_current_user_from_cookie)):
     """
     Upload a file (CSV, Excel, etc.) for data ingestion
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         print(f"=== Starting file upload ===")
         print(f"Filename: {file.filename}")
@@ -153,10 +159,13 @@ async def upload_file(file: UploadFile = File(...)):
         )
 
 @router.post("/process-data")
-async def process_data(filename: str = Form(...)):
+async def process_data(filename: str = Form(...), current_user: User = Depends(get_current_user_from_cookie)):
     """
     Process uploaded data and prepare it for quality checks and standardization
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         # Construct file path
         file_path = os.path.join("uploads", filename)
@@ -387,10 +396,13 @@ async def preview_data(file_path: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/recent-files")
-async def get_recent_files():
+async def get_recent_files(current_user: User = Depends(get_current_user_from_cookie)):
     """
     Get list of recently uploaded files
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         upload_dir = "uploads"
         if not os.path.exists(upload_dir):
@@ -422,10 +434,13 @@ async def get_recent_files():
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/files/preview")
-async def preview_file_data(request: FilePathRequest):
+async def preview_file_data(request: FilePathRequest, current_user: User = Depends(get_current_user_from_cookie)):
     """
-    Preview data from a file (first 5 rows)
+    Preview data from a file
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         file_path = request.file_path
         if not os.path.exists(file_path):
@@ -459,10 +474,13 @@ async def preview_file_data(request: FilePathRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/files/columns")
-async def get_file_columns(request: FilePathRequest):
+async def get_file_columns(request: FilePathRequest, current_user: User = Depends(get_current_user_from_cookie)):
     """
     Get column names from a file
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         file_path = request.file_path
         if not os.path.exists(file_path):

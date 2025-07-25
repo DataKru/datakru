@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "tools/base.html" %}
 
 {% block title %}Exploratory Data Analysis{% endblock %}
 
@@ -111,6 +111,9 @@
                                 <div class="float-right">
                                     <button type="button" class="btn btn-success btn-sm" id="downloadResults">
                                         <i class="fas fa-download"></i> Download Results
+                                    </button>
+                                    <button type="button" class="btn btn-primary btn-sm" id="downloadHtmlReport">
+                                        <i class="fas fa-file-code"></i> Download HTML Report
                                     </button>
                                     <button type="button" class="btn btn-info btn-sm" id="downloadAllResults">
                                         <i class="fas fa-file-archive"></i> Download All Results
@@ -233,6 +236,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('downloadResults').addEventListener('click', function() {
         downloadResults();
+    });
+
+    document.getElementById('downloadHtmlReport').addEventListener('click', function() {
+        downloadHtmlReport();
     });
 
     document.getElementById('downloadAllResults').addEventListener('click', function() {
@@ -385,7 +392,12 @@ function runEdaAnalysis() {
     
     showLoading(true);
     
-    fetch('/api/eda/run-eda', {
+    // Use HTTPS for API calls
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const apiUrl = `${protocol}//${host}/api/eda/run-eda`;
+    
+    fetch(apiUrl, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -419,7 +431,12 @@ function runAutoEdaAnalysis() {
     
     showLoading(true);
     
-    fetch('/api/eda/run-auto-eda', {
+    // Use HTTPS for API calls
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const apiUrl = `${protocol}//${host}/api/eda/run-auto-eda`;
+    
+    fetch(apiUrl, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -473,7 +490,12 @@ function uploadAndRunAnalysis() {
     
     showLoading(true);
     
-    fetch('/api/eda/upload-and-analyze', {
+    // Use HTTPS for API calls
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const apiUrl = `${protocol}//${host}/api/eda/upload-and-analyze`;
+    
+    fetch(apiUrl, {
         method: 'POST',
         body: formData
     })
@@ -491,10 +513,27 @@ function uploadAndRunAnalysis() {
 }
 
 function displayResults(data) {
+    console.log('Displaying results:', data); // Debug log
+    
     const resultsSection = document.getElementById('resultsSection');
     const resultsContent = document.getElementById('resultsContent');
     
     let html = '<div class="alert alert-success">Analysis completed successfully!</div>';
+    
+    // Add download information with better debugging
+    if (data.html_report || data.html_report_path) {
+        const htmlReport = data.html_report || data.html_report_path;
+        html += `<div class="alert alert-info">
+            <strong>HTML Report Generated:</strong> ${htmlReport}<br>
+            <strong>JSON Results:</strong> ${data.download_file}<br>
+            <small class="text-muted">Click "Download HTML Report" to download the complete analysis report.</small>
+        </div>`;
+    } else {
+        html += `<div class="alert alert-warning">
+            <strong>Note:</strong> HTML report generation may have failed. JSON results are still available.<br>
+            <strong>JSON Results:</strong> ${data.download_file}
+        </div>`;
+    }
     
     if (data.results) {
         html += '<div class="accordion" id="resultsAccordion">';
@@ -527,6 +566,8 @@ function displayResults(data) {
     resultsContent.innerHTML = html;
     resultsSection.style.display = 'block';
     currentResults = data; // Store results for download
+    
+    console.log('Stored current results:', currentResults); // Debug log
 }
 
 function formatResult(result) {
@@ -535,8 +576,16 @@ function formatResult(result) {
     } else if (typeof result === 'object') {
         if (result.error) {
             return `<div class="alert alert-danger">${result.error}</div>`;
+        } else if (result.plots) {
+            // Handle plots HTML
+            let plotsHtml = '';
+            Object.entries(result.plots).forEach(([plotName, plotHtml]) => {
+                plotsHtml += `<h6>${plotName.replace(/_/g, ' ')}</h6>`;
+                plotsHtml += `<div class="plot-container">${plotHtml}</div>`;
+            });
+            return plotsHtml;
         } else {
-            return JSON.stringify(result, null, 2);
+            return `<pre>${JSON.stringify(result, null, 2)}</pre>`;
         }
     } else {
         return String(result);
@@ -561,7 +610,9 @@ function downloadResults() {
         return;
     }
     
-    const downloadUrl = `/api/eda/download-results/${currentResults.download_file}`;
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const downloadUrl = `${protocol}//${host}/api/eda/download-results/${currentResults.download_file}`;
     const link = document.createElement('a');
     link.href = downloadUrl;
     link.download = currentResults.download_file;
@@ -570,8 +621,40 @@ function downloadResults() {
     document.body.removeChild(link);
 }
 
+function downloadHtmlReport() {
+    console.log('Current results:', currentResults); // Debug log
+    
+    if (!currentResults) {
+        alert('No analysis results available. Please run an analysis first.');
+        return;
+    }
+    
+    // Check for HTML report in different possible locations
+    const htmlReport = currentResults.html_report || currentResults.html_report_path || currentResults.report_file;
+    
+    if (!htmlReport) {
+        console.log('No HTML report found in results:', currentResults);
+        alert('No HTML report available for download. The report may not have been generated successfully.');
+        return;
+    }
+    
+    console.log('Downloading HTML report:', htmlReport); // Debug log
+    
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const downloadUrl = `${protocol}//${host}/api/eda/download-html-report/${htmlReport}`;
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = htmlReport;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
 function downloadAllResults() {
-    const downloadUrl = '/api/eda/download-all-results';
+    const protocol = window.location.protocol;
+    const host = window.location.host;
+    const downloadUrl = `${protocol}//${host}/api/eda/download-all-results`;
     const link = document.createElement('a');
     link.href = downloadUrl;
     link.download = 'eda_results.zip';

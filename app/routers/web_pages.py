@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Request, Depends
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Request, Depends, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
@@ -8,8 +8,14 @@ from typing import Optional
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
+def require_auth(current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+    """Require authentication for protected routes"""
+    if not current_user:
+        raise HTTPException(status_code=302, detail="Authentication required", headers={"Location": "/auth/login"})
+    return current_user
+
 @router.get("/ingestion", response_class=HTMLResponse)
-async def ingestion_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def ingestion_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Ingestion web interface"""
     return templates.TemplateResponse(
         "tools/ingestion.html", 
@@ -17,7 +23,7 @@ async def ingestion_page(request: Request, current_user: Optional[User] = Depend
     )
 
 @router.get("/quality", response_class=HTMLResponse)
-async def quality_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def quality_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Quality web interface"""
     return templates.TemplateResponse(
         "tools/quality.html", 
@@ -25,7 +31,7 @@ async def quality_page(request: Request, current_user: Optional[User] = Depends(
     )
 
 @router.get("/standardization", response_class=HTMLResponse)
-async def standardization_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def standardization_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Standardization web interface"""
     return templates.TemplateResponse(
         "tools/standardization.html", 
@@ -33,7 +39,7 @@ async def standardization_page(request: Request, current_user: Optional[User] = 
     )
 
 @router.get("/mapping", response_class=HTMLResponse)
-async def mapping_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def mapping_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Mapping web interface"""
     return templates.TemplateResponse(
         "tools/mapping.html", 
@@ -41,7 +47,7 @@ async def mapping_page(request: Request, current_user: Optional[User] = Depends(
     )
 
 @router.get("/transformation", response_class=HTMLResponse)
-async def transformation_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def transformation_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Transformation web interface"""
     return templates.TemplateResponse(
         "tools/transformation.html", 
@@ -49,7 +55,7 @@ async def transformation_page(request: Request, current_user: Optional[User] = D
     )
 
 @router.get("/eda", response_class=HTMLResponse)
-async def eda_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def eda_page(request: Request, current_user: User = Depends(require_auth)):
     """Exploratory Data Analysis web interface"""
     return templates.TemplateResponse(
         "tools/eda.html", 
@@ -57,7 +63,7 @@ async def eda_page(request: Request, current_user: Optional[User] = Depends(get_
     )
 
 @router.get("/pipeline", response_class=HTMLResponse)
-async def pipeline_page(request: Request, current_user: Optional[User] = Depends(get_current_user_from_cookie)):
+async def pipeline_page(request: Request, current_user: User = Depends(require_auth)):
     """Data Pipeline web interface"""
     return templates.TemplateResponse(
         "tools/pipeline.html", 

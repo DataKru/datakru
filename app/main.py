@@ -102,6 +102,27 @@ config_loader.create_default_configs()
 
 @app.get("/")
 async def home(request: Request):
+    """Home page - redirect authenticated users to dashboard"""
+    from app.routers.auth import get_current_user_from_cookie
+    from app.database import get_db
+    from fastapi import Cookie
+    from typing import Optional
+    
+    # Check if user is authenticated by reading session cookie
+    session_token = request.cookies.get("session_token")
+    if session_token:
+        try:
+            db = next(get_db())
+            current_user = await get_current_user_from_cookie(session_token=session_token, db=db)
+            if current_user:
+                # User is logged in, redirect to dashboard
+                from fastapi.responses import RedirectResponse
+                return RedirectResponse(url="/auth/dashboard", status_code=302)
+        except Exception:
+            # If any error occurs, continue to show home page
+            pass
+    
+    # User is not authenticated, show home page
     return templates.TemplateResponse("enhanced_index.html", {"request": request})
 
 @app.get("/dashboard")
