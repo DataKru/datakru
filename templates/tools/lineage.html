@@ -1,0 +1,424 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Data Lineage - DataKru{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1><i class="fas fa-project-diagram"></i> Data Lineage</h1>
+                <div>
+                    <button class="btn btn-outline-primary me-2" onclick="openMarquezUI()">
+                        <i class="fas fa-external-link-alt"></i> Open Marquez UI
+                    </button>
+                    <button class="btn btn-primary" onclick="refreshLineage()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Search and Filters -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-search"></i> Search & Filters</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="fileName" class="form-label">File Name</label>
+                        <input type="text" class="form-control" id="fileName" placeholder="Enter file name to search">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="operationType" class="form-label">Operation Type</label>
+                        <select class="form-select" id="operationType">
+                            <option value="">All Operations</option>
+                            <option value="ingestion">Data Ingestion</option>
+                            <option value="quality">Quality Check</option>
+                            <option value="standardization">Standardization</option>
+                            <option value="transformation">Transformation</option>
+                            <option value="mapping">Data Mapping</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="dateRange" class="form-label">Date Range</label>
+                        <select class="form-select" id="dateRange">
+                            <option value="7">Last 7 days</option>
+                            <option value="30">Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                            <option value="all">All time</option>
+                        </select>
+                    </div>
+                    
+                    <button class="btn btn-primary w-100" onclick="searchLineage()">
+                        <i class="fas fa-search"></i> Search Lineage
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-clock"></i> Recent Activity</h5>
+                </div>
+                <div class="card-body">
+                    <div id="recentActivity">
+                        <p class="text-muted">Loading recent activity...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lineage Visualization -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-sitemap"></i> Data Lineage Graph</h5>
+                </div>
+                <div class="card-body">
+                    <div id="lineageGraph">
+                        <div class="text-center py-5">
+                            <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">Search for a file to view its lineage graph</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lineage Details -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle"></i> Lineage Details</h5>
+                </div>
+                <div class="card-body">
+                    <div id="lineageDetails">
+                        <p class="text-muted">Select a node in the graph to view details</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.lineage-node {
+    display: inline-block;
+    padding: 8px 16px;
+    margin: 5px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.lineage-node:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.node-input { 
+    background-color: #e3f2fd; 
+    color: #1976d2; 
+    border: 2px solid #1976d2;
+}
+
+.node-process { 
+    background-color: #f3e5f5; 
+    color: #7b1fa2; 
+    border: 2px solid #7b1fa2;
+}
+
+.node-output { 
+    background-color: #e8f5e8; 
+    color: #388e3c; 
+    border: 2px solid #388e3c;
+}
+
+.node-selected {
+    box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.3);
+}
+
+.lineage-flow {
+    border-left: 2px solid #e0e0e0;
+    margin-left: 20px;
+    padding-left: 20px;
+    position: relative;
+}
+
+.lineage-flow::before {
+    content: '';
+    position: absolute;
+    left: -2px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, #e0e0e0, #bdbdbd);
+}
+
+.activity-item {
+    border-left: 3px solid #007bff;
+    padding-left: 15px;
+    margin-bottom: 15px;
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+.activity-item.success {
+    border-left-color: #28a745;
+}
+
+.activity-item.warning {
+    border-left-color: #ffc107;
+}
+
+.activity-item.error {
+    border-left-color: #dc3545;
+}
+
+.lineage-details {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    margin-top: 10px;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.detail-label {
+    font-weight: 600;
+    color: #495057;
+}
+
+.detail-value {
+    color: #6c757d;
+}
+</style>
+
+<script>
+let currentLineageData = null;
+let selectedNode = null;
+
+async function searchLineage() {
+    const fileName = document.getElementById('fileName').value;
+    const operationType = document.getElementById('operationType').value;
+    const dateRange = document.getElementById('dateRange').value;
+    
+    if (!fileName) {
+        showAlert('Please enter a file name', 'warning');
+        return;
+    }
+    
+    showLoading('lineageGraph');
+    
+    try {
+        const response = await fetch(`/api/lineage/search?file_name=${encodeURIComponent(fileName)}`);
+        const data = await response.json();
+        
+        if (data.error) {
+            showAlert('Error: ' + data.error, 'danger');
+            return;
+        }
+        
+        currentLineageData = data;
+        displayLineage(data);
+        loadRecentActivity();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        showAlert('Error searching lineage', 'danger');
+    }
+}
+
+function displayLineage(lineageData) {
+    const graphDiv = document.getElementById('lineageGraph');
+    
+    if (!lineageData.graph || lineageData.graph.nodes.length === 0) {
+        graphDiv.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No lineage data found for this file</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = '<div class="lineage-flow">';
+    
+    // Display nodes in order with connections
+    lineageData.graph.nodes.forEach((node, index) => {
+        const nodeClass = getNodeClass(node.type);
+        const nodeId = `node-${index}`;
+        
+        html += `
+            <div class="lineage-node ${nodeClass}" id="${nodeId}" onclick="selectNode('${nodeId}', ${JSON.stringify(node).replace(/"/g, '&quot;')})">
+                <i class="fas ${getNodeIcon(node.type)}"></i> ${node.name}
+            </div>
+        `;
+        
+        if (index < lineageData.graph.nodes.length - 1) {
+            html += '<div class="text-center mb-2"><i class="fas fa-arrow-down text-muted"></i></div>';
+        }
+    });
+    
+    html += '</div>';
+    graphDiv.innerHTML = html;
+}
+
+function getNodeClass(type) {
+    switch(type) {
+        case 'input': return 'node-input';
+        case 'process': return 'node-process';
+        case 'output': return 'node-output';
+        default: return 'node-process';
+    }
+}
+
+function getNodeIcon(type) {
+    switch(type) {
+        case 'input': return 'fa-file-upload';
+        case 'process': return 'fa-cogs';
+        case 'output': return 'fa-file-download';
+        default: return 'fa-cogs';
+    }
+}
+
+function selectNode(nodeId, nodeData) {
+    // Remove previous selection
+    if (selectedNode) {
+        selectedNode.classList.remove('node-selected');
+    }
+    
+    // Select new node
+    selectedNode = document.getElementById(nodeId);
+    selectedNode.classList.add('node-selected');
+    
+    // Display node details
+    displayNodeDetails(nodeData);
+}
+
+function displayNodeDetails(nodeData) {
+    const detailsDiv = document.getElementById('lineageDetails');
+    
+    let html = `
+        <div class="lineage-details">
+            <h6><i class="fas ${getNodeIcon(nodeData.type)}"></i> ${nodeData.name}</h6>
+            <div class="detail-row">
+                <span class="detail-label">Type:</span>
+                <span class="detail-value">${nodeData.type}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Namespace:</span>
+                <span class="detail-value">${nodeData.namespace || 'datakru'}</span>
+            </div>
+    `;
+    
+    if (nodeData.description) {
+        html += `
+            <div class="detail-row">
+                <span class="detail-label">Description:</span>
+                <span class="detail-value">${nodeData.description}</span>
+            </div>
+        `;
+    }
+    
+    if (nodeData.fields && nodeData.fields.length > 0) {
+        html += `
+            <div class="detail-row">
+                <span class="detail-label">Fields:</span>
+                <span class="detail-value">${nodeData.fields.length} columns</span>
+            </div>
+        `;
+    }
+    
+    html += '</div>';
+    detailsDiv.innerHTML = html;
+}
+
+async function loadRecentActivity() {
+    try {
+        const response = await fetch('/api/lineage/recent-activity');
+        const data = await response.json();
+        
+        const activityDiv = document.getElementById('recentActivity');
+        if (data.activities && data.activities.length > 0) {
+            let html = '';
+            data.activities.forEach(activity => {
+                const statusClass = activity.status === 'success' ? 'success' : 
+                                  activity.status === 'warning' ? 'warning' : 'error';
+                
+                html += `
+                    <div class="activity-item ${statusClass}">
+                        <div class="d-flex justify-content-between">
+                            <strong>${activity.job_name}</strong>
+                            <small class="text-muted">${activity.timestamp}</small>
+                        </div>
+                        <small class="text-muted">${activity.description || 'No description'}</small>
+                    </div>
+                `;
+            });
+            activityDiv.innerHTML = html;
+        } else {
+            activityDiv.innerHTML = '<p class="text-muted">No recent activity</p>';
+        }
+    } catch (error) {
+        console.error('Error loading recent activity:', error);
+        document.getElementById('recentActivity').innerHTML = '<p class="text-muted">Error loading activity</p>';
+    }
+}
+
+function openMarquezUI() {
+    window.open('http://206.189.130.253:3000', '_blank');
+}
+
+function refreshLineage() {
+    if (currentLineageData) {
+        displayLineage(currentLineageData);
+    }
+    loadRecentActivity();
+}
+
+function showLoading(elementId) {
+    document.getElementById(elementId).innerHTML = `
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-3 text-muted">Loading lineage data...</p>
+        </div>
+    `;
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.querySelector('.container-fluid').insertBefore(alertDiv, document.querySelector('.row'));
+    
+    setTimeout(() => {
+        alertDiv.remove();
+    }, 5000);
+}
+
+// Load recent activity on page load
+window.onload = function() {
+    loadRecentActivity();
+};
+</script>
+{% endblock %} 

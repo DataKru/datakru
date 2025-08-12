@@ -3,1602 +3,608 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataKru - Data Engineering Portal</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <title>DataKru - Data Engineering Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
+        :root {
+            --primary-blue: #2563eb;
+            --secondary-blue: #1e40af;
+            --accent-blue: #3b82f6;
+            --text-dark: #1f2937;
+            --text-light: #6b7280;
+            --bg-light: #f9fafb;
+            --border-light: #e5e7eb;
+        }
+
         body {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
-            color: #1e3a8a;
-            min-height: 100vh;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text-dark);
+            line-height: 1.6;
         }
-        .gradient-bg {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 50%, #e0e7ff 100%);
-            background-size: cover;
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-light);
+            padding: 1rem 0;
         }
-        .card {
-            background: white;
-            border: 2px solid #e0e7ff;
-            border-radius: 1.5rem;
-            transition: all 0.3s ease;
-            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.1);
+
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: var(--primary-blue) !important;
         }
-        .card:hover {
-            transform: translateY(-10px);
-            box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
-            border-color: #3b82f6;
-        }
-        .logo-text {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #60a5fa 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            font-weight: 800;
-        }
+
         .btn-primary {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-            color: white;
-            transition: all 0.3s ease;
+            background: var(--primary-blue);
             border: none;
-            border-radius: 0.75rem;
-            font-weight: 600;
+            border-radius: 8px;
             padding: 0.75rem 1.5rem;
-        }
-        .btn-primary:hover {
-            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
-        }
-        .feature-icon {
-            font-size: 2rem;
-            margin-right: 0.75rem;
-        }
-        .rule-tile {
-            background: white;
-            border: 2px solid #e0e7ff;
-            border-radius: 1rem;
-            padding: 1rem;
-            cursor: pointer;
+            font-weight: 600;
             transition: all 0.3s ease;
         }
-        .rule-tile:hover {
-            border-color: #3b82f6;
-            background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.2);
+
+        .btn-primary:hover {
+            background: var(--secondary-blue);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(37, 99, 235, 0.3);
         }
-        .rule-tile.selected {
-            border-color: #1e40af;
-            background: linear-gradient(135deg, #e0e7ff 0%, #ddd6fe 100%);
-            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+
+        .btn-outline-primary {
+            border: 2px solid var(--primary-blue);
+            color: var(--primary-blue);
+            background: transparent;
+            border-radius: 8px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
         }
-        .rule-input {
+
+        .btn-outline-primary:hover {
+            background: var(--primary-blue);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .hero-section {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            padding: 6rem 0 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="%23e5e7eb" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-title {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: var(--text-dark);
+            margin-bottom: 1.5rem;
+            line-height: 1.1;
+        }
+
+        .hero-subtitle {
+            font-size: 1.25rem;
+            color: var(--text-light);
+            margin-bottom: 2rem;
+            max-width: 600px;
+        }
+
+        .features-section {
+            padding: 5rem 0;
             background: white;
-            border: 2px solid #e0e7ff;
-            border-radius: 0.5rem;
-            color: #1e3a8a;
         }
-        .rule-input:focus {
-            border-color: #3b82f6;
-            outline: none;
-            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
+
+        .section-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 3rem;
+            color: var(--text-dark);
+        }
+
+        .feature-card {
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 2rem;
+            height: 100%;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            border-color: var(--accent-blue);
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-blue), var(--accent-blue));
+        }
+
+        .feature-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .feature-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-dark);
+        }
+
+        .feature-description {
+            color: var(--text-light);
+            line-height: 1.6;
+        }
+
+        .coming-soon-section {
+            padding: 5rem 0;
+            background: var(--bg-light);
+        }
+
+        .coming-soon-card {
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .coming-soon-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .coming-soon-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: var(--accent-blue);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .coming-soon-icon {
+            width: 50px;
+            height: 50px;
+            background: var(--bg-light);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            color: var(--text-light);
+            font-size: 1.25rem;
+        }
+
+        .coming-soon-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 0.5rem;
+        }
+
+        .coming-soon-description {
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        .cta-section {
+            padding: 4rem 0;
+            background: white;
+            text-align: center;
+        }
+
+        .cta-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-dark);
+        }
+
+        .cta-subtitle {
+            color: var(--text-light);
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+
+        .footer {
+            background: var(--text-dark);
+            color: white;
+            padding: 2rem 0;
+            text-align: center;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        @media (max-width: 768px) {
+            .hero-title {
+                font-size: 2.5rem;
+            }
+            
+            .section-title {
+                font-size: 2rem;
+            }
+        }
+
+        /* Floating Icons Animations */
+        .floating-icon {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .floating-icon:nth-child(1) {
+            animation-delay: 0s;
+        }
+
+        .floating-icon:nth-child(2) {
+            animation-delay: 1.5s;
+        }
+
+        .floating-icon:nth-child(3) {
+            animation-delay: 3s;
+        }
+
+        .floating-icon:nth-child(4) {
+            animation-delay: 4.5s;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        /* Pulse Animation for Data Points */
+        .data-point {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .data-point:nth-child(1) {
+            animation-delay: 0s;
+        }
+
+        .data-point:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        .data-point:nth-child(3) {
+            animation-delay: 1s;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 0.4;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.8;
+                transform: scale(1.2);
+            }
         }
     </style>
 </head>
 <body>
-    <!-- Header -->
-    <header class="p-4 flex items-center justify-between">
-        <div class="flex items-center">
-            <svg class="w-10 h-10 mr-2" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M20 80L50 20L80 80L50 60L20 80Z" fill="url(#logo-gradient)" />
-                <defs>
-                    <linearGradient id="logo-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stop-color="#1e40af" />
-                        <stop offset="50%" stop-color="#3b82f6" />
-                        <stop offset="100%" stop-color="#60a5fa" />
-                    </linearGradient>
-                </defs>
-            </svg>
-            <h1 class="text-4xl font-bold logo-text">DataKru</h1>
-        </div>
-        <nav>
-            <ul class="flex space-x-6 items-center">
-                <li><a href="#" class="hover:text-blue-400 transition-colors">Home</a></li>
-                <li><a href="#" class="hover:text-blue-400 transition-colors">Documentation</a></li>
-                <li><a href="#" class="hover:text-blue-400 transition-colors">About</a></li>
-                <li><a href="/auth/login" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg transition-colors text-white">Login</a></li>
-                <li><a href="/auth/register" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg transition-colors text-white">Register</a></li>
-            </ul>
-        </nav>
-    </header>
-
-    <!-- Main Content -->
-    <main class="container mx-auto px-4 py-8">
-        <!-- Hero Section -->
-        <section class="gradient-bg rounded-xl p-8 mb-12 text-center">
-            <div class="flex justify-center mb-4">
-                <svg class="w-16 h-16" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="20" y="20" width="25" height="25" rx="5" fill="#118AB2" />
-                    <rect x="55" y="20" width="25" height="25" rx="5" fill="#06D6A0" />
-                    <rect x="20" y="55" width="25" height="25" rx="5" fill="#FFD166" />
-                    <rect x="55" y="55" width="25" height="25" rx="5" fill="#FF6B6B" />
-                </svg>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-database me-2"></i>DataKru
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link btn btn-outline-primary me-2" href="/auth/login">Login</a>
+                <a class="nav-link btn btn-primary" href="/auth/register">Register</a>
             </div>
-            <h2 class="text-4xl font-bold mb-4">Welcome to DataKru - Your Data Engineering Partner</h2>
-            <p class="text-xl mb-8 max-w-3xl mx-auto">
-                Streamline your data lifecycle with DataKru, from ingestion to visualization, 
-                ensuring high-quality, ready-to-use data with customizable processing rules.
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6 hero-content">
+                    <h1 class="hero-title">
+                        AI-Powered Platform to <span class="gradient-text">Automate & Accelerate</span> Your Data Pipelines
+                    </h1>
+                    <p class="hero-subtitle">
+                        Let DataKru build, validate and run data workflows—automatically turning raw files into ready-to-analyze datasets. 
+                        Ingestion, quality checks, standardization and visual analytics—no data team needed.
+                    </p>
+                    <div class="d-flex gap-3">
+                        <a href="/auth/register" class="btn btn-primary btn-lg">
+                            <i class="fas fa-rocket me-2"></i>Get Started
+                        </a>
+                        <a href="/auth/login" class="btn btn-outline-primary btn-lg">
+                            <i class="fas fa-sign-in-alt me-2"></i>Login
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-6 text-center">
+                    <div class="position-relative">
+                        <!-- Main Database Icon -->
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-block p-5 mb-4">
+                            <i class="fas fa-database text-primary" style="font-size: 4rem;"></i>
+                        </div>
+                        
+                        <!-- Floating Icons Around -->
+                        <div class="position-absolute" style="top: 10%; left: 10%;">
+                            <div class="bg-success bg-opacity-10 rounded-circle p-3 floating-icon">
+                                <i class="fas fa-chart-line text-success" style="font-size: 1.5rem;"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="position-absolute" style="top: 20%; right: 15%;">
+                            <div class="bg-warning bg-opacity-10 rounded-circle p-3 floating-icon">
+                                <i class="fas fa-brain text-warning" style="font-size: 1.5rem;"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="position-absolute" style="bottom: 30%; left: 5%;">
+                            <div class="bg-info bg-opacity-10 rounded-circle p-3 floating-icon">
+                                <i class="fas fa-cogs text-info" style="font-size: 1.5rem;"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="position-absolute" style="bottom: 20%; right: 10%;">
+                            <div class="bg-danger bg-opacity-10 rounded-circle p-3 floating-icon">
+                                <i class="fas fa-shield-alt text-danger" style="font-size: 1.5rem;"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- Data Flow Lines -->
+                        <svg class="position-absolute" style="top: 0; left: 0; width: 100%; height: 100%; z-index: -1;">
+                            <defs>
+                                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
+                                </pattern>
+                            </defs>
+                            <rect width="100%" height="100%" fill="url(#grid)" opacity="0.3"/>
+                            
+                            <!-- Animated Data Flow Lines -->
+                            <path d="M 30% 20% Q 50% 10% 70% 20%" stroke="#3b82f6" stroke-width="2" fill="none" opacity="0.6">
+                                <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="3s" repeatCount="indefinite"/>
+                            </path>
+                            <path d="M 25% 80% Q 50% 90% 75% 80%" stroke="#10b981" stroke-width="2" fill="none" opacity="0.6">
+                                <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="4s" repeatCount="indefinite"/>
+                            </path>
+                        </svg>
+                        
+                        <!-- Data Points -->
+                        <div class="position-absolute" style="top: 15%; left: 50%; transform: translateX(-50%);">
+                            <div class="d-flex gap-2">
+                                <div class="bg-primary rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.7;"></div>
+                                <div class="bg-success rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.5;"></div>
+                                <div class="bg-warning rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.6;"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="position-absolute" style="bottom: 15%; right: 50%; transform: translateX(50%);">
+                            <div class="d-flex gap-2">
+                                <div class="bg-info rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.8;"></div>
+                                <div class="bg-danger rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.6;"></div>
+                                <div class="bg-primary rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.4;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Current Features Section -->
+    <section class="features-section">
+        <div class="container">
+            <h2 class="section-title">Current Features</h2>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-upload"></i>
+                        </div>
+                        <h3 class="feature-title">Data Ingestion</h3>
+                        <p class="feature-description">
+                            Seamlessly upload and process data from multiple sources including CSV, Excel, JSON, and API endpoints.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <h3 class="feature-title">Data Quality</h3>
+                        <p class="feature-description">
+                            Comprehensive data quality checks including completeness, accuracy, consistency, and validity assessments.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-cogs"></i>
+                        </div>
+                        <h3 class="feature-title">Data Standardization</h3>
+                        <p class="feature-description">
+                            Automatically standardize data formats, units, and naming conventions across your datasets.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-project-diagram"></i>
+                        </div>
+                        <h3 class="feature-title">Data Mapping</h3>
+                        <p class="feature-description">
+                            Create and manage data mappings between different schemas and formats for seamless integration.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-magic"></i>
+                        </div>
+                        <h3 class="feature-title">Data Transformation</h3>
+                        <p class="feature-description">
+                            Powerful data transformation capabilities with custom functions, aggregations, and data enrichment.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <h3 class="feature-title">Exploratory Data Analysis</h3>
+                        <p class="feature-description">
+                            Advanced EDA tools with statistical analysis, visualizations, and automated insights generation.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Coming Soon Section -->
+    <section class="coming-soon-section">
+        <div class="container">
+            <h2 class="section-title">Coming Soon</h2>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4">
+                    <div class="coming-soon-card">
+                        <div class="coming-soon-badge">Coming Soon</div>
+                        <div class="coming-soon-icon">
+                            <i class="fas fa-sitemap"></i>
+                        </div>
+                        <h4 class="coming-soon-title">Data Lineage</h4>
+                        <p class="coming-soon-description">
+                            Track data flow and transformations across your entire data pipeline
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="coming-soon-card">
+                        <div class="coming-soon-badge">Coming Soon</div>
+                        <div class="coming-soon-icon">
+                            <i class="fas fa-eye"></i>
+                        </div>
+                        <h4 class="coming-soon-title">Observability</h4>
+                        <p class="coming-soon-description">
+                            Real-time monitoring and alerting for data pipelines and processes
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="coming-soon-card">
+                        <div class="coming-soon-badge">Coming Soon</div>
+                        <div class="coming-soon-icon">
+                            <i class="fas fa-gavel"></i>
+                        </div>
+                        <h4 class="coming-soon-title">Governance</h4>
+                        <p class="coming-soon-description">
+                            Data governance policies, access controls, and compliance management
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="coming-soon-card">
+                        <div class="coming-soon-badge">Coming Soon</div>
+                        <div class="coming-soon-icon">
+                            <i class="fas fa-stream"></i>
+                        </div>
+                        <h4 class="coming-soon-title">Streaming</h4>
+                        <p class="coming-soon-description">
+                            Real-time data processing and streaming analytics capabilities
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="coming-soon-card">
+                        <div class="coming-soon-badge">Coming Soon</div>
+                        <div class="coming-soon-icon">
+                            <i class="fas fa-tags"></i>
+                        </div>
+                        <h4 class="coming-soon-title">Data Labelling</h4>
+                        <p class="coming-soon-description">
+                            Automated and manual data labeling for machine learning workflows
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta-section">
+        <div class="container">
+            <h2 class="cta-title">Ready to Transform Your Data?</h2>
+            <p class="cta-subtitle">
+                Join thousands of organizations using DataKru to unlock the full potential of their data.
             </p>
-        </section>
-
-        <!-- Main Features Grid -->
-        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-            <!-- Data Ingestion Card -->
-            <div class="card p-6 cursor-pointer" onclick="window.location.href='/tools/ingestion'">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-download feature-icon text-blue-400"></i>
-                    <h3 class="text-xl font-semibold">Data Ingestion</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Import data from various sources (up to 100MB per file).</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Get Started
-                </button>
-            </div>
-
-            <!-- Data Quality Card -->
-            <div class="card p-6 cursor-pointer" onclick="window.location.href='/tools/quality'">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-check-circle feature-icon text-green-400"></i>
-                    <h3 class="text-xl font-semibold">Data Quality</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Validate data with customizable quality rules.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Configure Rules
-                </button>
-            </div>
-
-            <!-- Data Standardization Card -->
-            <div class="card p-6 cursor-pointer" onclick="window.location.href='/tools/standardization'">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-ruler feature-icon text-yellow-400"></i>
-                    <h3 class="text-xl font-semibold">Data Standardization</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Standardize data formats and structures.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Configure Rules
-                </button>
-            </div>
-
-            <!-- Data Transformation Card -->
-            <div class="card p-6 cursor-pointer" onclick="window.location.href='/tools/transformation'">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-exchange-alt feature-icon text-purple-400"></i>
-                    <h3 class="text-xl font-semibold">Data Transformation</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Transform data with mathematical operations.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Configure Rules
-                </button>
-            </div>
-        </section>
-
-        <!-- Additional Features Grid -->
-        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-            <!-- Data Visualization Card -->
-            <div class="card p-6 cursor-pointer" id="data-visualization-card">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-chart-bar feature-icon text-purple-400"></i>
-                    <h3 class="text-xl font-semibold">Data Visualization</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Create interactive visualizations to gain insights from your data.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Get Started
-                </button>
-            </div>
-
-            <!-- Data Mapping Card -->
-            <div class="card p-6 cursor-pointer" id="data-mapping-card">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-map feature-icon text-indigo-400"></i>
-                    <h3 class="text-xl font-semibold">Data Mapping</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Map and convert data between different formats and schemas.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Configure Mapping
-                </button>
-            </div>
-
-            <!-- EDA Analysis Card -->
-            <div class="card p-6 cursor-pointer" id="eda-analysis-card">
-                <div class="flex items-center mb-4">
-                    <i class="fas fa-analytics feature-icon text-teal-400"></i>
-                    <h3 class="text-xl font-semibold">EDA Analysis</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Automated Exploratory Data Analysis with detailed reports.</p>
-                <button class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-arrow-right mr-2"></i> Analyze Data
-                </button>
-            </div>
-        </section>
-
-        <!-- Pipeline Section -->
-        <section class="mb-12">
-            <div class="card p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-2xl font-bold">Complete Data Pipeline</h2>
-                    <button id="run-pipeline-btn" class="btn-primary px-6 py-3 rounded-lg disabled:opacity-50" disabled>
-                        <i class="fas fa-play mr-2"></i> Run Complete Pipeline
-                    </button>
-                </div>
-                <p class="text-gray-400 mb-4">Run all selected processing steps in sequence on your data.</p>
-                
-                <!-- Pipeline Configuration Summary -->
-                <div id="pipeline-config" class="mb-4">
-                    <h3 class="text-lg font-semibold mb-2">Pipeline Configuration:</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="bg-gray-900 p-3 rounded-lg">
-                            <h4 class="font-medium text-green-400">Quality Rules</h4>
-                            <p id="quality-rules-count" class="text-sm text-gray-400">0 rules selected</p>
-                        </div>
-                        <div class="bg-gray-900 p-3 rounded-lg">
-                            <h4 class="font-medium text-yellow-400">Standardization Rules</h4>
-                            <p id="standardization-rules-count" class="text-sm text-gray-400">0 rules selected</p>
-                        </div>
-                        <div class="bg-gray-900 p-3 rounded-lg">
-                            <h4 class="font-medium text-purple-400">Transformation Rules</h4>
-                            <p id="transformation-rules-count" class="text-sm text-gray-400">0 rules selected</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pipeline Status -->
-                <div id="pipeline-status" class="hidden">
-                    <div class="bg-gray-900 p-4 rounded-lg">
-                        <div class="flex items-center mb-2">
-                            <i class="fas fa-spinner fa-spin mr-2"></i>
-                            <span id="pipeline-status-text">Processing data pipeline...</span>
-                        </div>
-                        <div class="w-full bg-gray-700 rounded-full h-2 mb-2">
-                            <div id="pipeline-progress" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-                        </div>
-                        <p id="pipeline-step-details" class="text-sm text-gray-400"></p>
-                    </div>
-                </div>
-
-                <!-- Data Preview Section -->
-                <div id="data-preview" class="hidden mt-8">
-                    <h2 class="text-2xl font-bold mb-4">Data Preview</h2>
-                    <div class="card p-4 mb-4">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="text-lg font-semibold">Sample Data (First 5 Records)</h3>
-                            <button id="refresh-preview-btn" class="btn-primary px-3 py-1 rounded text-sm">
-                                <i class="fas fa-refresh mr-1"></i> Refresh
-                            </button>
-                        </div>
-                        <div id="data-preview-content" class="overflow-x-auto">
-                            <!-- Preview table will be populated here -->
-                        </div>
-                        <div id="data-preview-stats" class="mt-4 text-sm text-gray-400">
-                            <!-- Data stats will be shown here -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pipeline Results -->
-                <div id="pipeline-results" class="hidden mt-4">
-                    <h3 class="text-lg font-semibold mb-2">Pipeline Results:</h3>
-                    <div class="bg-gray-900 p-4 rounded-lg">
-                        <div id="pipeline-results-content">
-                            <!-- Results will be populated here -->
-                        </div>
-                        <div class="flex justify-between mt-4">
-                            <button id="view-processed-data-btn" class="btn-primary px-4 py-2 rounded-lg hidden">
-                                <i class="fas fa-eye mr-2"></i> View Processed Data (5 records)
-                            </button>
-                            <button id="export-data-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg hidden">
-                                <i class="fas fa-download mr-2"></i> Export Data
-                            </button>
-                            <button id="download-results" class="btn-primary px-4 py-2 rounded-lg">
-                                <i class="fas fa-download mr-2"></i> Download Results
-                            </button>
-                            <button id="view-detailed-report" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg">
-                                <i class="fas fa-file-alt mr-2"></i> View Detailed Report
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Processed Data Preview Modal -->
-    <div id="processed-data-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-        <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="card max-w-6xl w-full max-h-90vh overflow-y-auto">
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-xl font-semibold">Processed Data Preview</h3>
-                        <button id="close-processed-modal" class="text-gray-400 hover:text-white">
-                            <i class="fas fa-times text-xl"></i>
-                        </button>
-                    </div>
-                    <div id="processed-data-content" class="overflow-x-auto">
-                        <!-- Processed data table will be populated here -->
-                    </div>
-                    <div id="processed-data-stats" class="mt-4 text-sm text-gray-400">
-                        <!-- Processed data stats will be shown here -->
-                    </div>
-                </div>
+            <div class="d-flex gap-3 justify-content-center">
+                <a href="/auth/register" class="btn btn-primary btn-lg">
+                    <i class="fas fa-rocket me-2"></i>Start Free Trial
+                </a>
+                <a href="/auth/login" class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-sign-in-alt me-2"></i>Login
+                </a>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Export Data Modal -->
-    <div id="export-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-        <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="card w-full max-w-md">
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-xl font-semibold">Export Data</h3>
-                        <button id="close-export-modal" class="text-gray-400 hover:text-white">
-                            <i class="fas fa-times text-xl"></i>
-                        </button>
-                    </div>
-                    <form id="export-form">
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium mb-2">Export Format</label>
-                            <select id="export-format" class="rule-input w-full p-2">
-                                <option value="csv">CSV</option>
-                                <option value="xlsx">Excel (XLSX)</option>
-                                <option value="json">JSON</option>
-                                <option value="parquet">Parquet</option>
-                            </select>
-                        </div>
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium mb-2">Export Name (Optional)</label>
-                            <input type="text" id="export-name" class="rule-input w-full p-2" placeholder="Custom file name">
-                        </div>
-                        <div class="flex space-x-3">
-                            <button type="submit" class="btn-primary px-4 py-2 rounded flex-1">
-                                <i class="fas fa-download mr-2"></i> Export
-                            </button>
-                            <button type="button" id="cancel-export" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p class="mb-0">&copy; 2024 DataKru. All rights reserved.</p>
         </div>
-    </div>
+    </footer>
 
-    <!-- Data Ingestion Modal -->
-    <div id="ingestion-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Ingestion</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('ingestion-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <!-- File Upload -->
-            <div class="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center mb-6">
-                <input type="file" id="file-input" class="hidden" accept=".csv,.xlsx,.xls,.parquet,.json">
-                <label for="file-input" class="cursor-pointer">
-                    <i class="fas fa-cloud-upload-alt text-4xl text-blue-400 mb-4"></i>
-                    <p class="text-lg mb-2">Drag and drop your file here or click to browse</p>
-                    <p class="text-sm text-gray-400">Supported formats: CSV, Excel, Parquet, JSON (Max: 100MB)</p>
-                </label>
-            </div>
-            
-            <div id="file-upload-progress" class="hidden">
-                <div class="w-full bg-gray-700 rounded-full h-2.5 mb-4">
-                    <div class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
-                </div>
-                <p class="text-sm text-gray-400 text-center">Uploading file...</p>
-            </div>
-            
-            <!-- Results Section -->
-            <div id="ingestion-results" class="mt-6 hidden">
-                <h3 class="text-xl font-semibold mb-4">Data Preview</h3>
-                <div class="bg-gray-900 p-4 rounded-lg mb-4">
-                    <div id="data-stats" class="grid grid-cols-3 gap-4 mb-4">
-                        <!-- Stats will be inserted here -->
-                    </div>
-                </div>
-                <div class="flex justify-end">
-                    <button id="proceed-to-processing" class="btn-primary px-4 py-2 rounded-lg">
-                        <i class="fas fa-cogs mr-2"></i> Proceed to Data Processing
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Quality Rules Modal -->
-    <div id="quality-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-6xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Quality Rules</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('quality-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <p class="text-gray-400 mb-6">Select and configure quality checks for your data. All rules are optional.</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <!-- Completeness Check -->
-                <div class="rule-tile" data-rule="completeness">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-percentage text-green-400 mr-2"></i>
-                        <h3 class="font-semibold">Completeness Check</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Check for missing values in columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Columns (comma-separated)" name="completeness-columns">
-                        <input type="number" class="rule-input w-full p-2" placeholder="Threshold (0.95)" step="0.01" min="0" max="1" name="completeness-threshold">
-                    </div>
-                </div>
-
-                <!-- Row Count Check -->
-                <div class="rule-tile" data-rule="row_count">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-list-ol text-blue-400 mr-2"></i>
-                        <h3 class="font-semibold">Row Count Check</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Validate minimum/maximum row counts</p>
-                    <div class="rule-config hidden">
-                        <input type="number" class="rule-input w-full mb-2 p-2" placeholder="Min rows (optional)" name="row-count-min">
-                        <input type="number" class="rule-input w-full p-2" placeholder="Max rows (optional)" name="row-count-max">
-                    </div>
-                </div>
-
-                <!-- Uniqueness Check -->
-                <div class="rule-tile" data-rule="uniqueness">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-fingerprint text-purple-400 mr-2"></i>
-                        <h3 class="font-semibold">Uniqueness Check</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Check for duplicate values in columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Columns (comma-separated)" name="uniqueness-columns">
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex justify-between">
-                <button id="clear-quality-rules" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg">
-                    <i class="fas fa-eraser mr-2"></i> Clear All
-                </button>
-                <button id="apply-quality-rules" class="btn-primary px-4 py-2 rounded-lg">
-                    <i class="fas fa-check mr-2"></i> Apply Rules
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Standardization Rules Modal -->
-    <div id="standardization-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-6xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Standardization Rules</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('standardization-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <p class="text-gray-400 mb-6">Select and configure standardization rules for your data. All rules are optional.</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <!-- Date Conversion -->
-                <div class="rule-tile" data-rule="date_conversion">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-calendar text-blue-400 mr-2"></i>
-                        <h3 class="font-semibold">Date Format Conversion</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Standardize date formats</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Date columns (comma-separated)" name="date-columns">
-                        <select class="rule-input w-full p-2" name="date-format">
-                            <option value="%Y-%m-%d">YYYY-MM-DD</option>
-                            <option value="%d-%m-%Y">DD-MM-YYYY</option>
-                            <option value="%m/%d/%Y">MM/DD/YYYY</option>
-                            <option value="%d/%m/%Y">DD/MM/YYYY</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Case Conversion -->
-                <div class="rule-tile" data-rule="case_conversion">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-font text-green-400 mr-2"></i>
-                        <h3 class="font-semibold">Case Conversion</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Convert text to specific case</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Text columns (comma-separated)" name="case-columns">
-                        <select class="rule-input w-full p-2" name="case-type">
-                            <option value="upper">UPPER CASE</option>
-                            <option value="lower">lower case</option>
-                            <option value="title">Title Case</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Remove Special Characters -->
-                <div class="rule-tile" data-rule="remove_special_chars">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-eraser text-red-400 mr-2"></i>
-                        <h3 class="font-semibold">Remove Special Characters</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Remove special characters from text</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Text columns (comma-separated)" name="special-chars-columns">
-                    </div>
-                </div>
-
-                <!-- Trim Whitespace -->
-                <div class="rule-tile" data-rule="trim_whitespace">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-cut text-yellow-400 mr-2"></i>
-                        <h3 class="font-semibold">Trim Whitespace</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Remove leading/trailing spaces</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Text columns (comma-separated)" name="trim-columns">
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex justify-between">
-                <button id="clear-standardization-rules" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg">
-                    <i class="fas fa-eraser mr-2"></i> Clear All
-                </button>
-                <button id="apply-standardization-rules" class="btn-primary px-4 py-2 rounded-lg">
-                    <i class="fas fa-check mr-2"></i> Apply Rules
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Transformation Rules Modal -->
-    <div id="transformation-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-6xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Transformation Rules</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('transformation-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <p class="text-gray-400 mb-4">Select and configure transformation operations for your data. All rules are optional.</p>
-            <div class="bg-yellow-900 bg-opacity-50 border border-yellow-600 rounded-lg p-3 mb-6">
-                <p class="text-yellow-200 text-sm"><i class="fas fa-info-circle mr-2"></i><strong>Note:</strong> These transformations will add new columns to your dataset with calculated values for each row.</p>
-            </div>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <!-- Sum Columns -->
-                <div class="rule-tile" data-rule="sum_column">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-plus text-green-400 mr-2"></i>
-                        <h3 class="font-semibold">Sum Columns</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Add new column with row-wise sum of selected columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Numeric columns (comma-separated)" name="sum-columns">
-                    </div>
-                </div>
-
-                <!-- Average Columns -->
-                <div class="rule-tile" data-rule="column_average">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-chart-line text-blue-400 mr-2"></i>
-                        <h3 class="font-semibold">Average Columns</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Add new column with row-wise average of selected columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Numeric columns (comma-separated)" name="average-columns">
-                    </div>
-                </div>
-
-                <!-- Min/Max Columns -->
-                <div class="rule-tile" data-rule="column_min">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-arrows-alt-v text-purple-400 mr-2"></i>
-                        <h3 class="font-semibold">Min Values</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Add new column with row-wise minimum of selected columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Numeric columns (comma-separated)" name="min-columns">
-                    </div>
-                </div>
-
-                <div class="rule-tile" data-rule="column_max">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-arrows-alt-v text-orange-400 mr-2"></i>
-                        <h3 class="font-semibold">Max Values</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Add new column with row-wise maximum of selected columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Numeric columns (comma-separated)" name="max-columns">
-                    </div>
-                </div>
-
-                <!-- Standard Deviation -->
-                <div class="rule-tile" data-rule="column_stddev">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-square-root-alt text-red-400 mr-2"></i>
-                        <h3 class="font-semibold">Standard Deviation</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Add new column with row-wise standard deviation of selected columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Numeric columns (comma-separated)" name="stddev-columns">
-                    </div>
-                </div>
-
-                <!-- Expression Column -->
-                <div class="rule-tile" data-rule="expression_column">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-calculator text-yellow-400 mr-2"></i>
-                        <h3 class="font-semibold">Expression Column</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Create new column with expression</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Expression (e.g., col1 + col2)" name="expression">
-                        <input type="text" class="rule-input w-full p-2" placeholder="New column name" name="new-column">
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex justify-between">
-                <button id="clear-transformation-rules" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg">
-                    <i class="fas fa-eraser mr-2"></i> Clear All
-                </button>
-                <button id="apply-transformation-rules" class="btn-primary px-4 py-2 rounded-lg">
-                    <i class="fas fa-check mr-2"></i> Apply Rules
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Mapping Modal -->
-    <div id="mapping-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Mapping Rules</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('mapping-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <p class="text-gray-400 mb-6">Configure data mapping operations. All rules are optional.</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <!-- Simple Field Mapping -->
-                <div class="rule-tile" data-rule="simple_field_mapping">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-arrows-alt-h text-blue-400 mr-2"></i>
-                        <h3 class="font-semibold">Simple Field Mapping</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Rename columns</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Source columns (comma-separated)" name="source-columns">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Target columns (comma-separated)" name="target-columns">
-                    </div>
-                </div>
-
-                <!-- Data Type Conversion -->
-                <div class="rule-tile" data-rule="convert_to_datatype">
-                    <div class="flex items-center mb-3">
-                        <i class="fas fa-exchange-alt text-green-400 mr-2"></i>
-                        <h3 class="font-semibold">Data Type Conversion</h3>
-                    </div>
-                    <p class="text-sm text-gray-400 mb-3">Convert column data types</p>
-                    <div class="rule-config hidden">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Source columns (comma-separated)" name="convert-source-columns">
-                        <input type="text" class="rule-input w-full mb-2 p-2" placeholder="Target columns (comma-separated)" name="convert-target-columns">
-                        <input type="text" class="rule-input w-full p-2" placeholder="Data types (int,float,str)" name="data-types">
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex justify-between">
-                <button id="clear-mapping-rules" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg">
-                    <i class="fas fa-eraser mr-2"></i> Clear All
-                </button>
-                <button id="apply-mapping-rules" class="btn-primary px-4 py-2 rounded-lg">
-                    <i class="fas fa-check mr-2"></i> Apply Rules
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Data Visualization Modal -->
-    <div id="visualization-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">Data Visualization</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('visualization-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <form id="visualization-form" class="mb-6">
-                <div class="grid grid-cols-2 gap-4 mb-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Chart Type</label>
-                        <select id="chart-type" class="rule-input w-full p-2">
-                            <option value="histogram">Histogram</option>
-                            <option value="scatter">Scatter Plot</option>
-                            <option value="bar">Bar Chart</option>
-                            <option value="line">Line Chart</option>
-                            <option value="box">Box Plot</option>
-                            <option value="pie">Pie Chart</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-1">X Axis</label>
-                        <select id="x-column" class="rule-input w-full p-2">
-                            <!-- Options will be dynamically populated -->
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-4 mb-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Y Axis (optional)</label>
-                        <select id="y-column" class="rule-input w-full p-2">
-                            <option value="">None</option>
-                            <!-- Options will be dynamically populated -->
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Color By (optional)</label>
-                        <select id="color-column" class="rule-input w-full p-2">
-                            <option value="">None</option>
-                            <!-- Options will be dynamically populated -->
-                        </select>
-                    </div>
-                </div>
-                <button type="submit" class="btn-primary px-4 py-2 rounded-lg w-full">
-                    <i class="fas fa-chart-bar mr-2"></i> Generate Visualization
-                </button>
-            </form>
-            
-            <div id="visualization-result" class="hidden">
-                <div class="bg-gray-900 p-4 rounded-lg">
-                    <p class="text-center text-gray-400">Visualization will appear here</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- EDA Analysis Modal -->
-    <div id="eda-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
-        <div class="bg-gray-800 rounded-xl p-6 max-w-4xl w-full max-h-screen overflow-y-auto">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold">EDA Analysis</h2>
-                <button class="text-gray-400 hover:text-white" onclick="closeModal('eda-modal')">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-            
-            <div id="eda-loading" class="text-center py-12">
-                <i class="fas fa-spinner fa-spin text-4xl text-blue-400 mb-4"></i>
-                <p class="text-lg">Analyzing your data...</p>
-                <p class="text-sm text-gray-400">This may take a few moments</p>
-            </div>
-            
-            <div id="eda-results" class="hidden">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                    <!-- Basic Statistics -->
-                    <div class="bg-gray-900 p-4 rounded-lg">
-                        <h3 class="text-lg font-semibold mb-3">Basic Statistics</h3>
-                        <div id="basic-stats">
-                            <!-- Stats will be populated here -->
-                        </div>
-                    </div>
-                    
-                    <!-- Data Quality Summary -->
-                    <div class="bg-gray-900 p-4 rounded-lg">
-                        <h3 class="text-lg font-semibold mb-3">Data Quality Summary</h3>
-                        <div id="quality-summary">
-                            <!-- Quality summary will be populated here -->
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="flex justify-center">
-                    <button id="generate-full-eda-report" class="btn-primary px-6 py-3 rounded-lg">
-                        <i class="fas fa-file-alt mr-2"></i> Generate Full EDA Report
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script>
-        // Global variables
-        let currentFilePath = null;
-        let columns = [];
-        let selectedRules = {
-            quality: [],
-            standardization: [],
-            transformation: [],
-            mapping: []
-        };
-
-        // Modal handling
-        function openModal(modalId) {
-            document.getElementById(modalId).classList.remove('hidden');
-        }
-
-        function closeModal(modalId) {
-            document.getElementById(modalId).classList.add('hidden');
-        }
-
-        // Card click handlers
-        document.getElementById('data-ingestion-card').addEventListener('click', function() {
-            openModal('ingestion-modal');
-        });
-
-        document.getElementById('data-quality-card').addEventListener('click', function() {
-            openModal('quality-modal');
-        });
-
-        document.getElementById('data-standardization-card').addEventListener('click', function() {
-            openModal('standardization-modal');
-        });
-
-        document.getElementById('data-transformation-card').addEventListener('click', function() {
-            openModal('transformation-modal');
-        });
-
-        document.getElementById('data-visualization-card').addEventListener('click', function() {
-            if (currentFilePath && columns.length > 0) {
-                openModal('visualization-modal');
-                populateColumnSelects();
-            } else {
-                alert('Please ingest data first');
-            }
-        });
-
-        document.getElementById('data-mapping-card').addEventListener('click', function() {
-            openModal('mapping-modal');
-        });
-
-        document.getElementById('eda-analysis-card').addEventListener('click', function() {
-            if (currentFilePath) {
-                openModal('eda-modal');
-                performEDAAnalysis();
-            } else {
-                alert('Please ingest data first');
-            }
-        });
-
-        // File upload handling
-        const fileInput = document.getElementById('file-input');
-        const dropZone = document.querySelector('.border-dashed');
-
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            dropZone.addEventListener(eventName, preventDefaults, false);
-        });
-
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-
-        ['dragenter', 'dragover'].forEach(eventName => {
-            dropZone.addEventListener(eventName, highlight, false);
-        });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            dropZone.addEventListener(eventName, unhighlight, false);
-        });
-
-        function highlight(e) {
-            dropZone.classList.add('border-blue-400');
-        }
-
-        function unhighlight(e) {
-            dropZone.classList.remove('border-blue-400');
-        }
-
-        dropZone.addEventListener('drop', handleDrop, false);
-        
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            fileInput.files = files;
-            handleFiles(files);
-        }
-        
-        fileInput.addEventListener('change', function() {
-            handleFiles(this.files);
-        });
-        
-        function handleFiles(files) {
-            if (files.length > 0) {
-                uploadFile(files[0]);
-            }
-        }
-        
-        function uploadFile(file) {
-            const formData = new FormData();
-            formData.append('file', file);
-            
-            // Show progress
-            document.getElementById('file-upload-progress').classList.remove('hidden');
-            
-            // Upload file
-            axios.post('/api/ingestion/upload-file', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data'
-                }
-            })
-            .then(response => {
-                document.getElementById('file-upload-progress').classList.add('hidden');
-                handleIngestionResponse(response.data);
-            })
-            .catch(error => {
-                document.getElementById('file-upload-progress').classList.add('hidden');
-                alert('Error uploading file: ' + (error.response?.data?.detail || error.message));
-            });
-        }
-
-        // Handle ingestion response
-        function handleIngestionResponse(data) {
-            currentFilePath = data.file_path;
-            columns = data.column_names;
-            
-            // Show results section
-            document.getElementById('ingestion-results').classList.remove('hidden');
-            
-            // Populate stats
-            const statsDiv = document.getElementById('data-stats');
-            statsDiv.innerHTML = `
-                <div>
-                    <p class="text-sm text-gray-400">Rows</p>
-                    <p class="text-2xl font-bold">${data.rows.toLocaleString()}</p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-400">Columns</p>
-                    <p class="text-2xl font-bold">${data.columns.toLocaleString()}</p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-400">Memory Usage</p>
-                    <p class="text-2xl font-bold">${formatBytes(data.memory_usage)}</p>
-                </div>
-            `;
-            
-            // Show data preview
-            showDataPreview(currentFilePath);
-            
-            // Enable pipeline button
-            document.getElementById('run-pipeline-btn').disabled = false;
-            
-            // Add event listener to processing button
-            document.getElementById('proceed-to-processing').addEventListener('click', function() {
-                closeModal('ingestion-modal');
-                showDataPreview(currentFilePath);
-                alert('Data ingested successfully! You can now configure processing rules using the cards above.');
-            });
-        }
-
-        // Rule tile handling
-        document.querySelectorAll('.rule-tile').forEach(tile => {
-            tile.addEventListener('click', function(event) {
-                // Don't toggle if clicking on input elements
-                if (event.target.tagName === 'INPUT' || event.target.tagName === 'SELECT' || event.target.tagName === 'TEXTAREA') {
-                    return;
-                }
-                
-                const isSelected = this.classList.contains('selected');
-                const configDiv = this.querySelector('.rule-config');
-                
-                if (isSelected) {
-                    // Deselect
-                    this.classList.remove('selected');
-                    configDiv.classList.add('hidden');
-                } else {
-                    // Select
-                    this.classList.add('selected');
-                    configDiv.classList.remove('hidden');
-                }
-            });
-            
-            // Add event listeners to prevent propagation on input fields
-            const inputs = tile.querySelectorAll('input, select, textarea');
-            inputs.forEach(input => {
-                input.addEventListener('click', function(event) {
-                    event.stopPropagation();
-                });
-                input.addEventListener('focus', function(event) {
-                    event.stopPropagation();
-                });
-            });
-        });
-
-        // Apply rules handlers
-        document.getElementById('apply-quality-rules').addEventListener('click', function() {
-            selectedRules.quality = getSelectedRules('quality-modal');
-            closeModal('quality-modal');
-            updatePipelineStatus();
-        });
-
-        document.getElementById('apply-standardization-rules').addEventListener('click', function() {
-            selectedRules.standardization = getSelectedRules('standardization-modal');
-            closeModal('standardization-modal');
-            updatePipelineStatus();
-        });
-
-        document.getElementById('apply-transformation-rules').addEventListener('click', function() {
-            selectedRules.transformation = getSelectedRules('transformation-modal');
-            closeModal('transformation-modal');
-            updatePipelineStatus();
-        });
-
-        // Clear rules handlers
-        document.getElementById('clear-quality-rules').addEventListener('click', function() {
-            clearRules('quality-modal');
-        });
-
-        document.getElementById('clear-standardization-rules').addEventListener('click', function() {
-            clearRules('standardization-modal');
-        });
-
-        document.getElementById('clear-transformation-rules').addEventListener('click', function() {
-            clearRules('transformation-modal');
-        });
-
-        // Mapping rules handlers
-        document.getElementById('apply-mapping-rules').addEventListener('click', function() {
-            selectedRules.mapping = getSelectedRules('mapping-modal');
-            closeModal('mapping-modal');
-            updatePipelineStatus();
-        });
-
-        document.getElementById('clear-mapping-rules').addEventListener('click', function() {
-            clearRules('mapping-modal');
-        });
-
-        // Get selected rules from modal
-        function getSelectedRules(modalId) {
-            const modal = document.getElementById(modalId);
-            const selectedTiles = modal.querySelectorAll('.rule-tile.selected');
-            const rules = [];
-            
-            selectedTiles.forEach(tile => {
-                const ruleName = tile.dataset.rule;
-                const inputs = tile.querySelectorAll('input, select');
-                const ruleConfig = { check_name: ruleName };
-                
-                inputs.forEach(input => {
-                    if (input.value) {
-                        const name = input.name;
-                        if (name.includes('columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('threshold')) {
-                            ruleConfig.values = [parseFloat(input.value)];
-                        } else if (name.includes('min')) {
-                            ruleConfig.min_rows = parseInt(input.value);
-                        } else if (name.includes('max')) {
-                            ruleConfig.max_rows = parseInt(input.value);
-                        } else if (name.includes('format')) {
-                            ruleConfig.format = input.value;
-                        } else if (name.includes('case-type')) {
-                            ruleConfig.case_type = input.value;
-                        } else if (name.includes('expression')) {
-                            ruleConfig.expression = input.value;
-                        } else if (name.includes('new-column')) {
-                            ruleConfig.new_column = input.value;
-                        } else if (name.includes('sum-columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('average-columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('min-columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('max-columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('stddev-columns')) {
-                            ruleConfig.columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('source-columns')) {
-                            ruleConfig.source_columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('target-columns')) {
-                            ruleConfig.target_columns = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        } else if (name.includes('data-types')) {
-                            ruleConfig.target_data_types = input.value.split(',').map(s => s.trim()).filter(s => s);
-                        }
-                    }
-                });
-                
-                rules.push(ruleConfig);
-            });
-            
-            return rules;
-        }
-
-        // Clear all rules in modal
-        function clearRules(modalId) {
-            const modal = document.getElementById(modalId);
-            const tiles = modal.querySelectorAll('.rule-tile');
-            
-            tiles.forEach(tile => {
-                tile.classList.remove('selected');
-                const configDiv = tile.querySelector('.rule-config');
-                configDiv.classList.add('hidden');
-                
-                // Clear inputs
-                const inputs = tile.querySelectorAll('input, select');
-                inputs.forEach(input => {
-                    input.value = '';
-                });
-            });
-        }
-
-        // Update pipeline status
-        function updatePipelineStatus() {
-            const totalRules = selectedRules.quality.length + selectedRules.standardization.length + selectedRules.transformation.length + selectedRules.mapping.length;
-            
-            // Update rule counts
-            document.getElementById('quality-rules-count').textContent = `${selectedRules.quality.length} rules selected`;
-            document.getElementById('standardization-rules-count').textContent = `${selectedRules.standardization.length} rules selected`;
-            document.getElementById('transformation-rules-count').textContent = `${selectedRules.transformation.length} rules selected`;
-            
-            console.log('Selected rules:', selectedRules);
-            console.log('Total rules:', totalRules);
-        }
-
-        // Run pipeline
-        document.getElementById('run-pipeline-btn').addEventListener('click', function() {
-            if (!currentFilePath) {
-                alert('Please ingest data first');
-                return;
-            }
-            
-            runDataPipeline();
-        });
-
-        async function runDataPipeline() {
-            document.getElementById('pipeline-status').classList.remove('hidden');
-            const progressBar = document.getElementById('pipeline-progress');
-            
-            try {
-                let progress = 0;
-                const steps = [];
-                
-                // Add quality checks
-                if (selectedRules.quality.length > 0) {
-                    steps.push({ type: 'quality', rules: selectedRules.quality });
-                }
-                
-                // Add standardization
-                if (selectedRules.standardization.length > 0) {
-                    steps.push({ type: 'standardization', rules: selectedRules.standardization });
-                }
-                
-                // Add transformation
-                if (selectedRules.transformation.length > 0) {
-                    steps.push({ type: 'transformation', rules: selectedRules.transformation });
-                }
-                
-                if (steps.length === 0) {
-                    alert('Please configure at least one processing rule');
-                    document.getElementById('pipeline-status').classList.add('hidden');
-                    return;
-                }
-                
-                let currentFile = currentFilePath;
-                
-                // Execute each step
-                for (let i = 0; i < steps.length; i++) {
-                    const step = steps[i];
-                    progress = ((i + 1) / steps.length) * 100;
-                    progressBar.style.width = progress + '%';
-                    
-                    try {
-                        let response;
-                        if (step.type === 'quality') {
-                            response = await axios.post('/api/quality/run-quality-checks', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                        } else if (step.type === 'standardization') {
-                            response = await axios.post('/api/standardization/run-standardization', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.standardized_file;
-                        } else if (step.type === 'transformation') {
-                            response = await axios.post('/api/transformation/run-transformation', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.transformed_file;
-                        } else if (step.type === 'mapping') {
-                            response = await axios.post('/api/mapping/run-mapping', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.mapped_file;
-                        }
-                        
-                        console.log(`${step.type} completed:`, response.data);
-                        
-                        // Show progress update
-                        document.getElementById('pipeline-step-details').textContent = `Completed ${step.type} processing. ${response.data.results ? Object.keys(response.data.results).length : 0} operations performed.`;
-                    } catch (error) {
-                        console.error(`Error in ${step.type}:`, error);
-                        alert(`Error in ${step.type}: ${error.response?.data?.detail || error.message}`);
-                    }
-                }
-                
-                progressBar.style.width = '100%';
-                setTimeout(() => {
-                    document.getElementById('pipeline-status').classList.add('hidden');
-                    alert('Pipeline completed successfully!');
-                }, 1000);
-                
-            } catch (error) {
-                document.getElementById('pipeline-status').classList.add('hidden');
-                alert('Pipeline error: ' + (error.response?.data?.detail || error.message));
-            }
-        }
-
-        // Utility functions
-        function formatBytes(bytes) {
-            if (bytes === 0) return '0 Bytes';
-            const k = 1024;
-            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-        }
-
-        // Populate column selects for visualization
-        function populateColumnSelects() {
-            const xSelect = document.getElementById('x-column');
-            const ySelect = document.getElementById('y-column');
-            const colorSelect = document.getElementById('color-column');
-            
-            // Clear existing options
-            xSelect.innerHTML = '';
-            ySelect.innerHTML = '<option value="">None</option>';
-            colorSelect.innerHTML = '<option value="">None</option>';
-            
-            // Add options for each column
-            columns.forEach(column => {
-                xSelect.innerHTML += `<option value="${column}">${column}</option>`;
-                ySelect.innerHTML += `<option value="${column}">${column}</option>`;
-                colorSelect.innerHTML += `<option value="${column}">${column}</option>`;
-            });
-        }
-
-        // Perform EDA Analysis
-        function performEDAAnalysis() {
-            document.getElementById('eda-loading').classList.remove('hidden');
-            document.getElementById('eda-results').classList.add('hidden');
-            
-            // Simulate EDA analysis (you can replace this with actual API calls)
-            setTimeout(() => {
-                document.getElementById('eda-loading').classList.add('hidden');
-                document.getElementById('eda-results').classList.remove('hidden');
-                
-                // Populate basic stats (mock data)
-                document.getElementById('basic-stats').innerHTML = `
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span>Total Rows:</span>
-                            <span class="font-semibold">${Math.floor(Math.random() * 10000) + 1000}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Total Columns:</span>
-                            <span class="font-semibold">${columns.length}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Numeric Columns:</span>
-                            <span class="font-semibold">${Math.floor(columns.length * 0.6)}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Text Columns:</span>
-                            <span class="font-semibold">${Math.floor(columns.length * 0.4)}</span>
-                        </div>
-                    </div>
-                `;
-                
-                // Populate quality summary (mock data)
-                document.getElementById('quality-summary').innerHTML = `
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span>Missing Values:</span>
-                            <span class="font-semibold text-yellow-400">${Math.floor(Math.random() * 5)}%</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Duplicate Rows:</span>
-                            <span class="font-semibold text-green-400">${Math.floor(Math.random() * 3)}%</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Data Quality Score:</span>
-                            <span class="font-semibold text-green-400">${85 + Math.floor(Math.random() * 10)}%</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Outliers Detected:</span>
-                            <span class="font-semibold text-orange-400">${Math.floor(Math.random() * 10)}</span>
-                        </div>
-                    </div>
-                `;
-            }, 2000);
-        }
-
-        // New functionality for data preview and export
-        let processedFilePath = null;
-
-        // Show data preview
-        async function showDataPreview(filePath) {
-            try {
-                const response = await axios.get(`/api/ingestion/preview-data/${encodeURIComponent(filePath)}`);
-                const data = response.data;
-                
-                // Show the data preview section
-                document.getElementById('data-preview').classList.remove('hidden');
-                
-                // Create table
-                const tableHTML = createDataTable(data.preview_data, data.columns);
-                document.getElementById('data-preview-content').innerHTML = tableHTML;
-                
-                // Update stats
-                document.getElementById('data-preview-stats').innerHTML = `
-                    <p><strong>Total Rows:</strong> ${data.total_rows.toLocaleString()} | 
-                    <strong>Showing:</strong> ${data.preview_rows} records | 
-                    <strong>Columns:</strong> ${data.columns.length}</p>
-                `;
-            } catch (error) {
-                console.error('Error fetching data preview:', error);
-                alert('Error loading data preview: ' + (error.response?.data?.detail || error.message));
-            }
-        }
-
-        // Create data table HTML
-        function createDataTable(data, columns) {
-            if (!data || !columns || columns.length === 0) {
-                return '<p class="text-gray-400">No data to display</p>';
-            }
-
-            let html = '<table class="min-w-full bg-gray-800 rounded-lg overflow-hidden">';
-            
-            // Header
-            html += '<thead class="bg-gray-700"><tr>';
-            columns.forEach(col => {
-                html += `<th class="px-4 py-2 text-left text-sm font-medium text-gray-300">${col}</th>`;
-            });
-            html += '</tr></thead>';
-            
-            // Body
-            html += '<tbody>';
-            const rowCount = data[columns[0]]?.length || 0;
-            
-            for (let i = 0; i < rowCount; i++) {
-                html += '<tr class="border-t border-gray-600">';
-                columns.forEach(col => {
-                    const value = data[col] && data[col][i] !== undefined ? data[col][i] : '';
-                    const displayValue = value === null || value === '' ? '<span class="text-gray-500">null</span>' : value;
-                    html += `<td class="px-4 py-2 text-sm text-gray-200">${displayValue}</td>`;
-                });
-                html += '</tr>';
-            }
-            
-            html += '</tbody></table>';
-            return html;
-        }
-
-        // Refresh preview
-        document.getElementById('refresh-preview-btn').addEventListener('click', function() {
-            if (currentFilePath) {
-                showDataPreview(currentFilePath);
-            }
-        });
-
-        // Update pipeline completion to show processed data buttons
-        async function updatePipelineResults(outputFile) {
-            processedFilePath = outputFile;
-            
-            // Show the pipeline results section
-            document.getElementById('pipeline-results').classList.remove('hidden');
-            
-            // Show the new buttons
-            document.getElementById('view-processed-data-btn').classList.remove('hidden');
-            document.getElementById('export-data-btn').classList.remove('hidden');
-            
-            // Update results content
-            document.getElementById('pipeline-results-content').innerHTML = `
-                <p class="text-green-400 mb-2"><i class="fas fa-check-circle mr-2"></i>Pipeline completed successfully!</p>
-                <p class="text-gray-400 mb-2">Output file: ${outputFile}</p>
-                <p class="text-gray-400 mb-4">You can now view the processed data or export it to different formats.</p>
-                <div class="bg-gray-800 p-3 rounded-lg">
-                    <h4 class="text-sm font-semibold text-gray-300 mb-2">Transformations Applied:</h4>
-                    <p class="text-xs text-gray-400">✓ Quality rules: ${selectedRules.quality.length} checks</p>
-                    <p class="text-xs text-gray-400">✓ Standardization rules: ${selectedRules.standardization.length} checks</p>
-                    <p class="text-xs text-gray-400">✓ Transformation rules: ${selectedRules.transformation.length} checks</p>
-                    <p class="text-xs text-gray-400">✓ Mapping rules: ${selectedRules.mapping.length} checks</p>
-                    ${selectedRules.transformation.length > 0 ? '<p class="text-xs text-yellow-400 mt-2"><i class="fas fa-info-circle mr-1"></i>New columns may have been added to your dataset</p>' : ''}
-                </div>
-            `;
-        }
-
-        // View processed data
-        document.getElementById('view-processed-data-btn').addEventListener('click', async function() {
-            if (!processedFilePath) {
-                alert('No processed data available');
-                return;
-            }
-            
-            try {
-                const response = await axios.get(`/api/pipeline/preview-processed-data/${encodeURIComponent(processedFilePath)}`);
-                const data = response.data;
-                
-                // Create table
-                const tableHTML = createDataTable(data.preview_data, data.columns);
-                document.getElementById('processed-data-content').innerHTML = tableHTML;
-                
-                // Update stats
-                document.getElementById('processed-data-stats').innerHTML = `
-                    <p><strong>Total Rows:</strong> ${data.total_rows.toLocaleString()} | 
-                    <strong>Showing:</strong> ${data.preview_rows} records | 
-                    <strong>Columns:</strong> ${data.columns.length}</p>
-                `;
-                
-                // Show modal
-                document.getElementById('processed-data-modal').classList.remove('hidden');
-            } catch (error) {
-                console.error('Error fetching processed data preview:', error);
-                alert('Error loading processed data: ' + (error.response?.data?.detail || error.message));
-            }
-        });
-
-        // Close processed data modal
-        document.getElementById('close-processed-modal').addEventListener('click', function() {
-            document.getElementById('processed-data-modal').classList.add('hidden');
-        });
-
-        // Export data
-        document.getElementById('export-data-btn').addEventListener('click', function() {
-            if (!processedFilePath) {
-                alert('No processed data available');
-                return;
-            }
-            document.getElementById('export-modal').classList.remove('hidden');
-        });
-
-        // Close export modal
-        document.getElementById('close-export-modal').addEventListener('click', function() {
-            document.getElementById('export-modal').classList.add('hidden');
-        });
-
-        document.getElementById('cancel-export').addEventListener('click', function() {
-            document.getElementById('export-modal').classList.add('hidden');
-        });
-
-        // Handle export form submission
-        document.getElementById('export-form').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const format = document.getElementById('export-format').value;
-            const name = document.getElementById('export-name').value;
-            
-            try {
-                const response = await axios.post('/api/pipeline/export-data', {
-                    file_path: processedFilePath,
-                    export_format: format,
-                    export_name: name || undefined
-                });
-                
-                document.getElementById('export-modal').classList.add('hidden');
-                alert(`Data exported successfully!\nFile: ${response.data.export_path}\nRows: ${response.data.rows_exported}\nSize: ${formatBytes(response.data.file_size)}`);
-                
-                // Reset form
-                document.getElementById('export-name').value = '';
-                document.getElementById('export-format').value = 'csv';
-                
-            } catch (error) {
-                console.error('Error exporting data:', error);
-                alert('Error exporting data: ' + (error.response?.data?.detail || error.message));
-            }
-        });
-
-        // Update the existing runDataPipeline function to handle results
-        const originalRunDataPipeline = runDataPipeline;
-        runDataPipeline = async function() {
-            document.getElementById('pipeline-status').classList.remove('hidden');
-            const progressBar = document.getElementById('pipeline-progress');
-            
-            try {
-                let progress = 0;
-                const steps = [];
-                
-                // Add quality checks
-                if (selectedRules.quality.length > 0) {
-                    steps.push({ type: 'quality', rules: selectedRules.quality });
-                }
-                
-                // Add standardization
-                if (selectedRules.standardization.length > 0) {
-                    steps.push({ type: 'standardization', rules: selectedRules.standardization });
-                }
-                
-                // Add transformation
-                if (selectedRules.transformation.length > 0) {
-                    steps.push({ type: 'transformation', rules: selectedRules.transformation });
-                }
-                
-                if (steps.length === 0) {
-                    alert('Please configure at least one processing rule');
-                    document.getElementById('pipeline-status').classList.add('hidden');
-                    return;
-                }
-                
-                // Run each step individually since they need the rule configurations
-                let currentFile = currentFilePath;
-                
-                for (let i = 0; i < steps.length; i++) {
-                    const step = steps[i];
-                    progress = ((i + 1) / steps.length) * 100;
-                    progressBar.style.width = progress + '%';
-                    
-                    try {
-                        let response;
-                        if (step.type === 'quality') {
-                            response = await axios.post('/api/quality/run-quality-checks', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                        } else if (step.type === 'standardization') {
-                            response = await axios.post('/api/standardization/run-standardization', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.standardized_file;
-                        } else if (step.type === 'transformation') {
-                            response = await axios.post('/api/transformation/run-transformation', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.transformed_file;
-                        } else if (step.type === 'mapping') {
-                            response = await axios.post('/api/mapping/run-mapping', {
-                                file_path: currentFile,
-                                checks: step.rules
-                            });
-                            currentFile = response.data.mapped_file;
-                        }
-                        
-                        console.log(`${step.type} completed:`, response.data);
-                    } catch (error) {
-                        console.error(`Error in ${step.type}:`, error);
-                        throw new Error(`Error in ${step.type}: ${error.response?.data?.detail || error.message}`);
-                    }
-                }
-                
-                // Copy the final result to output directory for consistency
-                const finalResponse = await axios.post('/api/pipeline/export-data', {
-                    file_path: currentFile,
-                    export_format: 'csv',
-                    export_name: `pipeline_output_${new Date().toISOString().replace(/[:.]/g, '-')}`
-                });
-                
-                progressBar.style.width = '100%';
-                
-                setTimeout(() => {
-                    document.getElementById('pipeline-status').classList.add('hidden');
-                    updatePipelineResults(finalResponse.data.export_path);
-                }, 1000);
-                
-            } catch (error) {
-                document.getElementById('pipeline-status').classList.add('hidden');
-                alert('Pipeline error: ' + (error.response?.data?.detail || error.message));
-            }
-        };
-    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html> 

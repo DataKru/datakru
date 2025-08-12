@@ -1,50 +1,70 @@
 version: '3.8'
 
 services:
-  # MySQL Database
-  mysql:
-    image: mysql:8.0
-    container_name: dataengineering_mysql
+  # Marquez PostgreSQL Database
+  marquez-db:
+    image: postgres:13
+    container_name: marquez-db
     environment:
-      MYSQL_ROOT_PASSWORD: password
-      MYSQL_DATABASE: dataengineering_db
-      MYSQL_USER: dataeng_user
-      MYSQL_PASSWORD: dataeng_pass
+      POSTGRES_DB: marquez
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - marquez-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      timeout: 20s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U marquez -d marquez"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     networks:
-      - dataeng_network
+      - datakru-network
 
-  # FastAPI Application
-  app:
-    build: .
-    container_name: dataengineering_app
+  # Marquez API Server
+  marquez:
+    image: marquezproject/marquez:latest
+    container_name: marquez-api
     environment:
-      DATABASE_URL: mysql+pymysql://dataeng_user:dataeng_pass@mysql:3306/dataengineering_db
-      SECRET_KEY: your-super-secret-key-change-this-in-production
-    ports:
-      - "8000:8000"
+      MARQUEZ_HOST: 0.0.0.0
+      MARQUEZ_PORT: 5000
+      MARQUEZ_DB_HOST: marquez-db
+      MARQUEZ_DB_PORT: 5432
+      MARQUEZ_DB_NAME: marquez
+      MARQUEZ_DB_USER: marquez
+      MARQUEZ_DB_PASSWORD: marquez
+      MARQUEZ_CONFIG: /usr/src/app/config.yml
     volumes:
-      - .:/app
-      - ./uploads:/app/uploads
-      - ./static:/app/static
+      - ./config.yml:/usr/src/app/config.yml:ro
+    ports:
+      - "5000:5000"
     depends_on:
-      mysql:
+      marquez-db:
         condition: service_healthy
     networks:
-      - dataeng_network
-    command: ["python", "main.py"]
+      - datakru-network
+    restart: unless-stopped
+
+  # Marquez Web UI
+  marquez-web:
+    image: marquezproject/marquez-web:latest
+    container_name: marquez-web
+    environment:
+      WEB_PORT: 3000
+      MARQUEZ_HOST: marquez
+      MARQUEZ_PORT: 5000
+      MARQUEZ_API_URL: http://marquez:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - marquez
+    networks:
+      - datakru-network
+    restart: unless-stopped
 
 volumes:
-  mysql_data:
+  marquez-db-data:
 
 networks:
-  dataeng_network:
+  datakru-network:
     driver: bridge 

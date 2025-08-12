@@ -68,4 +68,12 @@ async def pipeline_page(request: Request, current_user: User = Depends(require_a
     return templates.TemplateResponse(
         "tools/pipeline.html", 
         {"request": request, "user": current_user, "title": "Data Pipeline"}
+    )
+
+@router.get("/lineage", response_class=HTMLResponse)
+async def lineage_page(request: Request, current_user: User = Depends(require_auth)):
+    """Data Lineage web interface"""
+    return templates.TemplateResponse(
+        "tools/lineage.html", 
+        {"request": request, "user": current_user, "title": "Data Lineage"}
     ) 
