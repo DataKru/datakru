@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, Depends
 from fastapi.responses import JSONResponse
 from typing import List, Dict, Any
 import pandas as pd
@@ -7,13 +7,17 @@ import json
 
 from app.utils.data_transformation import DataTransformation
 from app.utils.config_loader import ConfigLoader
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+from app.routers.auth import get_current_user_from_cookie
+from app.models.user import User
 
 router = APIRouter()
 
 @router.post("/run-transformation")
 async def run_transformation(
     file_path: str = Body(...),
-    checks: List[Dict[str, Any]] = Body(None)
+    checks: List[Dict[str, Any]] = Body(None),
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """
     Run data transformation on a file
@@ -94,8 +98,10 @@ async def run_transformation(
         # Get transformed DataFrame
         transformed_df = data_transformer.get_transformed_dataframe()
         
-        # Save transformed data
-        output_file = os.path.join("uploads", f"transformed_{os.path.basename(file_path)}")
+        # Save transformed data to user-specific directory
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        os.makedirs(user_upload_dir, exist_ok=True)
+        output_file = os.path.join(user_upload_dir, f"transformed_{os.path.basename(file_path)}")
         if file_extension == "csv":
             transformed_df.to_csv(output_file, index=False)
         elif file_extension in ["xlsx", "xls"]:
@@ -105,9 +111,37 @@ async def run_transformation(
         elif file_extension == "json":
             transformed_df.to_json(output_file, orient='records')
         
-        # Save results to file
-        results_file = os.path.join("static", "reports", f"transformation_results_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.json")
-        os.makedirs(os.path.dirname(results_file), exist_ok=True)
+        # Save results to user-specific directory
+        user_reports_dir = os.path.join("static", "reports", f"user_{current_user.id}")
+        os.makedirs(user_reports_dir, exist_ok=True)
+        results_file = os.path.join(user_reports_dir, f"transformation_results_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.json")
+        
+        # Track lineage for transformation
+        try:
+            lineage_tracker = DataKruLineageTracker()
+            file_name = os.path.basename(file_path)
+            
+            # Track transformation operation
+            run_id = lineage_tracker.track_data_transformation(
+                file_name=file_name,
+                transformation_type="transformation",
+                user_id=str(current_user.id)
+            )
+            
+            # Add lineage info to results
+            results["lineage"] = {
+                "run_id": run_id,
+                "tracked": True,
+                "transformation_type": "transformation"
+            }
+            
+        except Exception as lineage_error:
+            print(f"Lineage tracking failed for transformation: {lineage_error}")
+            results["lineage"] = {
+                "tracked": False,
+                "error": str(lineage_error)
+            }
+        
         with open(results_file, 'w') as f:
             json.dump(results, f, indent=2)
         

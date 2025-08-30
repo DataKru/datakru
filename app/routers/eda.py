@@ -15,6 +15,7 @@ from app.utils.eda_analysis import (
 )
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
 
 # Custom JSON encoder to handle pandas and numpy types
 class CustomJSONEncoder(json.JSONEncoder):
@@ -121,10 +122,12 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
         # Generate HTML report first (this works)
         report_file, report_path = generate_eda_report(df, request.analysis_types)
         
-        # Save results to JSON file
+        # Save results to user-specific output directory
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = f"eda_results_{timestamp}.json"
-        results_path = os.path.join("output", results_file)
+        user_output_dir = os.path.join("output", f"user_{current_user.id}")
+        os.makedirs(user_output_dir, exist_ok=True)
+        results_path = os.path.join(user_output_dir, results_file)
         
         # Ensure output directory exists
         os.makedirs("output", exist_ok=True)
@@ -142,14 +145,45 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
         with open(results_path, 'w') as f:
             json.dump(simple_results, f, indent=2)
         
-        # Always return success response with HTML report info
-        response_data = {
-            "success": True,
-            "message": "Analysis completed successfully!",
-            "results": simple_results,
-            "download_file": results_file,
-            "download_path": results_path
-        }
+        # Track lineage for EDA analysis
+        try:
+            lineage_tracker = DataKruLineageTracker()
+            file_name = os.path.basename(request.file_path)
+            
+            # Track EDA operation
+            run_id = lineage_tracker.track_data_transformation(
+                file_name=file_name,
+                transformation_type="eda_analysis",
+                user_id=str(current_user.id)
+            )
+            
+            # Add lineage info to response
+            response_data = {
+                "success": True,
+                "message": "Analysis completed successfully!",
+                "results": simple_results,
+                "download_file": results_file,
+                "download_path": results_path,
+                "lineage": {
+                    "run_id": run_id,
+                    "tracked": True,
+                    "transformation_type": "eda_analysis"
+                }
+            }
+            
+        except Exception as lineage_error:
+            print(f"Lineage tracking failed for EDA: {lineage_error}")
+            response_data = {
+                "success": True,
+                "message": "Analysis completed successfully!",
+                "results": simple_results,
+                "download_file": results_file,
+                "download_path": results_path,
+                "lineage": {
+                    "tracked": False,
+                    "error": str(lineage_error)
+                }
+            }
         
         # Add HTML report info if generated
         if report_file and report_path:
@@ -193,10 +227,12 @@ async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = De
         all_analysis_types = ["basic", "univariate", "bivariate", "multivariate", "statistical", "fit_curves", "time_series"]
         report_file, report_path = generate_eda_report(df, all_analysis_types)
         
-        # Save results to a temporary file for download
+        # Save results to user-specific output directory
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = f"auto_eda_results_{timestamp}.json"
-        results_path = os.path.join("output", results_file)
+        user_output_dir = os.path.join("output", f"user_{current_user.id}")
+        os.makedirs(user_output_dir, exist_ok=True)
+        results_path = os.path.join(user_output_dir, results_file)
         
         # Ensure output directory exists
         os.makedirs("output", exist_ok=True)
@@ -214,14 +250,45 @@ async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = De
         with open(results_path, 'w') as f:
             json.dump(simple_results, f, indent=2)
         
-        # Always return success response with HTML report info
-        response_data = {
-            "success": True,
-            "message": "Auto EDA analysis completed successfully!",
-            "results": simple_results,
-            "download_file": results_file,
-            "download_path": results_path
-        }
+        # Track lineage for Auto EDA analysis
+        try:
+            lineage_tracker = DataKruLineageTracker()
+            file_name = os.path.basename(request.file_path)
+            
+            # Track Auto EDA operation
+            run_id = lineage_tracker.track_data_transformation(
+                file_name=file_name,
+                transformation_type="auto_eda_analysis",
+                user_id=str(current_user.id)
+            )
+            
+            # Add lineage info to response
+            response_data = {
+                "success": True,
+                "message": "Auto EDA analysis completed successfully!",
+                "results": simple_results,
+                "download_file": results_file,
+                "download_path": results_path,
+                "lineage": {
+                    "run_id": run_id,
+                    "tracked": True,
+                    "transformation_type": "auto_eda_analysis"
+                }
+            }
+            
+        except Exception as lineage_error:
+            print(f"Lineage tracking failed for Auto EDA: {lineage_error}")
+            response_data = {
+                "success": True,
+                "message": "Auto EDA analysis completed successfully!",
+                "results": simple_results,
+                "download_file": results_file,
+                "download_path": results_path,
+                "lineage": {
+                    "tracked": False,
+                    "error": str(lineage_error)
+                }
+            }
         
         # Add HTML report info if generated
         if report_file and report_path:
@@ -254,14 +321,14 @@ async def upload_and_analyze(
         import json
         analysis_types_list = json.loads(analysis_types)
         
-        # Save uploaded file
-        upload_dir = "uploads"
-        os.makedirs(upload_dir, exist_ok=True)
+        # Save uploaded file to user-specific directory
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        os.makedirs(user_upload_dir, exist_ok=True)
         
         if not file.filename:
             raise HTTPException(status_code=400, detail="No filename provided")
             
-        file_path = os.path.join(upload_dir, file.filename)
+        file_path = os.path.join(user_upload_dir, file.filename)
         
         with open(file_path, "wb") as buffer:
             content = await file.read()
@@ -283,13 +350,12 @@ async def upload_and_analyze(
         # Generate HTML report
         report_file, report_path = generate_eda_report(df, analysis_types_list)
         
-        # Save results to a temporary file for download
+        # Save results to user-specific output directory
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = f"eda_results_{timestamp}.json"
-        results_path = os.path.join("output", results_file)
-        
-        # Ensure output directory exists
-        os.makedirs("output", exist_ok=True)
+        user_output_dir = os.path.join("output", f"user_{current_user.id}")
+        os.makedirs(user_output_dir, exist_ok=True)
+        results_path = os.path.join(user_output_dir, results_file)
         
         # Create a simple results structure that won't cause serialization issues
         simple_results = {
@@ -355,7 +421,8 @@ async def download_eda_results(filename: str, current_user: User = Depends(get_c
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        file_path = os.path.join("output", filename)
+        # Only allow access to user's own output files
+        file_path = os.path.join("output", f"user_{current_user.id}", filename)
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="Results file not found")
         
@@ -377,7 +444,8 @@ async def download_eda_html_report(filename: str, current_user: User = Depends(g
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        file_path = os.path.join("output", filename)
+        # Only allow access to user's own output files
+        file_path = os.path.join("output", f"user_{current_user.id}", filename)
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="HTML report not found")
         

@@ -208,13 +208,20 @@ document.addEventListener('DOMContentLoaded', function() {
             const response = await fetch('/api/ingestion/recent-files');
             const data = await response.json();
             
+            console.log('Files API response:', data); // Debug log
+            
             fileSelect.innerHTML = '<option value="">Choose a file...</option>';
-            data.files.forEach(file => {
-                const option = document.createElement('option');
-                option.value = file.path;
-                option.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-                fileSelect.appendChild(option);
-            });
+            if (data.files && data.files.length > 0) {
+                data.files.forEach(file => {
+                    console.log('Processing file:', file); // Debug log
+                    const option = document.createElement('option');
+                    option.value = file.path;
+                    option.textContent = `${file.name || 'Unknown'} (${(file.size / 1024).toFixed(1)} KB)`;
+                    fileSelect.appendChild(option);
+                });
+            } else {
+                console.log('No files found or empty response');
+            }
         } catch (error) {
             console.error('Error loading files:', error);
         }

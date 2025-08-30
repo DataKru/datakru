@@ -10,6 +10,7 @@ from app.utils.data_quality import DataQualityChecker
 from app.utils.config_loader import ConfigLoader
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
 
 # Custom JSON encoder to handle NumPy types
 class NumpyEncoder(json.JSONEncoder):
@@ -93,16 +94,44 @@ async def run_quality_checks(
                 check_result = quality_checker.uniqueness_check(check_name, columns)
                 results[check_name] = check_result
         
-        # Save results to file
-        results_file = os.path.join("static", "reports", f"quality_results_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.json")
-        os.makedirs(os.path.dirname(results_file), exist_ok=True)
+        # Save results to user-specific directory
+        user_reports_dir = os.path.join("static", "reports", f"user_{current_user.id}")
+        os.makedirs(user_reports_dir, exist_ok=True)
+        results_file = os.path.join(user_reports_dir, f"quality_results_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.json")
         with open(results_file, 'w') as f:
             json.dump(results, f, indent=2, cls=NumpyEncoder)
         
-        # Save cleaned data to output directory
+        # Track lineage for quality checks
+        try:
+            lineage_tracker = DataKruLineageTracker()
+            file_name = os.path.basename(file_path)
+            
+            # Track quality check operation
+            run_id = lineage_tracker.track_data_quality_check(
+                file_name=file_name,
+                quality_checks=[check.get('check_name', 'unknown') for check in checks] if checks else ["default_quality_checks"],
+                user_id=str(current_user.id)
+            )
+            
+            # Add lineage info to results
+            results["lineage"] = {
+                "run_id": run_id,
+                "tracked": True,
+                "quality_checks": [check.get('check_name', 'unknown') for check in checks] if checks else ["default_quality_checks"]
+            }
+            
+        except Exception as lineage_error:
+            print(f"Lineage tracking failed for quality checks: {lineage_error}")
+            results["lineage"] = {
+                "tracked": False,
+                "error": str(lineage_error)
+            }
+        
+        # Save cleaned data to user-specific output directory
         cleaned_df = quality_checker.get_cleaned_dataframe()
-        os.makedirs("output", exist_ok=True)
-        cleaned_file_path = os.path.join("output", f"quality_cleaned_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.{file_extension}")
+        user_output_dir = os.path.join("output", f"user_{current_user.id}")
+        os.makedirs(user_output_dir, exist_ok=True)
+        cleaned_file_path = os.path.join(user_output_dir, f"quality_cleaned_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.{file_extension}")
         
         if file_extension == "csv":
             cleaned_df.to_csv(cleaned_file_path, index=False)
@@ -188,7 +217,8 @@ async def get_quality_results(results_file: str, current_user: User = Depends(ge
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        file_path = os.path.join("static", "reports", results_file)
+        # Only allow access to user's own results files
+        file_path = os.path.join("static", "reports", f"user_{current_user.id}", results_file)
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail=f"Results file not found: {results_file}")
         

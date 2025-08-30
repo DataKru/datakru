@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, Depends
 from fastapi.responses import JSONResponse, FileResponse
 from typing import List, Dict, Any, Optional
 import pandas as pd
@@ -13,6 +13,9 @@ from app.utils.data_quality import DataQualityChecker
 from app.utils.data_standardization import DataStandardizationChecker
 from app.utils.data_mapping import DataMapping
 from app.utils.data_transformation import DataTransformation
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+from app.routers.auth import get_current_user_from_cookie
+from app.models.user import User
 
 # Custom JSON encoder to handle NumPy types
 class NumpyEncoder(json.JSONEncoder):
@@ -126,11 +129,12 @@ async def export_data(
             timestamp = pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')
             export_name = f"{base_name}_exported_{timestamp}"
         
-        # Ensure output directory exists
-        os.makedirs("output", exist_ok=True)
+        # Ensure user-specific output directory exists
+        user_output_dir = os.path.join("output", f"user_{current_user.id if 'current_user' in locals() else 'anonymous'}")
+        os.makedirs(user_output_dir, exist_ok=True)
         
         # Export based on format
-        export_path = os.path.join("output", f"{export_name}.{export_format}")
+        export_path = os.path.join(user_output_dir, f"{export_name}.{export_format}")
         
         if export_format == "csv":
             df.to_csv(export_path, index=False)
@@ -160,15 +164,19 @@ async def export_data(
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/download-export/{filename}")
-async def download_export(filename: str):
+async def download_export(filename: str, current_user: User = Depends(get_current_user_from_cookie)):
     """
-    Download an exported file from the output folder
+    Download an exported file from the user's output folder
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
-        file_path = os.path.join("output", filename)
+        # Only allow access to user's own output files
+        file_path = os.path.join("output", f"user_{current_user.id}", filename)
         
         if not os.path.exists(file_path):
-            raise HTTPException(status_code=404, detail=f"File not found: {filename}")
+            raise HTTPException(status_code=404, detail="File not found: {filename}")
         
         return FileResponse(
             path=file_path,
@@ -180,13 +188,17 @@ async def download_export(filename: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/list-exports")
-async def list_exports():
+async def list_exports(current_user: User = Depends(get_current_user_from_cookie)):
     """
     List all exported files in the output folder
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         exports = []
-        output_dir = "output"
+        # Only list user's own output directory
+        output_dir = os.path.join("output", f"user_{current_user.id}")
         
         if os.path.exists(output_dir):
             for filename in os.listdir(output_dir):
@@ -212,7 +224,8 @@ async def list_exports():
 @router.post("/run-pipeline")
 async def run_pipeline(
     file_path: str = Body(...),
-    pipeline_config: Optional[Dict[str, Any]] = Body(None)
+    pipeline_config: Optional[Dict[str, Any]] = Body(None),
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """
     Run the complete data pipeline on a file
@@ -444,8 +457,10 @@ async def run_pipeline(
             step_result["end_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
             pipeline_results["steps"].append(step_result)
         
-        # Save final output
-        output_file = os.path.join("output", f"pipeline_output_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.{file_extension}")
+        # Save final output to user-specific directory
+        user_output_dir = os.path.join("output", f"user_{current_user.id}")
+        os.makedirs(user_output_dir, exist_ok=True)
+        output_file = os.path.join(user_output_dir, f"pipeline_output_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.{file_extension}")
         if file_extension == "csv":
             current_df.to_csv(output_file, index=False)
         elif file_extension in ["xlsx", "xls"]:
@@ -458,9 +473,37 @@ async def run_pipeline(
         pipeline_results["output_file"] = output_file
         pipeline_results["pipeline_end_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
         
-        # Save pipeline results
-        results_file = os.path.join("static", "reports", f"pipeline_results_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.json")
-        os.makedirs(os.path.dirname(results_file), exist_ok=True)
+        # Save pipeline results to user-specific directory
+        user_reports_dir = os.path.join("static", "reports", f"user_{current_user.id}")
+        os.makedirs(user_reports_dir, exist_ok=True)
+        results_file = os.path.join(user_reports_dir, f"pipeline_results_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.json")
+        
+        # Track lineage for pipeline execution
+        try:
+            lineage_tracker = DataKruLineageTracker()
+            file_name = os.path.basename(file_path)
+            
+            # Track pipeline operation
+            run_id = lineage_tracker.track_data_transformation(
+                file_name=file_name,
+                transformation_type="pipeline_execution",
+                user_id=str(current_user.id)
+            )
+            
+            # Add lineage info to pipeline results
+            pipeline_results["lineage"] = {
+                "run_id": run_id,
+                "tracked": True,
+                "transformation_type": "pipeline_execution"
+            }
+            
+        except Exception as lineage_error:
+            print(f"Lineage tracking failed for pipeline: {lineage_error}")
+            pipeline_results["lineage"] = {
+                "tracked": False,
+                "error": str(lineage_error)
+            }
+        
         with open(results_file, 'w') as f:
             json.dump(pipeline_results, f, indent=2, cls=NumpyEncoder)
         

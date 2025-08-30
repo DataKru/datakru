@@ -116,7 +116,7 @@ async def login(
         value=access_token,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert to seconds
         httponly=True,  # Prevent JavaScript access
-        secure=False,   # Set to True in production with HTTPS
+        secure=True,   # Set to False for HTTP sites (True for HTTPS)
         samesite="lax"  # CSRF protection
     )
     

@@ -10,175 +10,22 @@ import pandas as pd
 import json
 import logging
 from datetime import datetime
+import uuid
+import traceback
 
 from app.routers.auth import get_current_user_from_cookie
-from app.utils.marquez_client import DataKruLineageTracker
+from app.models.user import User
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/lineage", tags=["Data Lineage"])
+router = APIRouter(tags=["Data Lineage"])
 
 # Initialize lineage tracker
 lineage_tracker = DataKruLineageTracker()
 
-@router.get("/", response_class=HTMLResponse)
-async def lineage_homepage(current_user: dict = Depends(get_current_user_from_cookie)):
-    """Data Lineage homepage"""
-    return """
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Data Lineage - DataKru</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-        <style>
-            .lineage-card {
-                border: 1px solid #e0e0e0;
-                border-radius: 8px;
-                padding: 20px;
-                margin-bottom: 20px;
-                background: white;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            }
-            .lineage-node {
-                display: inline-block;
-                padding: 8px 16px;
-                margin: 5px;
-                border-radius: 20px;
-                font-size: 12px;
-                font-weight: 500;
-            }
-            .node-input { background-color: #e3f2fd; color: #1976d2; }
-            .node-process { background-color: #f3e5f5; color: #7b1fa2; }
-            .node-output { background-color: #e8f5e8; color: #388e3c; }
-            .lineage-flow {
-                border-left: 2px solid #e0e0e0;
-                margin-left: 20px;
-                padding-left: 20px;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container mt-5">
-            <div class="row">
-                <div class="col-12">
-                    <h1><i class="fas fa-project-diagram"></i> Data Lineage</h1>
-                    <p class="text-muted">Track and visualize data flow across your DataKru workflows</p>
-                </div>
-            </div>
-            
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="lineage-card">
-                        <h4><i class="fas fa-search"></i> Search Lineage</h4>
-                        <div class="mb-3">
-                            <label for="fileName" class="form-label">File Name</label>
-                            <input type="text" class="form-control" id="fileName" placeholder="Enter file name to search">
-                        </div>
-                        <button class="btn btn-primary" onclick="searchLineage()">
-                            <i class="fas fa-search"></i> Search
-                        </button>
-                    </div>
-                </div>
-                
-                <div class="col-md-6">
-                    <div class="lineage-card">
-                        <h4><i class="fas fa-chart-line"></i> Recent Activity</h4>
-                        <div id="recentActivity">
-                            <p class="text-muted">No recent activity</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="row">
-                <div class="col-12">
-                    <div class="lineage-card">
-                        <h4><i class="fas fa-sitemap"></i> Lineage Graph</h4>
-                        <div id="lineageGraph">
-                            <p class="text-muted">Search for a file to view its lineage</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-        <script>
-            async function searchLineage() {
-                const fileName = document.getElementById('fileName').value;
-                if (!fileName) {
-                    alert('Please enter a file name');
-                    return;
-                }
-                
-                try {
-                    const response = await fetch(`/api/lineage/search?file_name=${encodeURIComponent(fileName)}`);
-                    const data = await response.json();
-                    
-                    if (data.error) {
-                        alert('Error: ' + data.error);
-                        return;
-                    }
-                    
-                    displayLineage(data);
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('Error searching lineage');
-                }
-            }
-            
-            function displayLineage(lineageData) {
-                const graphDiv = document.getElementById('lineageGraph');
-                
-                if (!lineageData.graph || lineageData.graph.nodes.length === 0) {
-                    graphDiv.innerHTML = '<p class="text-muted">No lineage data found for this file</p>';
-                    return;
-                }
-                
-                let html = '<div class="lineage-flow">';
-                
-                // Display nodes in order
-                lineageData.graph.nodes.forEach(node => {
-                    const nodeClass = node.type === 'input' ? 'node-input' : 
-                                    node.type === 'process' ? 'node-process' : 'node-output';
-                    
-                    html += `<div class="lineage-node ${nodeClass}">${node.name}</div>`;
-                    html += '<div class="text-muted mb-2"><i class="fas fa-arrow-down"></i></div>';
-                });
-                
-                html += '</div>';
-                graphDiv.innerHTML = html;
-            }
-            
-            // Load recent activity on page load
-            window.onload = async function() {
-                try {
-                    const response = await fetch('/api/lineage/recent-activity');
-                    const data = await response.json();
-                    
-                    const activityDiv = document.getElementById('recentActivity');
-                    if (data.activities && data.activities.length > 0) {
-                        let html = '';
-                        data.activities.forEach(activity => {
-                            html += `<div class="mb-2">
-                                <strong>${activity.job_name}</strong><br>
-                                <small class="text-muted">${activity.timestamp}</small>
-                            </div>`;
-                        });
-                        activityDiv.innerHTML = html;
-                    }
-                } catch (error) {
-                    console.error('Error loading recent activity:', error);
-                }
-            };
-        </script>
-    </body>
-    </html>
-    """
-
 @router.get("/search")
-async def search_lineage(file_name: str, current_user: dict = Depends(get_current_user_from_cookie)):
+async def search_lineage(file_name: str, current_user: User = Depends(get_current_user_from_cookie)):
     """Search for lineage data for a specific file"""
     try:
         lineage_data = lineage_tracker.get_data_lineage(file_name)
@@ -188,10 +35,10 @@ async def search_lineage(file_name: str, current_user: dict = Depends(get_curren
         return JSONResponse(content={"error": str(e)}, status_code=500)
 
 @router.get("/recent-activity")
-async def get_recent_activity(current_user: dict = Depends(get_current_user_from_cookie)):
+async def get_recent_activity(current_user: User = Depends(get_current_user_from_cookie)):
     """Get recent lineage activity for the current user"""
     try:
-        activities = lineage_tracker.get_user_activity(current_user.get("id", "unknown"))
+        activities = lineage_tracker.get_user_activity(str(current_user.id))
         return JSONResponse(content={"activities": activities})
     except Exception as e:
         logger.error(f"Error getting recent activity: {e}")
@@ -203,7 +50,7 @@ async def track_data_ingestion(
     file_size: int = Form(...),
     columns: str = Form(...),  # JSON string
     row_count: int = Form(...),
-    current_user: dict = Depends(get_current_user_from_cookie)
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """Track data ingestion operation"""
     try:
@@ -214,7 +61,7 @@ async def track_data_ingestion(
             file_size=file_size,
             columns=columns_list,
             row_count=row_count,
-            user_id=current_user.get("id", "unknown")
+            user_id=str(current_user.id)
         )
         return JSONResponse(content={"run_id": run_id, "status": "tracking_started"})
     except Exception as e:
@@ -227,14 +74,14 @@ async def complete_data_ingestion(
     run_id: str = Form(...),
     processed_columns: str = Form(...),  # JSON string
     processed_row_count: int = Form(...),
-    current_user: dict = Depends(get_current_user_from_cookie)
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """Complete data ingestion tracking"""
     try:
         processed_columns_list = json.loads(processed_columns)
         lineage_tracker.complete_data_ingestion(
             file_name=file_name,
-            user_id=current_user.get("id", "unknown"),
+            user_id=str(current_user.id),
             run_id=run_id,
             processed_columns=processed_columns_list,
             processed_row_count=processed_row_count
@@ -248,7 +95,7 @@ async def complete_data_ingestion(
 async def track_quality_check(
     file_name: str = Form(...),
     quality_checks: str = Form(...),  # JSON string
-    current_user: dict = Depends(get_current_user_from_cookie)
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """Track data quality check operation"""
     try:
@@ -256,7 +103,7 @@ async def track_quality_check(
         run_id = lineage_tracker.track_data_quality_check(
             file_name=file_name,
             quality_checks=quality_checks_list,
-            user_id=current_user.get("id", "unknown")
+            user_id=str(current_user.id)
         )
         return JSONResponse(content={"run_id": run_id, "status": "quality_tracking_started"})
     except Exception as e:
@@ -267,14 +114,14 @@ async def track_quality_check(
 async def track_transformation(
     file_name: str = Form(...),
     transformation_type: str = Form(...),
-    current_user: dict = Depends(get_current_user_from_cookie)
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """Track data transformation operation"""
     try:
         run_id = lineage_tracker.track_data_transformation(
             file_name=file_name,
             transformation_type=transformation_type,
-            user_id=current_user.get("id", "unknown")
+            user_id=str(current_user.id)
         )
         return JSONResponse(content={"run_id": run_id, "status": "transformation_tracking_started"})
     except Exception as e:
@@ -297,4 +144,238 @@ async def lineage_health_check():
         test_response = lineage_tracker.client._make_request("GET", "namespaces/datakru")
         return JSONResponse(content={"status": "healthy", "marquez_connected": True})
     except Exception as e:
-        return JSONResponse(content={"status": "unhealthy", "marquez_connected": False, "error": str(e)}) 
+        return JSONResponse(content={"status": "unhealthy", "marquez_connected": False, "error": str(e)})
+
+@router.get("/test-connection")
+async def test_marquez_connection(current_user: User = Depends(get_current_user_from_cookie)):
+    """
+    Test connection to Marquez API
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
+    try:
+        from app.utils.marquez_client import DataKruLineageTracker
+        
+        # Test lineage tracker initialization
+        tracker = DataKruLineageTracker()
+        
+        # Test basic API call
+        response = tracker.client._make_request("GET", "namespaces")
+        
+        if "error" in response:
+            return JSONResponse(content={
+                "status": "error",
+                "message": "Marquez connection failed",
+                "error": response["error"],
+                "details": "Please check if Marquez is running on the server"
+            })
+        else:
+            return JSONResponse(content={
+                "status": "success",
+                "message": "Marquez connection successful",
+                "namespaces": response.get("namespaces", []),
+                "marquez_url": tracker.client.base_url
+            })
+            
+    except Exception as e:
+        return JSONResponse(content={
+            "status": "error",
+            "message": "Marquez connection test failed",
+            "error": str(e),
+            "details": "Please check Marquez configuration and network connectivity"
+        })
+
+@router.get("/comprehensive-test")
+async def comprehensive_lineage_test(current_user: User = Depends(get_current_user_from_cookie)):
+    """
+    Comprehensive test of lineage tracking functionality
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
+    try:
+        from app.utils.marquez_client import DataKruLineageTracker, MarquezClient
+        import logging
+        
+        # Enable debug logging
+        logging.basicConfig(level=logging.INFO)
+        
+        results = {
+            "user_id": str(current_user.id),
+            "timestamp": datetime.now().isoformat(),
+            "tests": {}
+        }
+        
+        # Test 1: Basic Marquez Client
+        try:
+            print("Testing basic Marquez client...")
+            client = MarquezClient("http://206.189.130.253:5000")
+            api_test = client.test_api_structure()
+            results["tests"]["marquez_client"] = {
+                "status": "success",
+                "api_structure": api_test
+            }
+        except Exception as e:
+            results["tests"]["marquez_client"] = {
+                "status": "error",
+                "error": str(e)
+            }
+        
+        # Test 2: Lineage Tracker Initialization
+        try:
+            print("Testing lineage tracker initialization...")
+            tracker = DataKruLineageTracker()
+            results["tests"]["lineage_tracker_init"] = {
+                "status": "success",
+                "namespace": tracker.namespace,
+                "marquez_url": tracker.client.base_url
+            }
+        except Exception as e:
+            results["tests"]["lineage_tracker_init"] = {
+                "status": "error",
+                "error": str(e)
+            }
+        
+        # Test 3: Dataset Creation
+        try:
+            print("Testing dataset creation...")
+            tracker = DataKruLineageTracker()
+            test_dataset = f"test_dataset_{uuid.uuid4().hex[:8]}"
+            
+            result = tracker.client.create_dataset(
+                namespace=tracker.namespace,
+                dataset_name=test_dataset,
+                description="Test dataset for comprehensive testing"
+            )
+            
+            results["tests"]["dataset_creation"] = {
+                "status": "success" if "error" not in result else "error",
+                "dataset_name": test_dataset,
+                "result": result
+            }
+        except Exception as e:
+            results["tests"]["dataset_creation"] = {
+                "status": "error",
+                "error": str(e)
+            }
+        
+        # Test 4: Job Creation
+        try:
+            print("Testing job creation...")
+            tracker = DataKruLineageTracker()
+            test_job = f"test_job_{uuid.uuid4().hex[:8]}"
+            
+            result = tracker.client.create_job(
+                namespace=tracker.namespace,
+                job_name=test_job,
+                description="Test job for comprehensive testing"
+            )
+            
+            results["tests"]["job_creation"] = {
+                "status": "success" if "error" not in result else "error",
+                "job_name": test_job,
+                "result": result
+            }
+        except Exception as e:
+            results["tests"]["job_creation"] = {
+                "status": "error",
+                "error": str(e)
+            }
+        
+        # Test 5: Full Lineage Tracking
+        try:
+            print("Testing full lineage tracking...")
+            tracker = DataKruLineageTracker()
+            
+            run_id = tracker.track_data_ingestion(
+                file_name="test_file.csv",
+                file_path="/tmp/test_file.csv",
+                file_size=1024,
+                columns=["col1", "col2"],
+                row_count=100,
+                user_id=str(current_user.id)
+            )
+            
+            results["tests"]["full_lineage_tracking"] = {
+                "status": "success",
+                "run_id": run_id,
+                "message": "Lineage tracking completed successfully"
+            }
+        except Exception as e:
+            results["tests"]["full_lineage_tracking"] = {
+                "status": "error",
+                "error": str(e)
+            }
+        
+        return JSONResponse(content=results)
+        
+    except Exception as e:
+        return JSONResponse(content={
+            "status": "error",
+            "message": "Comprehensive test failed",
+            "error": str(e),
+            "traceback": traceback.format_exc()
+        })
+
+@router.get("/summary")
+async def get_lineage_summary(current_user: User = Depends(get_current_user_from_cookie)):
+    """Get lineage summary for the datakru namespace"""
+    try:
+        summary = lineage_tracker.get_lineage_summary()
+        return JSONResponse(content=summary)
+    except Exception as e:
+        logger.error(f"Error getting lineage summary: {e}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.get("/visualize")
+async def visualize_lineage(current_user: User = Depends(get_current_user_from_cookie)):
+    """Get lineage visualization data"""
+    try:
+        summary = lineage_tracker.get_lineage_summary()
+        if summary["status"] != "success":
+            return JSONResponse(content={"error": "Failed to get lineage data"}, status_code=500)
+        
+        # Format data for visualization
+        visualization_data = {
+            "namespace": summary["namespace"],
+            "datasets_count": summary["datasets_count"],
+            "jobs_count": summary["jobs_count"],
+            "runs_count": summary["runs_count"],
+            "recent_activity": []
+        }
+        
+        # Add recent runs for visualization
+        for run in summary.get("runs", [])[:10]:  # Last 10 runs
+            visualization_data["recent_activity"].append({
+                "run_id": run[0],  # run_id
+                "state": run[2],   # state
+                "start_time": run[3],  # start_time
+                "end_time": run[4],    # end_time
+                "created_at": run[8]   # created_at
+            })
+        
+        return JSONResponse(content=visualization_data)
+    except Exception as e:
+        logger.error(f"Error visualizing lineage: {e}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.get("/export")
+async def export_lineage_events(current_user: User = Depends(get_current_user_from_cookie)):
+    """Export lineage data as OpenLineage events"""
+    try:
+        events = lineage_tracker.export_lineage_events()
+        return JSONResponse(content={"events": events, "count": len(events)})
+    except Exception as e:
+        logger.error(f"Error exporting lineage events: {e}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.post("/sync-to-marquez")
+async def sync_to_marquez(current_user: User = Depends(get_current_user_from_cookie)):
+    """Sync existing lineage data to Marquez"""
+    try:
+        result = lineage_tracker.client.sync_existing_data_to_marquez()
+        return JSONResponse(content=result)
+    except Exception as e:
+        logger.error(f"Error syncing to Marquez: {e}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)

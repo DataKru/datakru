@@ -12,6 +12,8 @@ import traceback
 
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
+from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+import uuid
 
 router = APIRouter()
 
@@ -77,13 +79,13 @@ async def upload_file(file: UploadFile = File(...), current_user: User = Depends
                 content={"error": "File too large", "detail": "File size exceeds 100MB limit"}
             )
         
-        # Ensure uploads directory exists
-        upload_dir = "uploads"
-        os.makedirs(upload_dir, exist_ok=True)
-        print(f"Upload directory: {upload_dir}")
+        # Ensure user-specific uploads directory exists
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        os.makedirs(user_upload_dir, exist_ok=True)
+        print(f"User upload directory: {user_upload_dir}")
         
-        # Save the file
-        file_path = os.path.join(upload_dir, file.filename)
+        # Save the file in user's directory
+        file_path = os.path.join(user_upload_dir, file.filename)
         print(f"Saving file to: {file_path}")
         
         with open(file_path, "wb") as buffer:
@@ -131,15 +133,53 @@ async def upload_file(file: UploadFile = File(...), current_user: User = Depends
         
         # Get basic stats
         if df is not None:
-            stats = {
-                "filename": file.filename,
-                "rows": int(len(df)),
-                "columns": int(len(df.columns)),
-                "column_names": df.columns.tolist(),
-                "memory_usage": int(df.memory_usage(deep=True).sum()),
-                "file_path": file_path,
-                "status": "success"
-            }
+            # Initialize lineage tracker
+            lineage_tracker = DataKruLineageTracker()
+            
+            # Track data ingestion
+            try:
+                run_id = lineage_tracker.track_data_ingestion(
+                    file_name=file.filename,
+                    file_path=file_path,
+                    file_size=len(file_content),
+                    columns=df.columns.tolist(),
+                    row_count=len(df),
+                    user_id=str(current_user.id)
+                )
+                
+                # Complete the ingestion tracking
+                lineage_tracker.complete_data_ingestion(
+                    file_name=file.filename,
+                    user_id=str(current_user.id),
+                    run_id=run_id,
+                    processed_columns=df.columns.tolist(),
+                    processed_row_count=len(df)
+                )
+                
+                stats = {
+                    "filename": file.filename,
+                    "rows": int(len(df)),
+                    "columns": int(len(df.columns)),
+                    "column_names": df.columns.tolist(),
+                    "memory_usage": int(df.memory_usage(deep=True).sum()),
+                    "file_path": file_path,
+                    "status": "success",
+                    "lineage_run_id": run_id,
+                    "lineage_tracked": True
+                }
+            except Exception as lineage_error:
+                print(f"Lineage tracking failed: {lineage_error}")
+                stats = {
+                    "filename": file.filename,
+                    "rows": int(len(df)),
+                    "columns": int(len(df.columns)),
+                    "column_names": df.columns.tolist(),
+                    "memory_usage": int(df.memory_usage(deep=True).sum()),
+                    "file_path": file_path,
+                    "status": "success",
+                    "lineage_tracked": False,
+                    "lineage_error": str(lineage_error)
+                }
         else:
             stats = {
                 "filename": file.filename,
@@ -167,8 +207,8 @@ async def process_data(filename: str = Form(...), current_user: User = Depends(g
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        # Construct file path
-        file_path = os.path.join("uploads", filename)
+        # Construct user-specific file path
+        file_path = os.path.join("uploads", f"user_{current_user.id}", filename)
         
         # Check if file exists
         if not os.path.exists(file_path):
@@ -238,7 +278,11 @@ async def process_data(filename: str = Form(...), current_user: User = Depends(g
         raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")
 
 @router.post("/api-data")
-async def ingest_from_api(api_url: str = Form(...), headers: Optional[str] = Form(None)):
+async def ingest_from_api(
+    api_url: str = Form(...), 
+    headers: Optional[str] = Form(None),
+    current_user: User = Depends(get_current_user_from_cookie)
+):
     """
     Ingest data from an external API
     """
@@ -266,8 +310,10 @@ async def ingest_from_api(api_url: str = Form(...), headers: Optional[str] = For
         else:
             raise HTTPException(status_code=400, detail="Unsupported API response format")
         
-        # Save to temporary file
-        temp_file = os.path.join("uploads", f"api_data_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.csv")
+        # Save to user-specific directory
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        os.makedirs(user_upload_dir, exist_ok=True)
+        temp_file = os.path.join(user_upload_dir, f"api_data_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.csv")
         df.to_csv(temp_file, index=False)
         
         # Get basic stats
@@ -293,7 +339,8 @@ async def ingest_from_sql(
     database: str = Form(...),
     username: str = Form(...),
     password: str = Form(...),
-    query: str = Form(...)
+    query: str = Form(...),
+    current_user: User = Depends(get_current_user_from_cookie)
 ):
     """
     Ingest data from a SQL database
@@ -316,8 +363,10 @@ async def ingest_from_sql(
         with engine.connect() as connection:
             df = pd.read_sql(query, connection)
         
-        # Save to temporary file
-        temp_file = os.path.join("uploads", f"sql_data_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.csv")
+        # Save to user-specific directory
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        os.makedirs(user_upload_dir, exist_ok=True)
+        temp_file = os.path.join(user_upload_dir, f"sql_data_{pd.Timestamp.now().strftime('%Y%m%d%H%M%S')}.csv")
         df.to_csv(temp_file, index=False)
         
         # Get basic stats
@@ -336,11 +385,19 @@ async def ingest_from_sql(
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/preview-data/{file_path:path}")
-async def preview_data(file_path: str):
+async def preview_data(file_path: str, current_user: User = Depends(get_current_user_from_cookie)):
     """
     Preview the first 5 records of a data file
     """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
+        # Validate that the file belongs to the current user
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        if not file_path.startswith(user_upload_dir):
+            raise HTTPException(status_code=403, detail="Access denied: File does not belong to user")
+        
         # Check if file exists
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
@@ -404,14 +461,15 @@ async def get_recent_files(current_user: User = Depends(get_current_user_from_co
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        upload_dir = "uploads"
-        if not os.path.exists(upload_dir):
-            print(f"Upload directory {upload_dir} does not exist")
+        # User-specific upload directory
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        if not os.path.exists(user_upload_dir):
+            print(f"User upload directory {user_upload_dir} does not exist")
             return JSONResponse(content={"files": []})
         
         files = []
-        for filename in os.listdir(upload_dir):
-            file_path = os.path.join(upload_dir, filename)
+        for filename in os.listdir(user_upload_dir):
+            file_path = os.path.join(user_upload_dir, filename)
             if os.path.isfile(file_path):
                 file_stat = os.stat(file_path)
                 file_info = {
@@ -443,6 +501,12 @@ async def preview_file_data(request: FilePathRequest, current_user: User = Depen
     
     try:
         file_path = request.file_path
+        
+        # Validate that the file belongs to the current user
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        if not file_path.startswith(user_upload_dir):
+            raise HTTPException(status_code=403, detail="Access denied: File does not belong to user")
+        
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
@@ -483,6 +547,12 @@ async def get_file_columns(request: FilePathRequest, current_user: User = Depend
     
     try:
         file_path = request.file_path
+        
+        # Validate that the file belongs to the current user
+        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
+        if not file_path.startswith(user_upload_dir):
+            raise HTTPException(status_code=403, detail="Access denied: File does not belong to user")
+        
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         

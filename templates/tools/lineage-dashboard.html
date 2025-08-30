@@ -1,0 +1,716 @@
+{% extends "tools/base.html" %}
+
+{% block title %}OpenLineage Dashboard - DataKru{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1><i class="fas fa-project-diagram"></i> OpenLineage Dashboard</h1>
+                <div>
+                    <button class="btn btn-outline-info me-2" onclick="openOriginalMarquezUI()">
+                        <i class="fas fa-external-link-alt"></i> Original Marquez UI
+                    </button>
+                    <button class="btn btn-outline-warning me-2" onclick="syncToMarquez()">
+                        <i class="fas fa-sync"></i> Sync to Marquez
+                    </button>
+                    <button class="btn btn-outline-secondary me-2" onclick="window.close()">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                    <button class="btn btn-primary" onclick="refreshDashboard()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title" id="datasetsCount">0</h4>
+                            <p class="card-text">Datasets</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-database fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title" id="jobsCount">0</h4>
+                            <p class="card-text">Jobs</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-cogs fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title" id="runsCount">0</h4>
+                            <p class="card-text">Runs</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-play fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title" id="namespace">datakru</h4>
+                            <p class="card-text">Namespace</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-tag fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Datasets Table -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-database"></i> Datasets</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="datasetsTable">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Namespace</th>
+                                    <th>Fields</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">Loading datasets...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Jobs Table -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-cogs"></i> Jobs</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="jobsTable">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Namespace</th>
+                                    <th>Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">Loading jobs...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lineage Graph Visualization -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="fas fa-project-diagram"></i> Lineage Graph</h5>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary me-2" onclick="toggleGraphView()">
+                            <i class="fas fa-sitemap"></i> <span id="graphToggleText">Table View</span>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="resetGraphZoom()">
+                            <i class="fas fa-expand-arrows-alt"></i> Reset Zoom
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="graphContainer" style="height: 500px; border: 1px solid #dee2e6; border-radius: 0.375rem; position: relative; overflow: hidden;">
+                        <div id="lineageGraph" style="width: 100%; height: 100%;"></div>
+                        <div id="graphLoading" class="text-center" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading graph...</span>
+                            </div>
+                            <p class="mt-3 text-muted">Loading lineage graph...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Runs -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-history"></i> Recent Runs</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="runsTable">
+                            <thead>
+                                <tr>
+                                    <th>Job Name</th>
+                                    <th>Status</th>
+                                    <th>Start Time</th>
+                                    <th>Duration</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">Loading runs...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    color: #495057;
+}
+
+.status-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-success {
+    background-color: #d1e7dd;
+    color: #0f5132;
+}
+
+.status-running {
+    background-color: #cff4fc;
+    color: #055160;
+}
+
+.status-failed {
+    background-color: #f8d7da;
+    color: #842029;
+}
+
+.status-pending {
+    background-color: #fff3cd;
+    color: #664d03;
+}
+
+/* Graph Styles */
+.graph-node {
+    cursor: pointer;
+    stroke: #fff;
+    stroke-width: 2px;
+}
+
+.graph-node:hover {
+    stroke-width: 3px;
+}
+
+.graph-link {
+    fill: none;
+    stroke: #999;
+    stroke-width: 2px;
+    stroke-opacity: 0.6;
+}
+
+.graph-link:hover {
+    stroke-opacity: 1;
+    stroke-width: 3px;
+}
+
+.graph-text {
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    fill: #333;
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.graph-tooltip {
+    position: absolute;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    border-radius: 5px;
+    pointer-events: none;
+    font-size: 12px;
+    z-index: 1000;
+}
+
+.node-dataset {
+    fill: #4CAF50;
+}
+
+.node-job {
+    fill: #2196F3;
+}
+
+.node-run {
+    fill: #FF9800;
+}
+
+.node-input {
+    fill: #9C27B0;
+}
+
+.node-output {
+    fill: #F44336;
+}
+</style>
+
+<!-- D3.js for graph visualization -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<script>
+let dashboardData = null;
+let graphView = 'graph'; // 'graph' or 'table'
+let svg = null;
+let tooltip = null;
+
+async function loadDashboard() {
+    try {
+        showLoading();
+        
+        // Load lineage summary
+        const summaryResponse = await fetch('/api/lineage/summary');
+        const summaryData = await summaryResponse.json();
+        
+        if (summaryData.status === 'success') {
+            dashboardData = summaryData;
+            updateSummaryCards(summaryData);
+            updateDatasetsTable(summaryData.datasets);
+            updateJobsTable(summaryData.jobs);
+            updateRunsTable(summaryData.runs);
+            
+            // Load and display graph
+            if (graphView === 'graph') {
+                await loadLineageGraph();
+            }
+        } else {
+            showError('Failed to load lineage data');
+        }
+        
+    } catch (error) {
+        console.error('Error loading dashboard:', error);
+        showError('Error loading dashboard data');
+    }
+}
+
+function updateSummaryCards(data) {
+    document.getElementById('datasetsCount').textContent = data.datasets_count || 0;
+    document.getElementById('jobsCount').textContent = data.jobs_count || 0;
+    document.getElementById('runsCount').textContent = data.runs_count || 0;
+    document.getElementById('namespace').textContent = data.namespace || 'datakru';
+}
+
+function updateDatasetsTable(datasets) {
+    const tbody = document.querySelector('#datasetsTable tbody');
+    
+    if (!datasets || datasets.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No datasets found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    datasets.forEach(dataset => {
+        html += `
+            <tr>
+                <td>${dataset.name || 'Unknown'}</td>
+                <td>${dataset.namespace || 'datakru'}</td>
+                <td>${dataset.fields ? dataset.fields.length : 0}</td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+}
+
+function updateJobsTable(jobs) {
+    const tbody = document.querySelector('#jobsTable tbody');
+    
+    if (!jobs || jobs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No jobs found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    jobs.forEach(job => {
+        html += `
+            <tr>
+                <td>${job.name || 'Unknown'}</td>
+                <td>${job.namespace || 'datakru'}</td>
+                <td>${job.type || 'Unknown'}</td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+}
+
+function updateRunsTable(runs) {
+    const tbody = document.querySelector('#runsTable tbody');
+    
+    if (!runs || runs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No runs found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    runs.forEach(run => {
+        const statusClass = getStatusClass(run.status);
+        const duration = calculateDuration(run.startTime, run.endTime);
+        
+        html += `
+            <tr>
+                <td>${run.jobName || 'Unknown'}</td>
+                <td><span class="status-badge ${statusClass}">${run.status || 'Unknown'}</span></td>
+                <td>${formatDateTime(run.startTime)}</td>
+                <td>${duration}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="viewRunDetails('${run.id}')">
+                        <i class="fas fa-eye"></i> View
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+}
+
+function getStatusClass(status) {
+    switch(status?.toLowerCase()) {
+        case 'success': case 'completed': return 'status-success';
+        case 'running': case 'started': return 'status-running';
+        case 'failed': case 'error': return 'status-failed';
+        case 'pending': case 'waiting': return 'status-pending';
+        default: return 'status-pending';
+    }
+}
+
+function calculateDuration(startTime, endTime) {
+    if (!startTime) return 'Unknown';
+    
+    const start = new Date(startTime);
+    const end = endTime ? new Date(endTime) : new Date();
+    const duration = end - start;
+    
+    if (duration < 1000) return '< 1s';
+    if (duration < 60000) return `${Math.round(duration / 1000)}s`;
+    if (duration < 3600000) return `${Math.round(duration / 60000)}m`;
+    return `${Math.round(duration / 3600000)}h`;
+}
+
+function formatDateTime(dateTime) {
+    if (!dateTime) return 'Unknown';
+    
+    const date = new Date(dateTime);
+    return date.toLocaleString();
+}
+
+function viewRunDetails(runId) {
+    // This could open a modal or navigate to a detailed view
+    alert(`View details for run: ${runId}`);
+}
+
+function refreshDashboard() {
+    loadDashboard();
+}
+
+function showLoading() {
+    document.querySelectorAll('tbody').forEach(tbody => {
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">Loading...</td></tr>';
+    });
+}
+
+function showError(message) {
+    document.querySelectorAll('tbody').forEach(tbody => {
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger">${message}</td></tr>`;
+    });
+}
+
+// Graph visualization functions
+async function loadLineageGraph() {
+    try {
+        const response = await fetch('/api/lineage/visualize');
+        const graphData = await response.json();
+        
+        if (graphData.status === 'success' && graphData.graph) {
+            renderLineageGraph(graphData.graph);
+        } else {
+            showGraphMessage('No lineage graph data available');
+        }
+    } catch (error) {
+        console.error('Error loading graph:', error);
+        showGraphMessage('Error loading lineage graph');
+    }
+}
+
+function renderLineageGraph(graphData) {
+    const container = document.getElementById('lineageGraph');
+    const containerRect = container.getBoundingClientRect();
+    const width = containerRect.width;
+    const height = containerRect.height;
+    
+    // Clear previous graph
+    container.innerHTML = '';
+    
+    // Create SVG
+    svg = d3.select('#lineageGraph')
+        .append('svg')
+        .attr('width', width)
+        .attr('height', height);
+    
+    // Create tooltip
+    tooltip = d3.select('body').append('div')
+        .attr('class', 'graph-tooltip')
+        .style('opacity', 0);
+    
+    // Create zoom behavior
+    const zoom = d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', (event) => {
+            g.attr('transform', event.transform);
+        });
+    
+    svg.call(zoom);
+    
+    // Create main group
+    const g = svg.append('g');
+    
+    // Create force simulation
+    const simulation = d3.forceSimulation(graphData.nodes)
+        .force('link', d3.forceLink(graphData.links).id(d => d.id).distance(100))
+        .force('charge', d3.forceManyBody().strength(-300))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(30));
+    
+    // Create links
+    const link = g.append('g')
+        .attr('class', 'links')
+        .selectAll('line')
+        .data(graphData.links)
+        .enter().append('line')
+        .attr('class', 'graph-link')
+        .attr('stroke-width', d => Math.sqrt(d.value || 1));
+    
+    // Create nodes
+    const node = g.append('g')
+        .attr('class', 'nodes')
+        .selectAll('circle')
+        .data(graphData.nodes)
+        .enter().append('circle')
+        .attr('class', d => `graph-node node-${d.type}`)
+        .attr('r', d => getNodeRadius(d.type))
+        .call(d3.drag()
+            .on('start', dragstarted)
+            .on('drag', dragged)
+            .on('end', dragended));
+    
+    // Add labels
+    const label = g.append('g')
+        .attr('class', 'labels')
+        .selectAll('text')
+        .data(graphData.nodes)
+        .enter().append('text')
+        .attr('class', 'graph-text')
+        .text(d => d.name || d.id)
+        .attr('dy', 4);
+    
+    // Add hover effects
+    node.on('mouseover', function(event, d) {
+        tooltip.transition().duration(200).style('opacity', .9);
+        tooltip.html(`
+            <strong>${d.name || d.id}</strong><br/>
+            Type: ${d.type}<br/>
+            Namespace: ${d.namespace || 'datakru'}
+        `)
+        .style('left', (event.pageX + 10) + 'px')
+        .style('top', (event.pageY - 28) + 'px');
+    })
+    .on('mouseout', function(d) {
+        tooltip.transition().duration(500).style('opacity', 0);
+    });
+    
+    // Update positions on simulation tick
+    simulation.on('tick', () => {
+        link
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+        
+        node
+            .attr('cx', d => d.x)
+            .attr('cy', d => d.y);
+        
+        label
+            .attr('x', d => d.x)
+            .attr('y', d => d.y);
+    });
+    
+    // Drag functions
+    function dragstarted(event, d) {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        d.fx = d.x;
+        d.fy = d.y;
+    }
+    
+    function dragged(event, d) {
+        d.fx = event.x;
+        d.fy = event.y;
+    }
+    
+    function dragended(event, d) {
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null;
+        d.fy = null;
+    }
+    
+    // Hide loading
+    document.getElementById('graphLoading').style.display = 'none';
+}
+
+function getNodeRadius(type) {
+    switch(type) {
+        case 'dataset': return 12;
+        case 'job': return 10;
+        case 'run': return 8;
+        case 'input': return 14;
+        case 'output': return 14;
+        default: return 10;
+    }
+}
+
+function showGraphMessage(message) {
+    const container = document.getElementById('lineageGraph');
+    container.innerHTML = `
+        <div class="text-center py-5">
+            <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+            <p class="text-muted">${message}</p>
+        </div>
+    `;
+    document.getElementById('graphLoading').style.display = 'none';
+}
+
+function toggleGraphView() {
+    if (graphView === 'graph') {
+        graphView = 'table';
+        document.getElementById('graphToggleText').textContent = 'Graph View';
+        document.getElementById('graphContainer').style.display = 'none';
+    } else {
+        graphView = 'graph';
+        document.getElementById('graphToggleText').textContent = 'Table View';
+        document.getElementById('graphContainer').style.display = 'block';
+        if (dashboardData) {
+            loadLineageGraph();
+        }
+    }
+}
+
+function resetGraphZoom() {
+    if (svg) {
+        svg.transition().duration(750).call(
+            d3.zoom().transform,
+            d3.zoomIdentity
+        );
+    }
+}
+
+function openOriginalMarquezUI() {
+    // Open the original Marquez UI (OpenLineage reference implementation)
+    window.open('http://206.189.130.253:3000', '_blank');
+}
+
+async function syncToMarquez() {
+    try {
+        const button = event.target;
+        const originalText = button.innerHTML;
+        
+        // Show loading state
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+        button.disabled = true;
+        
+        const response = await fetch('/api/lineage/sync-to-marquez', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            showAlert(`✅ Successfully synced ${result.synced_items} items to Marquez!`, 'success');
+        } else {
+            showAlert(`❌ Sync failed: ${result.error}`, 'danger');
+        }
+        
+    } catch (error) {
+        console.error('Sync error:', error);
+        showAlert('❌ Error syncing to Marquez', 'danger');
+    } finally {
+        // Restore button state
+        button.innerHTML = '<i class="fas fa-sync"></i> Sync to Marquez';
+        button.disabled = false;
+    }
+}
+
+// Load dashboard on page load
+window.onload = function() {
+    loadDashboard();
+    
+    // Auto-refresh every 30 seconds
+    setInterval(loadDashboard, 30000);
+};
+</script>
+{% endblock %}
