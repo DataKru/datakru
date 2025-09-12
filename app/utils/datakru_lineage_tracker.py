@@ -221,7 +221,21 @@ class DataKruLineageTracker:
     def get_lineage_summary(self) -> Dict:
         """Get lineage summary for the datakru namespace"""
         try:
-            return self.client.get_lineage_data(self.namespace)
+            lineage_data = self.client.get_lineage_data(self.namespace)
+            if lineage_data["status"] != "success":
+                return lineage_data
+            
+            # Enhance runs with job names
+            enhanced_runs = []
+            for run in lineage_data.get("runs", []):
+                job_name = self._get_job_name_by_run_id(run["id"])
+                enhanced_run = run.copy()
+                enhanced_run["job_name"] = job_name or "Data Processing Job"
+                enhanced_runs.append(enhanced_run)
+            
+            lineage_data["runs"] = enhanced_runs
+            return lineage_data
+            
         except Exception as e:
             logger.error(f"Failed to get lineage summary: {e}")
             return {"status": "error", "error": str(e)}
@@ -233,3 +247,178 @@ class DataKruLineageTracker:
         except Exception as e:
             logger.error(f"Failed to export lineage events: {e}")
             return []
+    
+    def get_user_activity(self, user_id: str) -> List[Dict]:
+        """Get recent activity for a specific user"""
+        try:
+            lineage_data = self.client.get_lineage_data(self.namespace)
+            if lineage_data["status"] != "success":
+                return []
+            
+            activities = []
+            
+            # Get recent runs and format them as activities
+            for run in lineage_data.get("runs", [])[:10]:  # Last 10 runs
+                # Get job name for this run
+                job_name = self._get_job_name_by_run_id(run["id"])
+                
+                activity = {
+                    "run_id": run["id"],
+                    "job_name": job_name or "Data Processing Job",
+                    "status": run["state"].lower() if run["state"] else "unknown",
+                    "timestamp": run["start_time"] or run["created_at"],
+                    "description": f"Processed data job: {job_name}" if job_name else "Data processing job"
+                }
+                activities.append(activity)
+            
+            return activities
+            
+        except Exception as e:
+            logger.error(f"Failed to get user activity: {e}")
+            return []
+    
+    def _get_job_name_by_run_id(self, run_id: str) -> Optional[str]:
+        """Get job name by run ID"""
+        try:
+            lineage_data = self.client.get_lineage_data(self.namespace)
+            if lineage_data["status"] != "success":
+                return None
+            
+            # Find the job for this run
+            for run in lineage_data.get("runs", []):
+                if run["id"] == run_id:
+                    job_id = run["job_id"]
+                    # Find the job name
+                    for job in lineage_data.get("jobs", []):
+                        if job["id"] == job_id:
+                            return job["name"]
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Failed to get job name by run ID: {e}")
+            return None
+    
+    def track_quality_check(self, file_name: str, quality_results: Dict, user_id: str) -> str:
+        """Track data quality check operation"""
+        try:
+            logger.info(f"Starting lineage tracking for quality check: {file_name}")
+            
+            job_name = f"quality_check_{file_name.replace('.', '_')}"
+            run_id = str(uuid.uuid4())
+            
+            # Create input dataset
+            input_dataset = f"processed_{file_name.replace('.', '_')}"
+            self.client.create_dataset(
+                namespace=self.namespace,
+                dataset_name=input_dataset,
+                description=f"Processed file for quality check: {file_name}",
+                fields=[{"name": "quality_score", "type": "float"}]
+            )
+            
+            # Create output dataset
+            output_dataset = f"quality_checked_{file_name.replace('.', '_')}"
+            self.client.create_dataset(
+                namespace=self.namespace,
+                dataset_name=output_dataset,
+                description=f"Quality checked file: {file_name}",
+                fields=[{"name": "quality_score", "type": "float"}]
+            )
+            
+            # Create job
+            self.client.create_job(
+                namespace=self.namespace,
+                job_name=job_name,
+                description=f"Quality check job for {file_name}",
+                inputs=[f"dataset:{self.namespace}:{input_dataset}"],
+                outputs=[f"dataset:{self.namespace}:{output_dataset}"]
+            )
+            
+            # Start and complete run
+            self.client.start_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                run_args={
+                    "file_name": file_name,
+                    "quality_results": quality_results,
+                    "user_id": user_id
+                }
+            )
+            
+            self.client.complete_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                inputs=[{"namespace": self.namespace, "name": input_dataset}],
+                outputs=[{"namespace": self.namespace, "name": output_dataset}]
+            )
+            
+            logger.info(f"Quality check lineage tracking completed: {run_id}")
+            return run_id
+            
+        except Exception as e:
+            logger.error(f"Quality check lineage tracking failed: {e}")
+            return f"failed_{uuid.uuid4()}"
+    
+    def track_eda_analysis(self, file_name: str, analysis_type: str, user_id: str) -> str:
+        """Track EDA analysis operation"""
+        try:
+            logger.info(f"Starting lineage tracking for EDA analysis: {file_name}")
+            
+            job_name = f"eda_analysis_{file_name.replace('.', '_')}"
+            run_id = str(uuid.uuid4())
+            
+            # Create input dataset
+            input_dataset = f"quality_checked_{file_name.replace('.', '_')}"
+            self.client.create_dataset(
+                namespace=self.namespace,
+                dataset_name=input_dataset,
+                description=f"Quality checked file for EDA: {file_name}",
+                fields=[{"name": "analysis_type", "type": "string"}]
+            )
+            
+            # Create output dataset
+            output_dataset = f"eda_analyzed_{file_name.replace('.', '_')}"
+            self.client.create_dataset(
+                namespace=self.namespace,
+                dataset_name=output_dataset,
+                description=f"EDA analyzed file: {file_name}",
+                fields=[{"name": "analysis_type", "type": "string"}]
+            )
+            
+            # Create job
+            self.client.create_job(
+                namespace=self.namespace,
+                job_name=job_name,
+                description=f"EDA analysis job for {file_name}",
+                inputs=[f"dataset:{self.namespace}:{input_dataset}"],
+                outputs=[f"dataset:{self.namespace}:{output_dataset}"]
+            )
+            
+            # Start and complete run
+            self.client.start_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                run_args={
+                    "file_name": file_name,
+                    "analysis_type": analysis_type,
+                    "user_id": user_id
+                }
+            )
+            
+            self.client.complete_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                inputs=[{"namespace": self.namespace, "name": input_dataset}],
+                outputs=[{"namespace": self.namespace, "name": output_dataset}]
+            )
+            
+            logger.info(f"EDA analysis lineage tracking completed: {run_id}")
+            return run_id
+            
+        except Exception as e:
+            logger.error(f"EDA analysis lineage tracking failed: {e}")
+            return f"failed_{uuid.uuid4()}"

@@ -302,15 +302,57 @@ class OpenLineageClient:
             
             conn.close()
             
+            # Format datasets
+            formatted_datasets = []
+            for dataset in datasets:
+                formatted_datasets.append({
+                    "id": dataset[0],
+                    "namespace_id": dataset[1],
+                    "name": dataset[2],
+                    "type": dataset[3],
+                    "description": dataset[4],
+                    "fields": json.loads(dataset[5] or "[]"),
+                    "created_at": dataset[6]
+                })
+            
+            # Format jobs
+            formatted_jobs = []
+            for job in jobs:
+                formatted_jobs.append({
+                    "id": job[0],
+                    "namespace_id": job[1],
+                    "name": job[2],
+                    "type": job[3],
+                    "description": job[4],
+                    "inputs": json.loads(job[5] or "[]"),
+                    "outputs": json.loads(job[6] or "[]"),
+                    "created_at": job[7]
+                })
+            
+            # Format runs
+            formatted_runs = []
+            for run in runs:
+                formatted_runs.append({
+                    "id": run[0],
+                    "job_id": run[1],
+                    "state": run[2],
+                    "start_time": run[3],
+                    "end_time": run[4],
+                    "run_args": json.loads(run[5] or "{}"),
+                    "outputs": json.loads(run[6] or "[]"),
+                    "inputs": json.loads(run[7] or "[]"),
+                    "created_at": run[8]
+                })
+            
             return {
                 "status": "success",
                 "namespace": namespace,
-                "datasets_count": len(datasets),
-                "jobs_count": len(jobs),
-                "runs_count": len(runs),
-                "datasets": datasets,
-                "jobs": jobs,
-                "runs": runs
+                "datasets_count": len(formatted_datasets),
+                "jobs_count": len(formatted_jobs),
+                "runs_count": len(formatted_runs),
+                "datasets": formatted_datasets,
+                "jobs": formatted_jobs,
+                "runs": formatted_runs
             }
             
         except Exception as e:

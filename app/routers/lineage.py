@@ -336,26 +336,95 @@ async def visualize_lineage(current_user: User = Depends(get_current_user_from_c
         if summary["status"] != "success":
             return JSONResponse(content={"error": "Failed to get lineage data"}, status_code=500)
         
-        # Format data for visualization
-        visualization_data = {
+        # Create graph structure for D3.js visualization
+        nodes = []
+        links = []
+        node_id_map = {}
+        
+        # Add dataset nodes
+        for dataset in summary.get("datasets", []):
+            node_id = f"dataset_{dataset['name']}"
+            node_id_map[dataset['name']] = node_id
+            nodes.append({
+                "id": node_id,
+                "name": dataset['name'],
+                "type": "dataset",
+                "namespace": summary["namespace"],
+                "description": dataset.get('description', ''),
+                "fields": dataset.get('fields', [])
+            })
+        
+        # Add job nodes
+        for job in summary.get("jobs", []):
+            node_id = f"job_{job['name']}"
+            node_id_map[job['name']] = node_id
+            nodes.append({
+                "id": node_id,
+                "name": job['name'],
+                "type": "job",
+                "namespace": summary["namespace"],
+                "description": job.get('description', ''),
+                "inputs": job.get('inputs', []),
+                "outputs": job.get('outputs', [])
+            })
+        
+        # Add run nodes
+        for run in summary.get("runs", []):
+            node_id = f"run_{run['id']}"
+            nodes.append({
+                "id": node_id,
+                "name": f"Run {run['id'][:8]}",
+                "type": "run",
+                "namespace": summary["namespace"],
+                "state": run.get('state', 'unknown'),
+                "start_time": run.get('start_time', ''),
+                "end_time": run.get('end_time', ''),
+                "job_name": run.get('job_name', 'Unknown')
+            })
+        
+        # Create links between nodes
+        for job in summary.get("jobs", []):
+            job_node_id = f"job_{job['name']}"
+            
+            # Link job to input datasets
+            for input_ref in job.get('inputs', []):
+                if ':' in input_ref:
+                    dataset_name = input_ref.split(':')[-1]
+                    if dataset_name in node_id_map:
+                        dataset_node_id = node_id_map[dataset_name]
+                        links.append({
+                            "source": dataset_node_id,
+                            "target": job_node_id,
+                            "type": "input"
+                        })
+            
+            # Link job to output datasets
+            for output_ref in job.get('outputs', []):
+                if ':' in output_ref:
+                    dataset_name = output_ref.split(':')[-1]
+                    if dataset_name in node_id_map:
+                        dataset_node_id = node_id_map[dataset_name]
+                        links.append({
+                            "source": job_node_id,
+                            "target": dataset_node_id,
+                            "type": "output"
+                        })
+        
+        # Create graph structure
+        graph_data = {
+            "nodes": nodes,
+            "links": links
+        }
+        
+        return JSONResponse(content={
+            "status": "success",
+            "graph": graph_data,
             "namespace": summary["namespace"],
             "datasets_count": summary["datasets_count"],
             "jobs_count": summary["jobs_count"],
-            "runs_count": summary["runs_count"],
-            "recent_activity": []
-        }
+            "runs_count": summary["runs_count"]
+        })
         
-        # Add recent runs for visualization
-        for run in summary.get("runs", [])[:10]:  # Last 10 runs
-            visualization_data["recent_activity"].append({
-                "run_id": run[0],  # run_id
-                "state": run[2],   # state
-                "start_time": run[3],  # start_time
-                "end_time": run[4],    # end_time
-                "created_at": run[8]   # created_at
-            })
-        
-        return JSONResponse(content=visualization_data)
     except Exception as e:
         logger.error(f"Error visualizing lineage: {e}")
         return JSONResponse(content={"error": str(e)}, status_code=500)
@@ -378,4 +447,27 @@ async def sync_to_marquez(current_user: User = Depends(get_current_user_from_coo
         return JSONResponse(content=result)
     except Exception as e:
         logger.error(f"Error syncing to Marquez: {e}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.get("/debug-data")
+async def debug_lineage_data(current_user: User = Depends(get_current_user_from_cookie)):
+    """Debug endpoint to see what data is actually being returned"""
+    try:
+        summary = lineage_tracker.get_lineage_summary()
+        
+        # Add debug information
+        debug_info = {
+            "summary_status": summary.get("status"),
+            "datasets_count": summary.get("datasets_count", 0),
+            "jobs_count": summary.get("jobs_count", 0),
+            "runs_count": summary.get("runs_count", 0),
+            "sample_dataset": summary.get("datasets", [])[:1] if summary.get("datasets") else [],
+            "sample_job": summary.get("jobs", [])[:1] if summary.get("jobs") else [],
+            "sample_run": summary.get("runs", [])[:1] if summary.get("runs") else [],
+            "full_data": summary
+        }
+        
+        return JSONResponse(content=debug_info)
+    except Exception as e:
+        logger.error(f"Error debugging lineage data: {e}")
         return JSONResponse(content={"error": str(e)}, status_code=500)

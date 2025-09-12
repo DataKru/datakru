@@ -64,17 +64,7 @@
                 </div>
             </div>
 
-            <!-- Recent Activity -->
-            <div class="card mt-3">
-                <div class="card-header">
-                    <h5><i class="fas fa-clock"></i> Recent Activity</h5>
-                </div>
-                <div class="card-body">
-                    <div id="recentActivity">
-                        <p class="text-muted">Loading recent activity...</p>
-                    </div>
-                </div>
-            </div>
+
         </div>
 
         <!-- Lineage Visualization -->
@@ -237,7 +227,6 @@ async function searchLineage() {
         
         currentLineageData = data;
         displayLineage(data);
-        loadRecentActivity();
         
     } catch (error) {
         console.error('Error:', error);
@@ -350,37 +339,7 @@ function displayNodeDetails(nodeData) {
     detailsDiv.innerHTML = html;
 }
 
-async function loadRecentActivity() {
-    try {
-        const response = await fetch('/api/lineage/recent-activity');
-        const data = await response.json();
-        
-        const activityDiv = document.getElementById('recentActivity');
-        if (data.activities && data.activities.length > 0) {
-            let html = '';
-            data.activities.forEach(activity => {
-                const statusClass = activity.status === 'success' ? 'success' : 
-                                  activity.status === 'warning' ? 'warning' : 'error';
-                
-                html += `
-                    <div class="activity-item ${statusClass}">
-                        <div class="d-flex justify-content-between">
-                            <strong>${activity.job_name}</strong>
-                            <small class="text-muted">${activity.timestamp}</small>
-                        </div>
-                        <small class="text-muted">${activity.description || 'No description'}</small>
-                    </div>
-                `;
-            });
-            activityDiv.innerHTML = html;
-        } else {
-            activityDiv.innerHTML = '<p class="text-muted">No recent activity</p>';
-        }
-    } catch (error) {
-        console.error('Error loading recent activity:', error);
-        document.getElementById('recentActivity').innerHTML = '<p class="text-muted">Error loading activity</p>';
-    }
-}
+
 
 function openOpenLineageUI() {
     // Open the OpenLineage dashboard in a new tab
@@ -396,7 +355,6 @@ function refreshLineage() {
     if (currentLineageData) {
         displayLineage(currentLineageData);
     }
-    loadRecentActivity();
 }
 
 function showLoading(elementId) {
@@ -425,9 +383,9 @@ function showAlert(message, type) {
     }, 5000);
 }
 
-// Load recent activity on page load
+// Page loaded
 window.onload = function() {
-    loadRecentActivity();
+    // Page ready
 };
 </script>
 {% endblock %} 

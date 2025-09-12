@@ -365,11 +365,16 @@ function updateDatasetsTable(datasets) {
     
     let html = '';
     datasets.forEach(dataset => {
+        // Extract data from the formatted object
+        const name = dataset.name;
+        const namespace = dataset.namespace || 'datakru';
+        const fields = dataset.fields || [];
+        
         html += `
             <tr>
-                <td>${dataset.name || 'Unknown'}</td>
-                <td>${dataset.namespace || 'datakru'}</td>
-                <td>${dataset.fields ? dataset.fields.length : 0}</td>
+                <td>${name || 'Unknown'}</td>
+                <td>${namespace}</td>
+                <td>${fields.length}</td>
             </tr>
         `;
     });
@@ -386,11 +391,16 @@ function updateJobsTable(jobs) {
     
     let html = '';
     jobs.forEach(job => {
+        // Extract data from the formatted object
+        const name = job.name;
+        const namespace = job.namespace || 'datakru';
+        const type = job.type;
+        
         html += `
             <tr>
-                <td>${job.name || 'Unknown'}</td>
-                <td>${job.namespace || 'datakru'}</td>
-                <td>${job.type || 'Unknown'}</td>
+                <td>${name || 'Unknown'}</td>
+                <td>${namespace}</td>
+                <td>${type || 'Unknown'}</td>
             </tr>
         `;
     });
@@ -407,17 +417,24 @@ function updateRunsTable(runs) {
     
     let html = '';
     runs.forEach(run => {
-        const statusClass = getStatusClass(run.status);
-        const duration = calculateDuration(run.startTime, run.endTime);
+        // Extract data from the formatted object
+        const runId = run.id;
+        const state = run.state;
+        const startTime = run.start_time;
+        const endTime = run.end_time;
+        const jobName = run.job_name || 'Unknown';
+        
+        const statusClass = getStatusClass(state);
+        const duration = calculateDuration(startTime, endTime);
         
         html += `
             <tr>
-                <td>${run.jobName || 'Unknown'}</td>
-                <td><span class="status-badge ${statusClass}">${run.status || 'Unknown'}</span></td>
-                <td>${formatDateTime(run.startTime)}</td>
+                <td>${jobName}</td>
+                <td><span class="status-badge ${statusClass}">${state || 'Unknown'}</span></td>
+                <td>${formatDateTime(startTime)}</td>
                 <td>${duration}</td>
                 <td>
-                    <button class="btn btn-sm btn-outline-primary" onclick="viewRunDetails('${run.id}')">
+                    <button class="btn btn-sm btn-outline-primary" onclick="viewRunDetails('${runId}')">
                         <i class="fas fa-eye"></i> View
                     </button>
                 </td>
