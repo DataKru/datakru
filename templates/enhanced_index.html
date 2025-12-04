@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DataKru - Data Engineering Platform</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/android-chrome-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/static/android-chrome-512x512.png">
+    <link rel="manifest" href="/static/site.webmanifest">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -24,41 +32,98 @@
         }
 
         .navbar {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-light);
-            padding: 1rem 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(37, 99, 235, 0.1);
+            padding: 0.8rem 0;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            min-height: 70px;
         }
 
         .navbar-brand {
-            font-weight: 700;
-            font-size: 1.5rem;
+            font-weight: 800;
+            font-size: 1.6rem;
             color: var(--primary-blue) !important;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
         }
 
-        .btn-primary {
-            background: var(--primary-blue);
-            border: none;
-            border-radius: 8px;
-            padding: 0.75rem 1.5rem;
-            font-weight: 600;
+        .navbar-brand:hover {
+            transform: translateY(-1px);
+            color: var(--secondary-blue) !important;
+        }
+
+        .navbar-brand img {
+            height: 60px;
+            width: auto;
             transition: all 0.3s ease;
         }
 
+        .navbar-brand:hover img {
+            transform: scale(1.05);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-blue) 0%, var(--accent-blue) 100%);
+            border: none;
+            border-radius: 12px;
+            padding: 0.8rem 2rem;
+            font-weight: 700;
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);
+        }
+
         .btn-primary:hover {
-            background: var(--secondary-blue);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(37, 99, 235, 0.3);
+            background: linear-gradient(135deg, var(--secondary-blue) 0%, var(--primary-blue) 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(37, 99, 235, 0.4);
         }
 
         .btn-outline-primary {
             border: 2px solid var(--primary-blue);
             color: var(--primary-blue);
             background: transparent;
-            border-radius: 8px;
-            padding: 0.75rem 1.5rem;
-            font-weight: 600;
+            border-radius: 12px;
+            padding: 0.8rem 2rem;
+            font-weight: 700;
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
             transition: all 0.3s ease;
+        }
+
+        .btn-outline-primary:hover {
+            background: var(--primary-blue);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+        }
+
+        .beta-badge {
+            background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+            color: white;
+            font-weight: 800;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+            }
         }
 
         .btn-outline-primary:hover {
@@ -72,6 +137,7 @@
             padding: 6rem 0 4rem;
             position: relative;
             overflow: hidden;
+            margin-top: 70px;
         }
 
         .hero-section::before {
@@ -327,6 +393,20 @@
                 transform: scale(1.2);
             }
         }
+
+        /* Logo Animation */
+        .logo-glow {
+            animation: logoGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes logoGlow {
+            0%, 100% {
+                filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.4));
+            }
+            50% {
+                filter: drop-shadow(0 8px 20px rgba(37, 99, 235, 0.6));
+            }
+        }
     </style>
 </head>
 <body>
@@ -334,13 +414,16 @@
     <nav class="navbar navbar-expand-lg navbar-light fixed-top">
         <div class="container">
             <a class="navbar-brand" href="/">
-                <i class="fas fa-database me-2"></i>DataKru
+                <img src="/static/logo/logo.png" alt="DataKru Logo">
             </a>
-            <div class="navbar-nav ms-auto">
+            <div class="navbar-nav ms-auto d-flex align-items-center">
+                <span class="beta-badge me-3">
+                    <i class="fas fa-flask me-1"></i>BETA
+                </span>
                 <a class="nav-link btn btn-outline-primary me-2" href="/auth/login">Login</a>
                 <a class="nav-link btn btn-primary" href="/auth/register">Register</a>
-            </div>
-        </div>
+                        </div>
+                        </div>
     </nav>
 
     <!-- Hero Section -->
@@ -363,39 +446,39 @@
                             <i class="fas fa-sign-in-alt me-2"></i>Login
                         </a>
                     </div>
-                </div>
+                    </div>
                 <div class="col-lg-6 text-center">
                     <div class="position-relative">
-                        <!-- Main Database Icon -->
-                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-block p-5 mb-4">
-                            <i class="fas fa-database text-primary" style="font-size: 4rem;"></i>
-                        </div>
-                        
+                        <!-- Main Logo -->
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-block p-6 mb-4" style="border-radius: 25px !important; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.2);">
+                            <img src="/static/logo/logo.png" alt="DataKru Logo" class="logo-glow" style="height: 200px; width: auto;">
+    </div>
+
                         <!-- Floating Icons Around -->
                         <div class="position-absolute" style="top: 10%; left: 10%;">
                             <div class="bg-success bg-opacity-10 rounded-circle p-3 floating-icon">
                                 <i class="fas fa-chart-line text-success" style="font-size: 1.5rem;"></i>
-                            </div>
-                        </div>
-                        
+        </div>
+    </div>
+
                         <div class="position-absolute" style="top: 20%; right: 15%;">
                             <div class="bg-warning bg-opacity-10 rounded-circle p-3 floating-icon">
                                 <i class="fas fa-brain text-warning" style="font-size: 1.5rem;"></i>
-                            </div>
-                        </div>
-                        
+            </div>
+            </div>
+            
                         <div class="position-absolute" style="bottom: 30%; left: 5%;">
                             <div class="bg-info bg-opacity-10 rounded-circle p-3 floating-icon">
                                 <i class="fas fa-cogs text-info" style="font-size: 1.5rem;"></i>
-                            </div>
-                        </div>
-                        
+                </div>
+            </div>
+            
                         <div class="position-absolute" style="bottom: 20%; right: 10%;">
                             <div class="bg-danger bg-opacity-10 rounded-circle p-3 floating-icon">
                                 <i class="fas fa-shield-alt text-danger" style="font-size: 1.5rem;"></i>
-                            </div>
-                        </div>
-                        
+        </div>
+    </div>
+
                         <!-- Data Flow Lines -->
                         <svg class="position-absolute" style="top: 0; left: 0; width: 100%; height: 100%; z-index: -1;">
                             <defs>
@@ -420,20 +503,75 @@
                                 <div class="bg-primary rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.7;"></div>
                                 <div class="bg-success rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.5;"></div>
                                 <div class="bg-warning rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.6;"></div>
-                            </div>
-                        </div>
-                        
+                    </div>
+                </div>
+
                         <div class="position-absolute" style="bottom: 15%; right: 50%; transform: translateX(50%);">
                             <div class="d-flex gap-2">
                                 <div class="bg-info rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.8;"></div>
                                 <div class="bg-danger rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.6;"></div>
                                 <div class="bg-primary rounded-circle data-point" style="width: 8px; height: 8px; opacity: 0.4;"></div>
-                            </div>
-                        </div>
+                    </div>
                     </div>
                 </div>
+                    </div>
+                    </div>
+                </div>
+    </section>
+
+    <!-- Beta Banner -->
+    <section class="py-5" style="background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%); position: relative; overflow: hidden;">
+        <!-- Background Pattern -->
+        <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; opacity: 0.1;">
+            <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <defs>
+                    <pattern id="beta-pattern" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <circle cx="10" cy="10" r="1" fill="white"/>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#beta-pattern)"/>
+            </svg>
             </div>
+            
+        <div class="container position-relative">
+            <div class="row align-items-center">
+                <div class="col-lg-8 mx-auto text-center">
+                    <div class="d-inline-flex align-items-center mb-3">
+                        <span class="badge px-4 py-2 me-3" style="background: rgba(255,255,255,0.2); color: white; font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; border-radius: 25px; backdrop-filter: blur(10px);">
+                            <i class="fas fa-flask me-2"></i>BETA
+                        </span>
+                        <div class="d-flex align-items-center">
+                            <div class="me-2" style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; animation: pulse 2s infinite;"></div>
+                            <small class="text-white opacity-75">Live & Improving</small>
         </div>
+    </div>
+
+                    <h2 class="text-white mb-3 fw-bold" style="font-size: 2.5rem; line-height: 1.2;">
+                        DataKru is in <span style="background: linear-gradient(45deg, #fbbf24, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Beta</span> — Be an Early Adopter!
+                    </h2>
+                    
+                    <p class="text-white mb-4 opacity-90" style="font-size: 1.2rem; max-width: 600px; margin: 0 auto;">
+                        We're building fast, improving every week. Sign up today for free full access and help shape the future of automated data pipelines.
+                    </p>
+                    
+                    <div class="d-flex gap-3 justify-content-center flex-wrap">
+                        <a href="/auth/register" class="btn btn-light btn-lg px-4 py-3 fw-bold" style="border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.15);">
+                            <i class="fas fa-rocket me-2"></i>Get Free Access
+                        </a>
+                        <a href="/auth/login" class="btn btn-outline-light btn-lg px-4 py-3 fw-bold" style="border-radius: 12px; border-width: 2px;">
+                            <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                        </a>
+                </div>
+
+                    <div class="mt-4">
+                        <small class="text-white opacity-75">
+                            <i class="fas fa-shield-alt me-1"></i>
+                            No credit card required • Full access to all features • Help us improve
+                        </small>
+                    </div>
+                    </div>
+                </div>
+                    </div>
     </section>
 
     <!-- Current Features Section -->
@@ -445,7 +583,7 @@
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-upload"></i>
-                        </div>
+                    </div>
                         <h3 class="feature-title">Data Ingestion</h3>
                         <p class="feature-description">
                             Seamlessly upload and process data from multiple sources including CSV, Excel, JSON, and API endpoints.
@@ -456,29 +594,29 @@
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-shield-alt"></i>
-                        </div>
+            </div>
                         <h3 class="feature-title">Data Quality</h3>
                         <p class="feature-description">
                             Comprehensive data quality checks including completeness, accuracy, consistency, and validity assessments.
                         </p>
-                    </div>
-                </div>
+            </div>
+        </div>
                 <div class="col-md-6 col-lg-4">
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-cogs"></i>
-                        </div>
+    </div>
                         <h3 class="feature-title">Data Standardization</h3>
                         <p class="feature-description">
                             Automatically standardize data formats, units, and naming conventions across your datasets.
                         </p>
-                    </div>
-                </div>
+            </div>
+            </div>
                 <div class="col-md-6 col-lg-4">
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-project-diagram"></i>
-                        </div>
+                    </div>
                         <h3 class="feature-title">Data Mapping</h3>
                         <p class="feature-description">
                             Create and manage data mappings between different schemas and formats for seamless integration.
@@ -489,7 +627,7 @@
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-magic"></i>
-                        </div>
+                    </div>
                         <h3 class="feature-title">Data Transformation</h3>
                         <p class="feature-description">
                             Powerful data transformation capabilities with custom functions, aggregations, and data enrichment.
@@ -500,7 +638,7 @@
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-chart-line"></i>
-                        </div>
+                    </div>
                         <h3 class="feature-title">Exploratory Data Analysis</h3>
                         <p class="feature-description">
                             Advanced EDA tools with statistical analysis, visualizations, and automated insights generation.
@@ -511,15 +649,15 @@
                     <div class="feature-card">
                         <div class="feature-icon">
                             <i class="fas fa-sitemap"></i>
-                        </div>
+                    </div>
                         <h3 class="feature-title">Data Lineage</h3>
                         <p class="feature-description">
                             Track data flow and transformations across your entire data pipeline with Marquez integration.
                         </p>
                     </div>
                 </div>
-            </div>
-        </div>
+                    </div>
+                    </div>
     </section>
 
     <!-- Coming Soon Section -->
@@ -533,51 +671,51 @@
                         <div class="coming-soon-badge">Coming Soon</div>
                         <div class="coming-soon-icon">
                             <i class="fas fa-eye"></i>
-                        </div>
+            </div>
                         <h4 class="coming-soon-title">Observability</h4>
                         <p class="coming-soon-description">
                             Real-time monitoring and alerting for data pipelines and processes
                         </p>
-                    </div>
-                </div>
+        </div>
+    </div>
                 <div class="col-md-6 col-lg-4">
                     <div class="coming-soon-card">
                         <div class="coming-soon-badge">Coming Soon</div>
                         <div class="coming-soon-icon">
                             <i class="fas fa-gavel"></i>
-                        </div>
+            </div>
                         <h4 class="coming-soon-title">Governance</h4>
                         <p class="coming-soon-description">
                             Data governance policies, access controls, and compliance management
                         </p>
                     </div>
-                </div>
+                    </div>
                 <div class="col-md-6 col-lg-4">
                     <div class="coming-soon-card">
                         <div class="coming-soon-badge">Coming Soon</div>
                         <div class="coming-soon-icon">
                             <i class="fas fa-stream"></i>
-                        </div>
+                </div>
                         <h4 class="coming-soon-title">Streaming</h4>
                         <p class="coming-soon-description">
                             Real-time data processing and streaming analytics capabilities
                         </p>
                     </div>
-                </div>
+                    </div>
                 <div class="col-md-6 col-lg-4">
                     <div class="coming-soon-card">
                         <div class="coming-soon-badge">Coming Soon</div>
                         <div class="coming-soon-icon">
                             <i class="fas fa-tags"></i>
-                        </div>
+                </div>
                         <h4 class="coming-soon-title">Data Labelling</h4>
                         <p class="coming-soon-description">
                             Automated and manual data labeling for machine learning workflows
                         </p>
-                    </div>
-                </div>
+            </div>
             </div>
         </div>
+    </div>
     </section>
 
     <!-- CTA Section -->
@@ -587,6 +725,25 @@
             <p class="cta-subtitle">
                 Join thousands of organizations using DataKru to unlock the full potential of their data.
             </p>
+            
+            <!-- Beta Notice -->
+            <div class="alert border-0 mb-4 mx-auto" style="max-width: 700px; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-left: 4px solid #2563eb !important; border-radius: 12px; box-shadow: 0 4px 20px rgba(37, 99, 235, 0.1);">
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        <div class="d-flex align-items-center">
+                            <span class="badge me-2" style="background: linear-gradient(135deg, #2563eb, #3b82f6); color: white; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 15px;">
+                                <i class="fas fa-flask me-1"></i>BETA
+                            </span>
+                            <div style="width: 6px; height: 6px; background: #10b981; border-radius: 50%; animation: pulse 2s infinite;"></div>
+                    </div>
+                    </div>
+                    <div>
+                        <h6 class="mb-1 fw-bold" style="color: #1e40af;">🚀 Early Adopter Program</h6>
+                        <p class="mb-0 small" style="color: #64748b;">Currently free during beta phase. Help us improve and get lifetime discounts on future paid plans!</p>
+                    </div>
+                    </div>
+                </div>
+            
             <div class="d-flex gap-3 justify-content-center">
                 <a href="/auth/register" class="btn btn-primary btn-lg">
                     <i class="fas fa-rocket me-2"></i>Start Free Trial
@@ -594,15 +751,150 @@
                 <a href="/auth/login" class="btn btn-outline-primary btn-lg">
                     <i class="fas fa-sign-in-alt me-2"></i>Login
                 </a>
+                </div>
             </div>
-        </div>
     </section>
 
     <!-- Footer -->
     <footer class="footer">
         <div class="container">
-            <p class="mb-0">&copy; 2024 DataKru. All rights reserved.</p>
-        </div>
+            <div class="row">
+                <!-- Company Info -->
+                <div class="col-lg-4 col-md-6 mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <img src="/static/logo/logo.png" alt="DataKru Logo" style="height: 55px; width: auto; filter: brightness(0) invert(1);">
+            </div>
+                    <p class="text-white-50 mb-3">
+                        AI-powered platform that automates and accelerates your data pipelines. 
+                        No data team needed - we handle the complexity for you!
+                    </p>
+                    <div class="d-flex gap-3">
+                        <a href="https://x.com/datakruHQ" class="text-white-50" style="font-size: 1.5rem;" target="_blank">
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                        </div>
+                    </div>
+                    
+                <!-- Quick Links -->
+                <div class="col-lg-2 col-md-6 mb-4">
+                    <h6 class="text-white mb-3 fw-bold">Quick Links</h6>
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <a href="/auth/register" class="text-white-50 text-decoration-none">Get Started</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/auth/login" class="text-white-50 text-decoration-none">Login</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/tools" class="text-white-50 text-decoration-none">Platform</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/pricing" class="text-white-50 text-decoration-none">Pricing</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/about" class="text-white-50 text-decoration-none">About Us</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="https://medium.com/@datakruHQ" class="text-white-50 text-decoration-none" target="_blank">Blog</a>
+                        </li>
+                    </ul>
+                </div>
+                
+                <!-- Resources -->
+                <div class="col-lg-2 col-md-6 mb-4">
+                    <h6 class="text-white mb-3 fw-bold">Resources</h6>
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <a href="/docs" class="text-white-50 text-decoration-none">Documentation</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/guides" class="text-white-50 text-decoration-none">Guides</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/tutorials" class="text-white-50 text-decoration-none">Tutorials</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/api" class="text-white-50 text-decoration-none">API Reference</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/support" class="text-white-50 text-decoration-none">Support</a>
+                        </li>
+                    </ul>
+    </div>
+
+                <!-- Contact Us -->
+                <div class="col-lg-2 col-md-6 mb-4">
+                    <h6 class="text-white mb-3 fw-bold">Contact Us</h6>
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <a href="mailto:hello@datakru.com" class="text-white-50 text-decoration-none">
+                                <i class="fas fa-envelope me-2"></i>hello@datakru.com
+                            </a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="tel:+9163606524307" class="text-white-50 text-decoration-none">
+                                <i class="fas fa-phone me-2"></i>+91-63606524307
+                            </a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="https://wa.me/9163606524307" class="text-white-50 text-decoration-none" target="_blank">
+                                <i class="fab fa-whatsapp me-2"></i>WhatsApp 24/7
+                            </a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="https://x.com/datakruHQ" class="text-white-50 text-decoration-none" target="_blank">
+                                <i class="fab fa-twitter me-2"></i>@datakruHQ
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Legal -->
+                <div class="col-lg-2 col-md-6 mb-4">
+                    <h6 class="text-white mb-3 fw-bold">Legal</h6>
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <a href="/privacy" class="text-white-50 text-decoration-none">Privacy Policy</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/terms" class="text-white-50 text-decoration-none">Terms of Service</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/cookies" class="text-white-50 text-decoration-none">Cookie Policy</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/security" class="text-white-50 text-decoration-none">Security</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/compliance" class="text-white-50 text-decoration-none">Compliance</a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="/code-review" class="text-white-50 text-decoration-none">Code Review</a>
+                        </li>
+                    </ul>
+                        </div>
+                        </div>
+
+            <!-- Bottom Footer -->
+            <hr class="my-4" style="border-color: rgba(255,255,255,0.1);">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <p class="mb-0 text-white-50">&copy; 2025 DataKru. All rights reserved.</p>
+                        </div>
+                <div class="col-md-6 text-end">
+                    <div class="d-flex justify-content-end gap-3">
+                        <span class="text-white-50 small">
+                            <i class="fas fa-shield-alt me-1"></i>
+                            SOC 2 Compliant
+                        </span>
+                        <span class="text-white-50 small">
+                            <i class="fas fa-lock me-1"></i>
+                            Enterprise Security
+                        </span>
+                        </div>
+                        </div>
+                        </div>
+                    </div>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
