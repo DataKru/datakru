@@ -26,7 +26,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
@@ -85,6 +85,7 @@ app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication API"])
 app.include_router(web_pages.router, prefix="/tools", tags=["Web Tools"])
 app.include_router(coming_soon.router, tags=["Coming Soon Pages"])
+app.include_router(dashboards.router, prefix="/api/dashboards", tags=["Dashboards API"])
 app.include_router(ingestion.router, prefix="/api/ingestion", tags=["Data Ingestion API"])
 app.include_router(eda.router, prefix="/api/eda", tags=["Exploratory Data Analysis"])
 app.include_router(lineage.router, prefix="/api/lineage", tags=["Data Lineage API"])
@@ -93,6 +94,7 @@ app.include_router(standardization.router, prefix="/api/standardization", tags=[
 app.include_router(mapping.router, prefix="/api/mapping", tags=["Data Mapping API"])
 app.include_router(transformation.router, prefix="/api/transformation", tags=["Data Transformation API"])
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
+app.include_router(metabase_integration.router, tags=["Metabase Integration"])
 
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)

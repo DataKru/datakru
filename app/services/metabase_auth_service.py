@@ -1,0 +1,223 @@
+"""
+Metabase Authentication Service
+Handles automatic user creation and session management for seamless DataKru-Metabase integration
+"""
+import os
+import requests
+import logging
+from typing import Optional, Dict, Any
+from datetime import datetime, timedelta
+
+logger = logging.getLogger(__name__)
+
+
+class MetabaseAuthService:
+    """Service for managing Metabase authentication via API"""
+    
+    def __init__(self):
+        self.base_url = os.getenv("METABASE_URL", "http://localhost:3001")
+        self.admin_email = os.getenv("METABASE_ADMIN_EMAIL", "adityanarayanpadhi@gmail.com")
+        self.admin_password = os.getenv("METABASE_ADMIN_PASSWORD", "")
+        self.admin_session_token = None
+        self._token_expires_at = None
+    
+    def _get_admin_session(self) -> Optional[str]:
+        """Get or refresh admin session token"""
+        # Check if we have a valid token
+        if self.admin_session_token and self._token_expires_at:
+            if datetime.now() < self._token_expires_at:
+                return self.admin_session_token
+        
+        # Get new admin session
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/session",
+                json={
+                    "username": self.admin_email,
+                    "password": self.admin_password
+                },
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                self.admin_session_token = response.json().get("id")
+                self._token_expires_at = datetime.now() + timedelta(hours=12)
+                logger.info("Metabase admin session obtained")
+                return self.admin_session_token
+            else:
+                logger.error(f"Failed to get admin session: {response.status_code}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Error getting admin session: {e}")
+            return None
+    
+    def check_user_exists(self, email: str) -> Optional[int]:
+        """Check if a user exists in Metabase, return user ID if exists"""
+        admin_token = self._get_admin_session()
+        if not admin_token:
+            return None
+        
+        try:
+            response = requests.get(
+                f"{self.base_url}/api/user",
+                headers={"X-Metabase-Session": admin_token},
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                users = response.json().get("data", [])
+                for user in users:
+                    if user.get("email", "").lower() == email.lower():
+                        return user.get("id")
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error checking user: {e}")
+            return None
+    
+    def create_metabase_user(
+        self, 
+        email: str, 
+        first_name: str, 
+        last_name: str,
+        password: str
+    ) -> Optional[Dict[str, Any]]:
+        """Create a new user in Metabase"""
+        admin_token = self._get_admin_session()
+        if not admin_token:
+            return None
+        
+        # Check if user already exists
+        existing_user_id = self.check_user_exists(email)
+        if existing_user_id:
+            logger.info(f"User {email} already exists in Metabase with ID {existing_user_id}")
+            return {"id": existing_user_id, "email": email, "already_exists": True}
+        
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/user",
+                headers={"X-Metabase-Session": admin_token},
+                json={
+                    "email": email,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "password": password
+                },
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                user_data = response.json()
+                logger.info(f"Created Metabase user: {email}")
+                return user_data
+            else:
+                logger.error(f"Failed to create user: {response.status_code} - {response.text}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Error creating user: {e}")
+            return None
+    
+    def get_user_session(self, email: str, password: str) -> Optional[str]:
+        """Get a session token for a user (login)"""
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/session",
+                json={
+                    "username": email,
+                    "password": password
+                },
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                session_token = response.json().get("id")
+                logger.info(f"Got session for user: {email}")
+                return session_token
+            else:
+                logger.warning(f"Failed to get session for {email}: {response.status_code}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Error getting user session: {e}")
+            return None
+    
+    def sync_datakru_user(
+        self,
+        datakru_user_id: int,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password: str
+    ) -> Dict[str, Any]:
+        """
+        Sync a DataKru user to Metabase
+        Creates user if doesn't exist, then returns session token
+        """
+        result = {
+            "success": False,
+            "metabase_user_id": None,
+            "session_token": None,
+            "redirect_url": None,
+            "error": None
+        }
+        
+        # Step 1: Create user if doesn't exist
+        user_data = self.create_metabase_user(email, first_name, last_name, password)
+        if not user_data:
+            result["error"] = "Failed to create/find Metabase user"
+            return result
+        
+        result["metabase_user_id"] = user_data.get("id")
+        
+        # Step 2: Get session token
+        session_token = self.get_user_session(email, password)
+        if not session_token:
+            result["error"] = "Failed to get Metabase session"
+            return result
+        
+        result["session_token"] = session_token
+        result["success"] = True
+        result["redirect_url"] = f"{self.base_url}?token={session_token}"
+        
+        return result
+    
+    def get_metabase_redirect_url(self, session_token: str) -> str:
+        """Get the URL to redirect user to Metabase with their session"""
+        # Metabase uses cookie-based auth, so we return the base URL
+        # The session token should be set as a cookie named 'metabase.SESSION'
+        return self.base_url
+    
+    def health_check(self) -> Dict[str, Any]:
+        """Check if Metabase is healthy and accessible"""
+        try:
+            response = requests.get(
+                f"{self.base_url}/api/health",
+                timeout=5
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return {
+                    "healthy": data.get("status") == "ok",
+                    "status": data.get("status"),
+                    "url": self.base_url
+                }
+            else:
+                return {
+                    "healthy": False,
+                    "status": "error",
+                    "error": f"HTTP {response.status_code}"
+                }
+                
+        except Exception as e:
+            return {
+                "healthy": False,
+                "status": "unreachable",
+                "error": str(e)
+            }
+
+
+# Singleton instance
+metabase_auth = MetabaseAuthService()
