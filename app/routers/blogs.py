@@ -265,7 +265,7 @@ SAMPLE_BLOG_POSTS = [
         
         <p><strong>Aditya Padhi</strong><br>
         Founder, DataKru<br>
-        January 1, 2026</p>
+        January 2, 2026</p>
         
         <p><em>P.S. We want to hear from you. What problem did you solve? What's missing? Email <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a>. We read every message.</em></p>
         """,
