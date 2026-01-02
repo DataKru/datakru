@@ -51,18 +51,19 @@ SAMPLE_BLOG_POSTS = [
         content="""
         <h1>Introducing DataKru</h1>
         
-        <p><strong>About DataKru:</strong> DataKru = Data + Krutrim (Data and AI in Hindi). We're democratizing data and AI access, making powerful tools available to everyone, not just enterprises with massive budgets.</p>
+        <p><strong>DataKru = Data + Krutrim</strong> (data and AI in Hindi).</p>
+        <p>Our mission is to make powerful, practical data and AI tools accessible to everyone.</p>
+        <p>We believe data should empower decision-making, not slow it down.</p>
+        <p>DataKru is built to simplify complexity, shorten the path from raw data to insight, and help teams move with confidence.</p>
+        <p>Bring your raw data. We help you unlock insights, create real business value, and grow with confidence — so your focus stays on building the business, not managing complexity.</p>
         
         <hr>
         
         <h2>The Problem</h2>
-        <p>After 10+ years in tech, I've seen a pattern that keeps repeating:</p>
-        <p>Startups and small businesses have better products, bigger ambitions, and more hustle. But they have no data team. No warehouse. No tools.</p>
-        <p>They're manually exporting spreadsheets and guessing at decisions.</p>
-        <p>Meanwhile, corporate data teams watch millions flow into infrastructure. They have everything. The best tools. The best people. Unlimited budgets.</p>
+        <p>After 10+ years in tech, specifically in Data, I've seen a pattern that keeps repeating:</p>
         <p>Here's what I've observed: <strong>Smaller companies have bigger ambitions. Larger companies have better resources.</strong></p>
         <p>That shouldn't be how it works.</p>
-        <p>After years in the industry, I've realized something fundamental: <strong>data and AI democratization is a myth.</strong></p>
+        <p>After years in the industry, I've realized something fundamental: <strong>data democratization is a myth.</strong></p>
         <p>Enterprise tools cost ₹10 lakh+ (~$12,000 USD) per year. They require PhD-level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
         <p>Everyone else is left behind.</p>
         <p>I've spent years thinking about this problem. Why does access to data intelligence follow wealth? Why does a solo founder with a 10x better idea lose to a well-funded competitor with just slightly better insights?</p>
@@ -70,14 +71,23 @@ SAMPLE_BLOG_POSTS = [
         
         <hr>
         
-        <h2>Why This Matters (Especially in India)</h2>
-        <p>India has <strong>1.4 billion people</strong>.</p>
-        <p>Thousands of ambitious founders. Millions of small businesses. Hundreds of millions of people with ideas.</p>
-        <p>Most of them are flying blind with data.</p>
-        <p>A tea shop owner in Bangalore could optimize inventory with the right tools. A B2B SaaS founder in Pune could understand churn patterns instantly. A logistics company could predict delays before they happen. A clothing manufacturer could forecast demand accurately.</p>
-        <p>Instead, they're guessing.</p>
-        <p>Because the tools that would change their business cost more than they make in a year.</p>
-        <p>This isn't a technology problem. It's an <strong>access problem.</strong></p>
+        <h2>Why This Matters</h2>
+        <p>India is home to 1.4 billion people — and millions of businesses of every size.</p>
+        <p>From neighborhood kirana stores to fast-growing startups, from manufacturers to global enterprises.</p>
+        <p>What they all have in common today? <strong>Data.</strong></p>
+        <p>What many still struggle with? <strong>Turning that data into value.</strong></p>
+        <p>Across India — and across the world — businesses generate data every single day: sales records, customer interactions, operations data, supply chain data.</p>
+        <p>But for most, this data remains underused.</p>
+        <p>A kirana store owner could understand buying patterns and optimize inventory.</p>
+        <p>A SaaS founder could spot churn early and improve retention.</p>
+        <p>A logistics company could anticipate delays before customers feel them.</p>
+        <p>A manufacturer could forecast demand with greater confidence.</p>
+        <p>The opportunity is everywhere — not limited by geography or business size.</p>
+        <p>Yet for many businesses, data still feels complex, slow, or out of reach.</p>
+        <p>Not because they lack ambition or ideas — but because extracting insights often feels harder than it should.</p>
+        <p>This isn't about technology gaps.</p>
+        <p>It's about making intelligence simple, practical, and accessible — at any scale.</p>
+        <p><strong>That's the problem DataKru is built to solve.</strong></p>
         
         <hr>
         
@@ -270,7 +280,7 @@ SAMPLE_BLOG_POSTS = [
         <p><em>P.S. We want to hear from you. What problem did you solve? What's missing? Email <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a>. We read every message.</em></p>
         """,
         author="Aditya Padhi",
-        published_date=datetime(2026, 1, 1),
+        published_date=datetime(2026, 1, 2),
         tags=["Vision", "Data Democratization", "AI", "Open Source"],
         excerpt="DataKru = Data + Krutrim (Data and AI in Hindi). Democratizing data and AI access for everyone.",
         featured=True
