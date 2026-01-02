@@ -46,12 +46,16 @@ class BlogPost:
 # Sample blog posts (in production, this would come from a database)
 SAMPLE_BLOG_POSTS = [
     BlogPost(
-        slug="introducing-datakru-why-i-left-corporate",
-        title="Introducing DataKru: Why I Left 10 Years of Corporate to Democratize Data & AI",
+        slug="introducing-datakru",
+        title="Introducing DataKru",
         content="""
-        <h1>Introducing DataKru: Why I Left 10 Years of Corporate to Democratize Data & AI</h1>
+        <h1>Introducing DataKru</h1>
         
-        <h2>The Problem I Observed</h2>
+        <p><strong>About DataKru:</strong> DataKru = Data + Krutrim (Data and AI in Hindi). We're democratizing data and AI access, making powerful tools available to everyone, not just enterprises with massive budgets.</p>
+        
+        <hr>
+        
+        <h2>The Problem</h2>
         <p>After 10+ years in tech, I've seen a pattern that keeps repeating:</p>
         <p>Startups and small businesses have better products, bigger ambitions, and more hustle. But they have no data team. No warehouse. No tools.</p>
         <p>They're manually exporting spreadsheets and guessing at decisions.</p>
@@ -59,7 +63,7 @@ SAMPLE_BLOG_POSTS = [
         <p>Here's what I've observed: <strong>Smaller companies have bigger ambitions. Larger companies have better resources.</strong></p>
         <p>That shouldn't be how it works.</p>
         <p>After years in the industry, I've realized something fundamental: <strong>data and AI democratization is a myth.</strong></p>
-        <p>Enterprise tools cost ₹10 lakh+ per year. They require PhD-level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
+        <p>Enterprise tools cost ₹10 lakh+ (~$12,000 USD) per year. They require PhD-level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
         <p>Everyone else is left behind.</p>
         <p>I've spent years thinking about this problem. Why does access to data intelligence follow wealth? Why does a solo founder with a 10x better idea lose to a well-funded competitor with just slightly better insights?</p>
         <p>The answer is simple: <strong>Data tools are gatekept by enterprise budgets.</strong></p>
@@ -80,11 +84,11 @@ SAMPLE_BLOG_POSTS = [
         <h2>The Three Walls Blocking Data Democratization</h2>
         
         <h3>Wall 1: The Cost Wall</h3>
-        <p>Enterprise BI tools: ₹10 lakh to ₹50 lakh per year.</p>
-        <p>Data warehouses: ₹5-20 lakh setup + ongoing costs.</p>
-        <p>Data engineering: ₹25-50 lakh in annual salaries.</p>
-        <p>Total cost for a mid-market company to get basic data insights? <strong>₹50-100 lakh per year.</strong></p>
-        <p>For a startup with ₹20 lakh annual revenue, this is impossible.</p>
+        <p>Enterprise BI tools: ₹10-50 lakh (~$12,000-60,000 USD) per year.</p>
+        <p>Data warehouses: ₹5-20 lakh (~$6,000-24,000 USD) setup + ongoing costs.</p>
+        <p>Data engineering: ₹25-50 lakh (~$30,000-60,000 USD) in annual salaries.</p>
+        <p>Total cost for a mid-market company? <strong>₹50-100 lakh (~$60,000-120,000 USD) per year.</strong></p>
+        <p>For a startup with ₹20 lakh (~$24,000 USD) annual revenue, this is impossible.</p>
         
         <h3>Wall 2: The Complexity Wall</h3>
         <p>These tools are built for specialists.</p>
@@ -104,22 +108,22 @@ SAMPLE_BLOG_POSTS = [
         <p><strong>We're tearing down those three walls.</strong></p>
         <p>DataKru provides six production-ready, open-source tools that solve real data problems:</p>
         
-        <h3>✅ <strong>Data Ingestion</strong></h3>
+        <h3><strong>Data Ingestion</strong></h3>
         <p>Upload and process your data files instantly. No engineering required. CSV, JSON, Parquet, database exports—just upload.</p>
         
-        <h3>✅ <strong>EDA Reports</strong></h3>
+        <h3><strong>EDA Reports</strong></h3>
         <p>Exploratory Data Analysis that would take a senior engineer weeks now takes you minutes. Understand your data instantly.</p>
         
-        <h3>✅ <strong>Data Quality</strong></h3>
+        <h3><strong>Data Quality</strong></h3>
         <p>Automatically validate your data. Catch problems before they cost you. Missing values, duplicates, anomalies—all detected automatically.</p>
         
-        <h3>✅ <strong>Transformation</strong></h3>
+        <h3><strong>Transformation</strong></h3>
         <p>Transform and process data like a senior engineer would, but without writing code. Business logic without SQL.</p>
         
-        <h3>✅ <strong>Data Lineage</strong></h3>
+        <h3><strong>Data Lineage</strong></h3>
         <p>Track where your data comes from, where it goes. Understand data flow. Audit data movement. No black boxes.</p>
         
-        <h3>✅ <strong>Data Visualization</strong></h3>
+        <h3><strong>Data Visualization</strong></h3>
         <p>Interactive dashboards that tell stories. Not just charts—insights that drive decisions.</p>
         
         <p>These aren't toys. They're production tools used by companies processing terabytes of data.</p>
@@ -169,12 +173,11 @@ SAMPLE_BLOG_POSTS = [
         <h2>What Success Looks Like</h2>
         <p>By the end of 2026, we want:</p>
         <ul>
-            <li>✅ <strong>10,000 active users</strong> using DataKru tools daily</li>
-            <li>✅ <strong>Data & AI agents live</strong> (Q2) solving problems without code</li>
-            <li>✅ <strong>Voice-based agents live</strong> (Q3) making data conversational</li>
-            <li>✅ <strong>Community of 50+ contributors</strong> building with us</li>
-            <li>✅ <strong>100 businesses making better decisions</strong> because of DataKru</li>
-            <li>✅ <strong>Sustainable business model</strong> where you pay if you want (premium features, enterprise support)</li>
+            <li><strong>Data & AI agents live</strong> (Q2) solving problems without code</li>
+            <li><strong>Voice-based agents live</strong> (Q3) making data conversational</li>
+            <li><strong>Community of 50+ contributors</strong> building with us</li>
+            <li><strong>100 businesses making better decisions</strong> because of DataKru</li>
+            <li><strong>Sustainable business model</strong> where you pay if you want (premium features, enterprise support)</li>
         </ul>
         <p>We're not chasing unicorn status. We're not trying to become a $1B company overnight.</p>
         <p>We're trying to solve a real problem for real people.</p>
@@ -256,106 +259,13 @@ SAMPLE_BLOG_POSTS = [
         Founder, DataKru<br>
         January 1, 2026</p>
         
-        <p><em>P.S. If you use DataKru, we want to hear from you. What problem did you solve? What's missing? What would make this 10x better? Email <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a>. We read every message.</em></p>
-        
-        <p><strong>About DataKru:</strong> DataKru = Data + Krutrim (Data and AI in Hindi). We're democratizing data and AI access, making powerful tools available to everyone, not just enterprises with massive budgets.</p>
+        <p><em>P.S. We want to hear from you. What problem did you solve? What's missing? Email <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a>. We read every message.</em></p>
         """,
         author="Aditya Padhi",
         published_date=datetime(2026, 1, 1),
-        tags=["Vision", "Founder Story", "Data Democratization", "AI", "Open Source"],
-        excerpt="Why I left 10 years of corporate to build DataKru and democratize data & AI access. DataKru = Data + Krutrim (Data and AI in Hindi).",
+        tags=["Vision", "Data Democratization", "AI", "Open Source"],
+        excerpt="DataKru = Data + Krutrim (Data and AI in Hindi). Democratizing data and AI access for everyone.",
         featured=True
-    ),
-    BlogPost(
-        slug="getting-started-with-datakru",
-        title="Getting Started with DataKru: Your Complete Guide",
-        content="""
-        <h2>Introduction</h2>
-        <p>Welcome to DataKru! This comprehensive guide will help you get started with our data engineering platform.</p>
-        
-        <h2>What is DataKru?</h2>
-        <p>DataKru is a powerful, all-in-one data engineering platform designed to simplify your data workflows. Whether you're working with data ingestion, quality checks, transformations, or visualizations, DataKru has you covered.</p>
-        
-        <h2>Key Features</h2>
-        <ul>
-            <li><strong>Data Ingestion:</strong> Upload data from multiple sources including CSV, Excel, JSON, and APIs</li>
-            <li><strong>Data Quality:</strong> Comprehensive quality checks and validation</li>
-            <li><strong>Data Transformation:</strong> Powerful transformation capabilities</li>
-            <li><strong>Data Visualization:</strong> Create interactive dashboards with Metabase</li>
-        </ul>
-        
-        <h2>Getting Started</h2>
-        <p>To begin using DataKru:</p>
-        <ol>
-            <li>Create an account or log in</li>
-            <li>Upload your first dataset</li>
-            <li>Explore the various features</li>
-            <li>Create your first visualization</li>
-        </ol>
-        
-        <h2>Conclusion</h2>
-        <p>DataKru makes data engineering accessible to everyone. Start your journey today!</p>
-        """,
-        author="DataKru Team",
-        published_date=datetime(2025, 1, 1),
-        tags=["Getting Started", "Tutorial", "Data Engineering"],
-        excerpt="Learn how to get started with DataKru and explore its powerful features.",
-        featured=True
-    ),
-    BlogPost(
-        slug="data-quality-best-practices",
-        title="Data Quality Best Practices: Ensuring Reliable Data",
-        content="""
-        <h2>Why Data Quality Matters</h2>
-        <p>Data quality is the foundation of reliable analytics and decision-making. Poor quality data leads to incorrect insights and bad business decisions.</p>
-        
-        <h2>Key Data Quality Dimensions</h2>
-        <ul>
-            <li><strong>Completeness:</strong> All required data fields are present</li>
-            <li><strong>Accuracy:</strong> Data values are correct and valid</li>
-            <li><strong>Consistency:</strong> Data is consistent across different sources</li>
-            <li><strong>Validity:</strong> Data conforms to defined business rules</li>
-        </ul>
-        
-        <h2>Best Practices</h2>
-        <p>Here are some best practices for maintaining data quality:</p>
-        <ol>
-            <li>Implement data validation at the point of entry</li>
-            <li>Regular data quality audits</li>
-            <li>Automate quality checks where possible</li>
-            <li>Document data quality rules and standards</li>
-        </ol>
-        """,
-        author="DataKru Team",
-        published_date=datetime(2025, 1, 5),
-        tags=["Data Quality", "Best Practices", "Analytics"],
-        excerpt="Learn essential data quality practices to ensure reliable and accurate data for your analytics."
-    ),
-    BlogPost(
-        slug="introduction-to-data-visualization",
-        title="Introduction to Data Visualization with Metabase",
-        content="""
-        <h2>What is Data Visualization?</h2>
-        <p>Data visualization is the graphical representation of information and data. It helps you understand trends, patterns, and outliers in your data.</p>
-        
-        <h2>Why Use Metabase?</h2>
-        <p>Metabase is a powerful, open-source business intelligence tool that makes it easy to create beautiful visualizations and dashboards.</p>
-        
-        <h2>Getting Started</h2>
-        <p>In DataKru, you can access Metabase visualizations directly from your dashboard. Simply click on the "Data Visualization" card to get started.</p>
-        
-        <h2>Types of Visualizations</h2>
-        <ul>
-            <li>Bar charts and line graphs</li>
-            <li>Pie charts and donut charts</li>
-            <li>Maps and geographic visualizations</li>
-            <li>Tables and pivot tables</li>
-        </ul>
-        """,
-        author="DataKru Team",
-        published_date=datetime(2025, 1, 10),
-        tags=["Visualization", "Metabase", "Analytics", "Tutorial"],
-        excerpt="Discover how to create powerful data visualizations using Metabase in DataKru."
     ),
 ]
 
