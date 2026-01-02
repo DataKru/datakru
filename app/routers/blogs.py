@@ -24,7 +24,7 @@ async def get_user_or_none(request: Request, db: Session = Depends(get_db)):
         return None
     try:
         return await get_current_user_from_cookie(session_token=session_token, db=db)
-    except:
+    except Exception:
         return None
 
 
@@ -112,34 +112,6 @@ SAMPLE_BLOG_POSTS = [
         <p>By the time you have insights, the business has moved on.</p>
         <p>Founders need answers in days, not months.</p>
         
-        <hr>
-        
-        <h2>This Is Why DataKru Exists</h2>
-        <p><strong>We're tearing down those three walls.</strong></p>
-        <p>DataKru provides six production-ready tools that solve real data problems:</p>
-        
-        <h3><strong>Data Ingestion</strong></h3>
-        <p>Upload and process your data files instantly. No engineering required. CSV, JSON, Parquet, database exports—just upload.</p>
-        
-        <h3><strong>EDA Reports</strong></h3>
-        <p>Exploratory Data Analysis that would take a senior engineer weeks now takes you minutes. Understand your data instantly.</p>
-        
-        <h3><strong>Data Quality</strong></h3>
-        <p>Automatically validate your data. Catch problems before they cost you. Missing values, duplicates, anomalies—all detected automatically.</p>
-        
-        <h3><strong>Transformation</strong></h3>
-        <p>Transform and process data like a senior engineer would, but without writing code. Business logic without SQL.</p>
-        
-        <h3><strong>Data Lineage</strong></h3>
-        <p>Track where your data comes from, where it goes. Understand data flow. Audit data movement. No black boxes.</p>
-        
-        <h3><strong>Data Visualization</strong></h3>
-        <p>Interactive dashboards that tell stories. Not just charts—insights that drive decisions.</p>
-        
-        <p>These aren't toys. They're production tools used by companies processing terabytes of data.</p>
-        <p>The difference? <strong>They're designed for humans first. Engineers second.</strong></p>
-        
-        <hr>
         
         <h2>What's Coming: The Intelligence Layer</h2>
         <p>Today's tools let you <strong>see</strong> your data.</p>
@@ -164,13 +136,6 @@ SAMPLE_BLOG_POSTS = [
         <hr>
         
         <h2>The Philosophy Behind DataKru</h2>
-        <p>We're inspired by companies that changed industries through democratization and customer obsession:</p>
-        <p><strong>OpenAI</strong> democratized AI research (what was locked behind academia is now accessible)</p>
-        <p><strong>Stripe</strong> democratized payments (what required enterprise integrations is now 5 minutes)</p>
-        <p><strong>GitHub</strong> democratized code sharing (what was locked in private repos is now collaborative)</p>
-        <p><strong>Zepto</strong> showed relentless customer obsession — customers are always first</p>
-        <p><strong>Apple</strong> proved simple design can be used by everyone — complexity hidden, simplicity exposed</p>
-        <p>DataKru does the same for <strong>data and AI access.</strong></p>
         <p>Our philosophy is simple:</p>
         <ol>
             <li><strong>Build for everyone</strong> — From solo founder to Fortune 500, anyone should be able to use these tools</li>
@@ -194,22 +159,7 @@ SAMPLE_BLOG_POSTS = [
         <p>We're not chasing unicorn status. We're not trying to become a $1B company overnight.</p>
         <p>We're trying to solve a real problem for real people.</p>
         
-        <hr>
-        
-        <h2>Why I'm Building DataKru</h2>
-        <p>After 10+ years in tech, I've seen the same problem repeat itself: great ideas and ambitious founders are held back not by lack of vision, but by lack of access to data intelligence tools.</p>
-        <p>I'm building DataKru because I believe <strong>data and AI should be accessible to everyone</strong>, not just enterprises with massive budgets.</p>
-        <p><strong>DataKru = Data + Krutrim</strong> (Data and AI in Hindi). Our name reflects our mission: democratizing data and AI access for everyone, everywhere.</p>
-        <p>When data tools aren't locked behind enterprise budgets:</p>
-        <ul>
-            <li>→ Startups move faster</li>
-            <li>→ Small businesses compete based on insight, not capital</li>
-            <li>→ Good ideas win based on execution, not funding</li>
-            <li>→ Every person with ambition has a fair shot</li>
-        </ul>
-        <p>That's the world we're building toward. <strong>This is Day 1 of that commitment.</strong></p>
-        
-        <hr>
+
         
         <h2>If You're Reading This</h2>
         <p>You probably fall into one of these categories:</p>
@@ -294,10 +244,8 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
     # Get user if logged in (optional for blog)
     user = None
     try:
-        user_result = await get_user_or_none(request, db)
-        if not isinstance(user_result, type(request)):
-            user = user_result
-    except:
+        user = await get_user_or_none(request, db)
+    except Exception:
         pass  # Blog is public, user not required
     
     # Sort posts by date (newest first)
@@ -326,17 +274,19 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     # Get user if logged in (optional)
     user = None
     try:
-        user_result = await get_user_or_none(request, db)
-        if not isinstance(user_result, type(request)):
-            user = user_result
-    except:
+        user = await get_user_or_none(request, db)
+    except Exception:
         pass
     
-    # Get related posts (same tags or recent posts)
+    # Get related posts (same tags, or recent posts if no tag matches)
     related_posts = [
         p for p in SAMPLE_BLOG_POSTS 
-        if p.slug != slug and (set(p.tags) & set(post.tags) or True)
-    ][:3]
+        if p.slug != slug and set(p.tags) & set(post.tags)
+    ]
+    # If no related posts by tags, show recent posts
+    if not related_posts:
+        related_posts = [p for p in SAMPLE_BLOG_POSTS if p.slug != slug]
+    related_posts = related_posts[:3]
     
     return templates.TemplateResponse(
         "blogs/post.html",
@@ -356,10 +306,8 @@ async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db))
     # Get user if logged in (optional)
     user = None
     try:
-        user_result = await get_user_or_none(request, db)
-        if not isinstance(user_result, type(request)):
-            user = user_result
-    except:
+        user = await get_user_or_none(request, db)
+    except Exception:
         pass
     
     # Filter posts by tag
