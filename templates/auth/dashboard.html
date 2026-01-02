@@ -40,6 +40,28 @@
             color: white;
             border-radius: 15px;
         }
+        .bg-purple {
+            background-color: #6f42c1 !important;
+        }
+        .btn-purple {
+            background-color: #6f42c1;
+            border-color: #6f42c1;
+            color: white;
+        }
+        .btn-purple:hover {
+            background-color: #5a32a3;
+            border-color: #5a32a3;
+            color: white;
+        }
+        .btn-outline-purple {
+            color: #6f42c1;
+            border-color: #6f42c1;
+        }
+        .btn-outline-purple:hover {
+            background-color: #6f42c1;
+            border-color: #6f42c1;
+            color: white;
+        }
     </style>
 </head>
 <body>
@@ -159,6 +181,9 @@
                             <a href="/tools/lineage" class="btn btn-outline-purple">
                                 <i class="fas fa-project-diagram me-2"></i>Data Lineage
                             </a>
+                            <a href="/tools/visualization" target="_blank" class="btn btn-outline-danger">
+                                <i class="fas fa-chart-pie me-2"></i>Data Visualization
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -232,6 +257,19 @@
                         <h6 class="card-title">Data Lineage</h6>
                         <p class="card-text small text-muted">Track and visualize data flow</p>
                         <a href="/tools/lineage" class="btn btn-purple btn-sm">Access Tool</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-4">
+                <div class="card dashboard-card h-100">
+                    <div class="card-body text-center">
+                        <div class="card-icon bg-danger mx-auto mb-3">
+                            <i class="fas fa-chart-pie"></i>
+                        </div>
+                        <h6 class="card-title">Data Visualization</h6>
+                        <p class="card-text small text-muted">Create interactive dashboards and reports</p>
+                        <a href="/tools/visualization" target="_blank" class="btn btn-danger btn-sm">Access Tool</a>
                     </div>
                 </div>
             </div>

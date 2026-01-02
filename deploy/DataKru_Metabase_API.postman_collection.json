@@ -1,0 +1,160 @@
+{
+	"info": {
+		"_postman_id": "datakru-metabase-api",
+		"name": "DataKru + Metabase API",
+		"description": "API collection for DataKru and Metabase integration",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Metabase Health",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/api/metabase/health",
+					"host": ["{{base_url}}"],
+					"path": ["api", "metabase", "health"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Sync User to Metabase",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"datakru_user_id\": 1,\n  \"email\": \"test@example.com\",\n  \"first_name\": \"Test\",\n  \"last_name\": \"User\",\n  \"password\": \"TestPassword123\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/metabase/sync-user",
+					"host": ["{{base_url}}"],
+					"path": ["api", "metabase", "sync-user"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Login to Metabase",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"TestPassword123\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/metabase/login",
+					"host": ["{{base_url}}"],
+					"path": ["api", "metabase", "login"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "List Metabase Databases",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/api/metabase/databases",
+					"host": ["{{base_url}}"],
+					"path": ["api", "metabase", "databases"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Cloud Database to Metabase",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"DataKru Cloud\",\n  \"host\": \"your-cloud-db-host.com\",\n  \"port\": 3306,\n  \"dbname\": \"datakru_cloud\",\n  \"user\": \"your_username\",\n  \"password\": \"your_password\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/metabase/add-database?name=DataKru%20Cloud&host=your-cloud-db-host.com&port=3306&dbname=datakru_cloud&user=your_username&password=your_password",
+					"host": ["{{base_url}}"],
+					"path": ["api", "metabase", "add-database"],
+					"query": [
+						{
+							"key": "name",
+							"value": "DataKru Cloud"
+						},
+						{
+							"key": "host",
+							"value": "your-cloud-db-host.com"
+						},
+						{
+							"key": "port",
+							"value": "3306"
+						},
+						{
+							"key": "dbname",
+							"value": "datakru_cloud"
+						},
+						{
+							"key": "user",
+							"value": "your_username"
+						},
+						{
+							"key": "password",
+							"value": "your_password"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Test Cloud Database Connection",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"description": "Test if cloud database is accessible (requires MySQL client or API endpoint)",
+				"url": {
+					"raw": "{{cloud_db_host}}:{{cloud_db_port}}",
+					"host": ["{{cloud_db_host}}"],
+					"path": [""],
+					"port": "{{cloud_db_port}}"
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://206.189.130.253:8000",
+			"type": "string"
+		},
+		{
+			"key": "cloud_db_host",
+			"value": "your-cloud-db-host.com",
+			"type": "string"
+		},
+		{
+			"key": "cloud_db_port",
+			"value": "3306",
+			"type": "string"
+		}
+	]
+}

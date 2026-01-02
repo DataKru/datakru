@@ -173,4 +173,18 @@ async def lineage_dashboard_page(request: Request, db: Session = Depends(get_db)
     return templates.TemplateResponse(
         "tools/lineage-dashboard.html", 
         {"request": request, "user": user_or_redirect, "title": "OpenLineage Dashboard"}
-    ) 
+    )
+
+@router.get("/visualization")
+async def visualization_redirect(request: Request, db: Session = Depends(get_db)):
+    """Redirect to Metabase visualization dashboard"""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+    
+    # Get Metabase URL from environment or use default
+    import os
+    metabase_url = os.getenv("METABASE_URL", "http://206.189.130.253:3001")
+    
+    # Redirect to Metabase (opens in new tab via target="_blank" in template)
+    return RedirectResponse(url=metabase_url, status_code=302) 
