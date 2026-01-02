@@ -64,7 +64,7 @@ SAMPLE_BLOG_POSTS = [
         <p>Here's what I've observed: <strong>Smaller companies have bigger ambitions. Larger companies have better resources.</strong></p>
         <p>That shouldn't be how it works.</p>
         <p>After years in the industry, I've realized something fundamental: <strong>data democratization is a myth.</strong></p>
-        <p>Enterprise tools cost ₹10 lakh+ (~$12,000 USD) per year. They require PhD-level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
+        <p>Enterprise tools cost ₹10 lakh+ (~$12,000 USD) per year. They require Expert level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
         <p>Everyone else is left behind.</p>
         <p>I've spent years thinking about this problem. Why does access to data intelligence follow wealth? Why does a solo founder with a 10x better idea lose to a well-funded competitor with just slightly better insights?</p>
         <p>The answer is simple: <strong>Data tools are gatekept by enterprise budgets.</strong></p>
