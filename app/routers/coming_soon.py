@@ -8,7 +8,6 @@ templates = Jinja2Templates(directory="templates")
 # List of pages that should show "Coming Soon"
 COMING_SOON_PAGES = [
     "about",
-    "blog", 
     "careers",
     "partners",
     "pricing",
@@ -31,14 +30,6 @@ async def about_page(request: Request):
     return templates.TemplateResponse("coming_soon.html", {
         "request": request,
         "page_name": "About Us"
-    })
-
-@router.get("/blog")
-async def blog_page(request: Request):
-    """Blog - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Blog"
     })
 
 @router.get("/careers")

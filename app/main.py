@@ -26,7 +26,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
@@ -95,6 +95,7 @@ app.include_router(mapping.router, prefix="/api/mapping", tags=["Data Mapping AP
 app.include_router(transformation.router, prefix="/api/transformation", tags=["Data Transformation API"])
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
+app.include_router(blogs.router, tags=["Blog"])
 
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)
