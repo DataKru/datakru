@@ -106,7 +106,7 @@ SAMPLE_BLOG_POSTS = [
         
         <h2>This Is Why DataKru Exists</h2>
         <p><strong>We're tearing down those three walls.</strong></p>
-        <p>DataKru provides six production-ready, open-source tools that solve real data problems:</p>
+        <p>DataKru provides six production-ready tools that solve real data problems:</p>
         
         <h3><strong>Data Ingestion</strong></h3>
         <p>Upload and process your data files instantly. No engineering required. CSV, JSON, Parquet, database exports—just upload.</p>
@@ -154,15 +154,18 @@ SAMPLE_BLOG_POSTS = [
         <hr>
         
         <h2>The Philosophy Behind DataKru</h2>
-        <p>We're inspired by three companies that changed industries through democratization:</p>
+        <p>We're inspired by companies that changed industries through democratization and customer obsession:</p>
         <p><strong>OpenAI</strong> democratized AI research (what was locked behind academia is now accessible)</p>
         <p><strong>Stripe</strong> democratized payments (what required enterprise integrations is now 5 minutes)</p>
         <p><strong>GitHub</strong> democratized code sharing (what was locked in private repos is now collaborative)</p>
+        <p><strong>Zepto</strong> showed relentless customer obsession — customers are always first</p>
+        <p><strong>Apple</strong> proved simple design can be used by everyone — complexity hidden, simplicity exposed</p>
         <p>DataKru does the same for <strong>data and AI access.</strong></p>
         <p>Our philosophy is simple:</p>
         <ol>
             <li><strong>Build for everyone</strong> — From solo founder to Fortune 500, anyone should be able to use these tools</li>
-            <li><strong>Simple first</strong> — Complexity is a feature, not the default state</li>
+            <li><strong>Simple first</strong> — Like Apple: complexity is hidden, simplicity is exposed. Design so that it can be used by everyone</li>
+            <li><strong>Customer obsession</strong> — Like Zepto: customers are always first. Relentless focus on solving real problems</li>
             <li><strong>Open by default</strong> — Transparency builds trust. You should see our roadmap, our decisions, our thinking</li>
             <li><strong>Ship fast</strong> — Better to be 80% ready than never ready. We'll iterate with you</li>
             <li><strong>Build in public</strong> — You should see how we build, what we're learning, where we struggle</li>
@@ -175,7 +178,6 @@ SAMPLE_BLOG_POSTS = [
         <ul>
             <li><strong>Data & AI agents live</strong> (Q2) solving problems without code</li>
             <li><strong>Voice-based agents live</strong> (Q3) making data conversational</li>
-            <li><strong>Community of 50+ contributors</strong> building with us</li>
             <li><strong>100 businesses making better decisions</strong> because of DataKru</li>
             <li><strong>Sustainable business model</strong> where you pay if you want (premium features, enterprise support)</li>
         </ul>
@@ -206,10 +208,10 @@ SAMPLE_BLOG_POSTS = [
         <p>You need to understand your data, but enterprise tools are too expensive or complex. <strong>DataKru is for you.</strong> Start free. Use all six tools. Build insights. Then we'll talk about supporting you further.</p>
         
         <h3>You're a data engineer or practitioner</h3>
-        <p>You're tired of building the same pipelines over and over. You want to ship faster. <strong>DataKru is for you.</strong> Open-source components. Community support. Focus on problems, not plumbing.</p>
+        <p>You're tired of building the same pipelines over and over. You want to ship faster. <strong>DataKru is for you.</strong> Community support. Focus on problems, not plumbing.</p>
         
         <h3>You're someone who believes in democratization</h3>
-        <p>You believe great tools shouldn't be gatekept by enterprise budgets. <strong>We need you.</strong> Contribute to open-source. Spread the word. Build with us.</p>
+        <p>You believe great tools shouldn't be gatekept by enterprise budgets. <strong>We need you.</strong> Spread the word. Build with us.</p>
         
         <h3>You have feedback, ideas, or want to collaborate</h3>
         <p><strong>We're listening.</strong> Email: <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a></p>
@@ -232,7 +234,8 @@ SAMPLE_BLOG_POSTS = [
         <hr>
         
         <h2>What's Next</h2>
-        <p>DataKru is live today. Six tools. Free to use. Open-source.</p>
+        <p>DataKru is live in Beta. Six tools. Free to use.</p>
+        <p>A full Agentic Data Platform experience will be developed by End of 2026.</p>
         <p>There will be bugs. There will be friction. There will be gaps we haven't figured out.</p>
         <p>That's exactly why we're building in public.</p>
         <p><strong>We need:</strong></p>
@@ -243,7 +246,12 @@ SAMPLE_BLOG_POSTS = [
         </ul>
         <p><strong>Start here:</strong> <a href="https://datakru.com">datakru.com</a></p>
         <p><strong>Give feedback:</strong> <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a></p>
-        <p><strong>Follow the journey:</strong> <a href="https://twitter.com/adityapadhi" target="_blank">@adityapadhi</a> on Twitter</p>
+        <p><strong>Follow the journey:</strong></p>
+        <ul>
+            <li><strong>DataKru's Twitter:</strong> <a href="https://x.com/datakruHQ" target="_blank">@datakruHQ</a> — Journey updates, latest releases, and interesting findings</li>
+            <li><strong>DataKru's LinkedIn:</strong> <a href="https://linkedin.com/company/datakruhq/" target="_blank">linkedin.com/company/datakruhq/</a> — Company updates and insights</li>
+            <li><strong>Personal Twitter:</strong> <a href="https://x.com/iamaditya010" target="_blank">@iamaditya010</a> — Personal updates and thoughts</li>
+        </ul>
         
         <hr>
         
