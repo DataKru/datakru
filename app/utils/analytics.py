@@ -3,7 +3,16 @@ Google Analytics 4 (GA4) utility functions
 """
 import os
 
+# Try to load from dotenv first
+try:
+    from dotenv import load_dotenv
+    # Load from current directory or parent directories
+    load_dotenv()
+except ImportError:
+    pass
+
 # Google Analytics 4 Measurement ID (from environment variable)
+# Check system environment first, then dotenv
 GA_MEASUREMENT_ID = os.getenv("GA_MEASUREMENT_ID", "")
 
 def get_ga4_context(additional_context: dict = None) -> dict:
