@@ -4,7 +4,6 @@ All routers should import templates from here instead of creating their own
 """
 from fastapi.templating import Jinja2Templates
 from typing import Dict, Any, Optional
-from app.utils.analytics import GA_MEASUREMENT_ID
 
 # Create shared templates instance
 templates = Jinja2Templates(directory="templates")
@@ -17,6 +16,8 @@ def template_response_with_ga4(template_name: str, context: Optional[Dict[str, A
     if context is None:
         context = {}
     if "ga_measurement_id" not in context:
+        # Import here to ensure analytics module has loaded environment variables
+        from app.utils.analytics import GA_MEASUREMENT_ID
         context["ga_measurement_id"] = GA_MEASUREMENT_ID
     return original_template_response(template_name, context, **kwargs)
 
