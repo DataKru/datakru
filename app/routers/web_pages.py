@@ -1,14 +1,13 @@
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.database import get_db
 from sqlalchemy.orm import Session
 from typing import Optional
+from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
 
 async def get_user_or_redirect(request: Request, db: Session = Depends(get_db)):
     """Get user from cookie or redirect to login"""

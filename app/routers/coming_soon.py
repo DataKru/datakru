@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
 
 # List of pages that should show "Coming Soon"
 COMING_SOON_PAGES = [

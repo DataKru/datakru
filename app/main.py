@@ -10,6 +10,14 @@ import numpy as np
 import traceback
 import logging
 
+# Load environment variables from .env file (if python-dotenv is installed)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    # python-dotenv not installed, using system environment variables
+    pass
+
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -77,8 +85,11 @@ app.router.default_response_class = CustomJSONResponse
 # Mount static files
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# Configure templates
-templates = Jinja2Templates(directory="templates")
+# Configure templates - use shared instance with GA4 support
+from app.utils.templates import templates
+
+# Google Analytics 4 Measurement ID (from environment variable)
+from app.utils.analytics import get_ga4_context, GA_MEASUREMENT_ID
 
 # Include routers - add auth router first, then web pages, then API routers
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
@@ -130,6 +141,7 @@ async def home(request: Request):
             pass
     
     # User is not authenticated, show home page
+    # GA4 ID is automatically added by shared templates
     return templates.TemplateResponse("enhanced_index.html", {"request": request})
 
 @app.get("/dashboard")

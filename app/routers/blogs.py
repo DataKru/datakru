@@ -12,9 +12,10 @@ import os
 
 from app.database import get_db
 from app.routers.auth import get_current_user_from_cookie
+from app.utils.analytics import get_ga4_context
+from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter(prefix="/blogs", tags=["blogs"])
-templates = Jinja2Templates(directory="templates")
 
 
 async def get_user_or_none(request: Request, db: Session = Depends(get_db)):
@@ -251,15 +252,13 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
     # Sort posts by date (newest first)
     posts = sorted(SAMPLE_BLOG_POSTS, key=lambda x: x.published_date, reverse=True)
     
-    return templates.TemplateResponse(
-        "blogs/list.html",
-        {
-            "request": request,
-            "posts": posts,
-            "user": user,
-            "title": "DataKru Blog"
-        }
-    )
+    # GA4 ID is automatically added by shared templates
+    return templates.TemplateResponse("blogs/list.html", {
+        "request": request,
+        "posts": posts,
+        "user": user,
+        "title": "DataKru Blog"
+    })
 
 
 @router.get("/{slug}", response_class=HTMLResponse)
@@ -288,16 +287,14 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
         related_posts = [p for p in SAMPLE_BLOG_POSTS if p.slug != slug]
     related_posts = related_posts[:3]
     
-    return templates.TemplateResponse(
-        "blogs/post.html",
-        {
-            "request": request,
-            "post": post,
-            "related_posts": related_posts,
-            "user": user,
-            "title": post.title
-        }
-    )
+    # GA4 ID is automatically added by shared templates
+    return templates.TemplateResponse("blogs/post.html", {
+        "request": request,
+        "post": post,
+        "related_posts": related_posts,
+        "user": user,
+        "title": post.title
+    })
 
 
 @router.get("/tag/{tag}", response_class=HTMLResponse)
@@ -317,13 +314,11 @@ async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db))
     ]
     posts = sorted(posts, key=lambda x: x.published_date, reverse=True)
     
-    return templates.TemplateResponse(
-        "blogs/list.html",
-        {
-            "request": request,
-            "posts": posts,
-            "user": user,
-            "title": f"Blog Posts - {tag}",
-            "current_tag": tag
-        }
-    )
+    # GA4 ID is automatically added by shared templates
+    return templates.TemplateResponse("blogs/list.html", {
+        "request": request,
+        "posts": posts,
+        "user": user,
+        "title": f"Blog Posts - {tag}",
+        "current_tag": tag
+    })
