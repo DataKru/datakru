@@ -20,6 +20,7 @@ pyarrow>=14.0.1
 # Data quality and analysis
 ydata-profiling>=4.17.0  # Updated for Python 3.13 compatibility
 scipy>=1.11.4
+scikit-learn>=1.3.0  # Required for EDA analysis (sklearn)
 
 # Visualization
 plotly==5.18.0
