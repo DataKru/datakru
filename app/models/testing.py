@@ -70,7 +70,7 @@ class TestResult(Base):
     
     # Relationships
     test = relationship("Test", back_populates="results")
-    execution = relationship("TestExecution", back_populates="results")
+    execution = relationship("TestExecution", back_populates="results", primaryjoin="TestResult.execution_id == TestExecution.execution_id")
 
 class TestExecution(Base):
     """Track test suite executions"""
@@ -96,7 +96,7 @@ class TestExecution(Base):
     
     # Relationships
     suite = relationship("TestSuite")
-    results = relationship("TestResult", back_populates="execution")
+    results = relationship("TestResult", back_populates="execution", primaryjoin="TestExecution.execution_id == TestResult.execution_id")
 
 class TestSchedule(Base):
     """Schedule test suite executions"""
