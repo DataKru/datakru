@@ -13,7 +13,9 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import SessionLocal
+# Import all models to ensure relationships are set up
 from app.models.user import User
+from app.models.testing import TestSuite, Test, TestResult, TestExecution, TestSchedule
 from app.services.auth import get_password_hash
 
 def create_user(username, email, password, full_name=None, is_admin=False):
