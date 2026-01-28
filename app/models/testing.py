@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, JSON, Float
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, foreign
 from app.database import Base
 from datetime import datetime
 
@@ -70,8 +70,8 @@ class TestResult(Base):
     
     # Relationships
     test = relationship("Test", back_populates="results")
-    # Execution relationship - one-way to avoid FK issues with String execution_id
-    execution = relationship("TestExecution", viewonly=True, primaryjoin="TestResult.execution_id == TestExecution.execution_id")
+    # Execution relationship removed - use manual queries instead:
+    # db.query(TestExecution).filter(TestExecution.execution_id == self.execution_id).first()
 
 class TestExecution(Base):
     """Track test suite executions"""
@@ -97,8 +97,8 @@ class TestExecution(Base):
     
     # Relationships
     suite = relationship("TestSuite")
-    # Results relationship - one-way to avoid FK issues with String execution_id
-    results = relationship("TestResult", viewonly=True, primaryjoin="TestExecution.execution_id == TestResult.execution_id")
+    # Results relationship removed - use manual queries instead:
+    # db.query(TestResult).filter(TestResult.execution_id == self.execution_id).all()
 
 class TestSchedule(Base):
     """Schedule test suite executions"""
