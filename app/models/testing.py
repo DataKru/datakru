@@ -71,7 +71,7 @@ class TestResult(Base):
     # Relationships
     test = relationship("Test", back_populates="results")
     # Execution relationship - one-way to avoid FK issues with String execution_id
-    execution = relationship("TestExecution", viewonly=True)
+    execution = relationship("TestExecution", viewonly=True, primaryjoin="TestResult.execution_id == TestExecution.execution_id")
 
 class TestExecution(Base):
     """Track test suite executions"""
@@ -98,7 +98,7 @@ class TestExecution(Base):
     # Relationships
     suite = relationship("TestSuite")
     # Results relationship - one-way to avoid FK issues with String execution_id
-    results = relationship("TestResult", viewonly=True)
+    results = relationship("TestResult", viewonly=True, primaryjoin="TestExecution.execution_id == TestResult.execution_id")
 
 class TestSchedule(Base):
     """Schedule test suite executions"""
