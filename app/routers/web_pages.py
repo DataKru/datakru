@@ -1,14 +1,13 @@
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.database import get_db
 from sqlalchemy.orm import Session
 from typing import Optional
+from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
 
 async def get_user_or_redirect(request: Request, db: Session = Depends(get_db)):
     """Get user from cookie or redirect to login"""
@@ -173,6 +172,23 @@ async def lineage_dashboard_page(request: Request, db: Session = Depends(get_db)
     return templates.TemplateResponse(
         "tools/lineage-dashboard.html", 
         {"request": request, "user": user_or_redirect, "title": "OpenLineage Dashboard"}
+    )
+
+@router.get("/testing", response_class=HTMLResponse)
+@router.head("/testing")
+async def testing_page(request: Request, db: Session = Depends(get_db)):
+    """Testing Platform web interface"""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+    
+    # For HEAD requests, return empty response
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+        
+    return templates.TemplateResponse(
+        "tools/testing.html", 
+        {"request": request, "user": user_or_redirect, "title": "Testing Platform"}
     )
 
 @router.get("/visualization")

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How It Works - DataKru</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary-blue: #2563eb; --accent-blue: #3b82f6; --text-dark: #1f2937; --text-light: #6b7280; }
+        body { font-family: 'Inter', -apple-system, sans-serif; color: var(--text-dark); }
+        .navbar { background: rgba(255,255,255,0.98); border-bottom: 1px solid rgba(37,99,235,0.1); }
+        .navbar-brand { font-weight: 800; color: var(--primary-blue) !important; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue)); border: none; border-radius: 12px; padding: 0.8rem 2rem; font-weight: 700; }
+        .step-card { background: white; border: 1px solid #e5e7eb; border-radius: 16px; padding: 2.5rem; height: 100%; transition: all 0.3s ease; }
+        .step-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); border-color: var(--accent-blue); }
+        .step-number { width: 60px; height: 60px; background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue)); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; font-weight: 800; margin-bottom: 1.5rem; }
+        .hero-section { padding: 5rem 0 4rem; background: linear-gradient(135deg, #f8fafc 0%, #fff 100%); }
+        .footer { background: #1f2937; color: white; padding: 2rem 0; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/"><img src="/static/logo/logo.png" alt="DataKru" height="50"></a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link btn btn-outline-primary me-2" href="/auth/login">Login</a>
+                <a class="nav-link btn btn-primary" href="/auth/register">Get Started</a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero-section" style="margin-top: 76px;">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h1 class="display-4 fw-bold mb-3">How DataKru Works</h1>
+                <p class="lead text-muted">From raw files to ready-to-analyze datasets in three simple steps</p>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="step-card">
+                        <div class="step-number">1</div>
+                        <h4 class="fw-bold mb-3">Upload & Ingest</h4>
+                        <p class="text-muted mb-0">Upload your CSV, Excel, JSON, or connect to APIs. DataKru automatically detects schemas, validates formats, and loads your data into a structured format.</p>
+                        <div class="mt-3"><i class="fas fa-upload text-primary"></i></div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="step-card">
+                        <div class="step-number">2</div>
+                        <h4 class="fw-bold mb-3">Quality & Transform</h4>
+                        <p class="text-muted mb-0">Run quality checks, standardize naming and units, map between schemas, and apply transformations. Built-in EDA gives you instant insights into your data.</p>
+                        <div class="mt-3"><i class="fas fa-cogs text-primary"></i></div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="step-card">
+                        <div class="step-number">3</div>
+                        <h4 class="fw-bold mb-3">Analyze & Track</h4>
+                        <p class="text-muted mb-0">Export clean datasets, visualize with Metabase, and trace data lineage with Marquez. Your pipelines are documented and ready for production.</p>
+                        <div class="mt-3"><i class="fas fa-chart-line text-primary"></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-5">
+                <a href="/auth/register" class="btn btn-primary btn-lg"><i class="fas fa-rocket me-2"></i>Get Beta Access</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer text-center">
+        <div class="container">
+            <p class="mb-0">&copy; 2025 DataKru. All rights reserved.</p>
+        </div>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

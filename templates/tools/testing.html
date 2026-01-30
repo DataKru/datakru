@@ -1,0 +1,984 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Testing Platform{% endblock %}
+
+{% block page_title %}Testing Platform{% endblock %}
+{% block page_description %}Create, manage, and execute data quality tests for your ETL pipelines{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createSuiteModal">
+    <i class="fas fa-plus me-2"></i>New Test Suite
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Test Suites Section -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-folder me-2"></i>Test Suites</h5>
+        <button class="btn btn-sm btn-outline-light" onclick="loadTestSuites()">
+            <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+    </div>
+    <div class="card-body">
+        <div id="suitesLoading" class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        <div id="suitesContainer" class="row"></div>
+        <div id="noSuites" class="text-center py-5" style="display: none;">
+            <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No test suites found. Create your first test suite to get started!</p>
+        </div>
+    </div>
+</div>
+
+<!-- Tests Section -->
+<div class="card mb-4" id="testsSection" style="display: none;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-vial me-2"></i>Tests</h5>
+        <div>
+            <button class="btn btn-sm btn-outline-light me-2" onclick="loadTests()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+            <button class="btn btn-sm btn-success" onclick="showCreateTestModal()">
+                <i class="fas fa-plus me-2"></i>Add Test
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div id="testsLoading" class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        <div id="testsContainer"></div>
+        <div id="noTests" class="text-center py-5" style="display: none;">
+            <i class="fas fa-vial fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No tests found. Add your first test to this suite!</p>
+        </div>
+    </div>
+</div>
+
+<!-- Results Section -->
+<div class="card mb-4" id="resultsSection" style="display: none;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Latest Results</h5>
+        <button class="btn btn-sm btn-primary" onclick="executeTests()">
+            <i class="fas fa-play me-2"></i>Run Tests
+        </button>
+    </div>
+    <div class="card-body">
+        <div id="resultsContainer"></div>
+    </div>
+</div>
+
+<!-- Create Test Suite Modal -->
+<div class="modal fade" id="createSuiteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Test Suite</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createSuiteForm">
+                    <div class="mb-3">
+                        <label for="suiteName" class="form-label">Suite Name *</label>
+                        <input type="text" class="form-control" id="suiteName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="suiteDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="suiteDescription" rows="3"></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="suiteActive" checked>
+                        <label class="form-check-label" for="suiteActive">Active</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="createTestSuite()">Create</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Test Modal -->
+<div class="modal fade" id="createTestModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Test</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createTestForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="testName" class="form-label">Test Name *</label>
+                            <input type="text" class="form-control" id="testName" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="testType" class="form-label">Test Type *</label>
+                            <select class="form-select" id="testType" required onchange="updateTestConfig()">
+                                <option value="">Select test type...</option>
+                                <option value="schema">Schema Validation</option>
+                                <option value="freshness">Freshness Check</option>
+                                <option value="row_count">Row Count</option>
+                                <option value="duplicates">Duplicate Check</option>
+                                <option value="completeness">Completeness</option>
+                                <option value="uniqueness">Uniqueness</option>
+                                <option value="range">Range Validation</option>
+                                <option value="format">Format Validation</option>
+                                <option value="custom">Custom SQL</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="testDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="testDescription" rows="2"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="dataSourceType" class="form-label">Data Source Type *</label>
+                            <select class="form-select" id="dataSourceType" required onchange="updateDataSourceConfig()">
+                                <option value="">Select source...</option>
+                                <option value="file">File (CSV/Parquet)</option>
+                                <option value="database">Database</option>
+                                <option value="api">API</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="testSeverity" class="form-label">Severity</label>
+                            <select class="form-select" id="testSeverity">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="dataSourceConfigContainer">
+                        <!-- Dynamic config fields based on data source type -->
+                    </div>
+                    <div class="mb-3" id="testConfigContainer">
+                        <!-- Dynamic config fields based on test type -->
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="testEnabled" checked>
+                        <label class="form-check-label" for="testEnabled">Enabled</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="createTest()">Create</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Test Result Details Modal -->
+<div class="modal fade" id="resultDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Test Result Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="resultDetailsContent">
+                <!-- Result details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .suite-card {
+        border: 2px solid #e0e7ff;
+        border-radius: 15px;
+        padding: 1.5rem;
+        margin-bottom: 1rem;
+        background: white;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    .suite-card:hover {
+        border-color: #3b82f6;
+        transform: translateY(-3px);
+        box-shadow: 0 10px 30px rgba(59, 130, 246, 0.2);
+    }
+    .suite-card.active {
+        border-color: #1e40af;
+        background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
+    }
+    .test-card {
+        border-left: 4px solid #3b82f6;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background: white;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .test-card.passed {
+        border-left-color: #10b981;
+    }
+    .test-card.failed {
+        border-left-color: #ef4444;
+    }
+    .test-card.error {
+        border-left-color: #f59e0b;
+    }
+    .status-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    .status-passed {
+        background: #dcfce7;
+        color: #059669;
+    }
+    .status-failed {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+    .status-error {
+        background: #fef3c7;
+        color: #d97706;
+    }
+    .status-skipped {
+        background: #e0e7ff;
+        color: #6366f1;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentSuiteId = null;
+let currentSuite = null;
+
+// Load test suites on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadTestSuites();
+});
+
+// Load test suites
+async function loadTestSuites() {
+    try {
+        document.getElementById('suitesLoading').style.display = 'block';
+        document.getElementById('suitesContainer').innerHTML = '';
+        document.getElementById('noSuites').style.display = 'none';
+        
+        const response = await fetch('/api/testing/suites');
+        if (!response.ok) throw new Error('Failed to load test suites');
+        
+        const suites = await response.json();
+        document.getElementById('suitesLoading').style.display = 'none';
+        
+        if (suites.length === 0) {
+            document.getElementById('noSuites').style.display = 'block';
+            return;
+        }
+        
+        const container = document.getElementById('suitesContainer');
+        suites.forEach(suite => {
+            const suiteCard = createSuiteCard(suite);
+            container.appendChild(suiteCard);
+        });
+    } catch (error) {
+        document.getElementById('suitesLoading').style.display = 'none';
+        showAlert('Error loading test suites: ' + error.message, 'danger');
+    }
+}
+
+// Create suite card
+function createSuiteCard(suite) {
+    const div = document.createElement('div');
+    div.className = 'col-md-6 col-lg-4';
+    div.innerHTML = `
+        <div class="suite-card ${currentSuiteId === suite.id ? 'active' : ''}" onclick="selectSuite(${suite.id}, event)">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="mb-0">${escapeHtml(suite.name)}</h6>
+                <span class="badge bg-primary">${suite.test_count || 0} tests</span>
+            </div>
+            <p class="text-muted small mb-2">${escapeHtml(suite.description || 'No description')}</p>
+            <div class="d-flex justify-content-between align-items-center">
+                <small class="text-muted">
+                    <i class="fas fa-calendar me-1"></i>${formatDate(suite.created_at)}
+                </small>
+                <div>
+                    <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); editSuite(${suite.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteSuite(${suite.id})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    return div;
+}
+
+// Select suite
+async function selectSuite(suiteId, event) {
+    currentSuiteId = suiteId;
+    currentSuite = null;
+    
+    // Update active state
+    document.querySelectorAll('.suite-card').forEach(card => {
+        card.classList.remove('active');
+    });
+    if (event && event.currentTarget) {
+        event.currentTarget.classList.add('active');
+    }
+    
+    // Load suite details
+    try {
+        const response = await fetch(`/api/testing/suites/${suiteId}`);
+        if (!response.ok) throw new Error('Failed to load suite');
+        currentSuite = await response.json();
+        
+        // Show tests section
+        document.getElementById('testsSection').style.display = 'block';
+        document.getElementById('resultsSection').style.display = 'block';
+        
+        // Load tests and results
+        loadTests();
+        loadResults();
+    } catch (error) {
+        showAlert('Error loading suite: ' + error.message, 'danger');
+    }
+}
+
+// Load tests
+async function loadTests() {
+    if (!currentSuiteId) return;
+    
+    try {
+        document.getElementById('testsLoading').style.display = 'block';
+        document.getElementById('testsContainer').innerHTML = '';
+        document.getElementById('noTests').style.display = 'none';
+        
+        const response = await fetch(`/api/testing/tests?suite_id=${currentSuiteId}`);
+        if (!response.ok) throw new Error('Failed to load tests');
+        
+        const tests = await response.json();
+        document.getElementById('testsLoading').style.display = 'none';
+        
+        if (tests.length === 0) {
+            document.getElementById('noTests').style.display = 'block';
+            return;
+        }
+        
+        const container = document.getElementById('testsContainer');
+        tests.forEach(test => {
+            const testCard = createTestCard(test);
+            container.appendChild(testCard);
+        });
+    } catch (error) {
+        document.getElementById('testsLoading').style.display = 'none';
+        showAlert('Error loading tests: ' + error.message, 'danger');
+    }
+}
+
+// Create test card
+function createTestCard(test) {
+    const div = document.createElement('div');
+    const statusClass = test.last_result_status || 'pending';
+    const statusBadge = test.last_result_status 
+        ? `<span class="status-badge status-${test.last_result_status}">${test.last_result_status}</span>`
+        : '<span class="badge bg-secondary">Not run</span>';
+    
+    div.className = `test-card ${statusClass}`;
+    div.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1">
+                <h6 class="mb-1">${escapeHtml(test.name)}</h6>
+                <p class="text-muted small mb-2">${escapeHtml(test.description || 'No description')}</p>
+                <div class="d-flex gap-2 flex-wrap">
+                    <span class="badge bg-info">${test.test_type}</span>
+                    <span class="badge bg-secondary">${test.data_source_type}</span>
+                    ${statusBadge}
+                </div>
+            </div>
+            <div class="ms-3">
+                <button class="btn btn-sm btn-outline-primary" onclick="editTest(${test.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteTest(${test.id})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    `;
+    return div;
+}
+
+// Load results
+async function loadResults() {
+    if (!currentSuiteId) return;
+    
+    try {
+        const response = await fetch(`/api/testing/suites/${currentSuiteId}/summary?limit=10`);
+        if (!response.ok) throw new Error('Failed to load results');
+        
+        const summary = await response.json();
+        displayResults(summary);
+    } catch (error) {
+        showAlert('Error loading results: ' + error.message, 'danger');
+    }
+}
+
+// Display results
+function displayResults(summary) {
+    const container = document.getElementById('resultsContainer');
+    
+    if (summary.total_tests === 0) {
+        container.innerHTML = '<p class="text-muted text-center py-3">No test results yet. Run tests to see results.</p>';
+        return;
+    }
+    
+    const passedPercent = summary.total_tests > 0 
+        ? Math.round((summary.passed / summary.total_tests) * 100) 
+        : 0;
+    
+    container.innerHTML = `
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-success">${summary.passed}</h3>
+                        <p class="mb-0">Passed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-danger">${summary.failed}</h3>
+                        <p class="mb-0">Failed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-warning">${summary.error}</h3>
+                        <p class="mb-0">Errors</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-info">${summary.total_tests}</h3>
+                        <p class="mb-0">Total</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="progress mb-3" style="height: 30px;">
+            <div class="progress-bar bg-success" role="progressbar" style="width: ${passedPercent}%">
+                ${passedPercent}% Passed
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Test</th>
+                        <th>Status</th>
+                        <th>Message</th>
+                        <th>Executed At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${summary.results.map(result => `
+                        <tr>
+                            <td>${escapeHtml(result.test_name || 'Unknown')}</td>
+                            <td><span class="status-badge status-${result.status}">${result.status}</span></td>
+                            <td>${escapeHtml(result.message || '-')}</td>
+                            <td>${formatDate(result.executed_at)}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-info" onclick="viewResultDetails(${result.id})">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+// Create test suite
+async function createTestSuite() {
+    const name = document.getElementById('suiteName').value.trim();
+    const description = document.getElementById('suiteDescription').value.trim();
+    const isActive = document.getElementById('suiteActive').checked;
+    
+    if (!name) {
+        showAlert('Suite name is required', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/testing/suites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name,
+                description,
+                is_active: isActive
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to create suite');
+        }
+        
+        const suite = await response.json();
+        showAlert('Test suite created successfully!', 'success');
+        
+        // Close modal and reset form
+        bootstrap.Modal.getInstance(document.getElementById('createSuiteModal')).hide();
+        document.getElementById('createSuiteForm').reset();
+        
+        // Reload suites
+        loadTestSuites();
+    } catch (error) {
+        showAlert('Error creating suite: ' + error.message, 'danger');
+    }
+}
+
+// Show create test modal
+function showCreateTestModal() {
+    if (!currentSuiteId) {
+        showAlert('Please select a test suite first', 'warning');
+        return;
+    }
+    
+    // Reset form
+    document.getElementById('createTestForm').reset();
+    document.getElementById('dataSourceConfigContainer').innerHTML = '';
+    document.getElementById('testConfigContainer').innerHTML = '';
+    
+    const modal = new bootstrap.Modal(document.getElementById('createTestModal'));
+    modal.show();
+}
+
+// Update data source config fields
+function updateDataSourceConfig() {
+    const type = document.getElementById('dataSourceType').value;
+    const container = document.getElementById('dataSourceConfigContainer');
+    
+    container.innerHTML = '';
+    
+    if (type === 'file') {
+        container.innerHTML = `
+            <label class="form-label">File Path *</label>
+            <input type="text" class="form-control" id="dataSourcePath" placeholder="/path/to/file.csv" required>
+        `;
+    } else if (type === 'database') {
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Connection String *</label>
+                    <input type="text" class="form-control" id="dataSourceConnection" placeholder="postgresql://user:pass@host/db" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Table/Query *</label>
+                    <input type="text" class="form-control" id="dataSourceTable" placeholder="table_name or SELECT query" required>
+                </div>
+            </div>
+        `;
+    } else if (type === 'api') {
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">API URL *</label>
+                    <input type="text" class="form-control" id="dataSourceUrl" placeholder="https://api.example.com/data" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Method</label>
+                    <select class="form-select" id="dataSourceMethod">
+                        <option value="GET" selected>GET</option>
+                        <option value="POST">POST</option>
+                    </select>
+                </div>
+            </div>
+        `;
+    }
+}
+
+// Update test config fields
+function updateTestConfig() {
+    const type = document.getElementById('testType').value;
+    const container = document.getElementById('testConfigContainer');
+    
+    container.innerHTML = '';
+    
+    if (type === 'schema') {
+        container.innerHTML = `
+            <label class="form-label">Expected Schema (JSON) *</label>
+            <textarea class="form-control" id="testConfigSchema" rows="5" placeholder='{"column1": "string", "column2": "integer"}' required></textarea>
+        `;
+    } else if (type === 'row_count') {
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Min Rows</label>
+                    <input type="number" class="form-control" id="testConfigMinRows" placeholder="0">
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Max Rows</label>
+                    <input type="number" class="form-control" id="testConfigMaxRows" placeholder="1000">
+                </div>
+            </div>
+        `;
+    } else if (type === 'duplicates' || type === 'uniqueness') {
+        container.innerHTML = `
+            <label class="form-label">Columns (comma-separated) *</label>
+            <input type="text" class="form-control" id="testConfigColumns" placeholder="column1, column2" required>
+        `;
+    } else if (type === 'completeness') {
+        container.innerHTML = `
+            <label class="form-label">Columns (comma-separated) *</label>
+            <input type="text" class="form-control" id="testConfigColumns" placeholder="column1, column2" required>
+            <small class="text-muted">Check for null values in these columns</small>
+        `;
+    } else if (type === 'range') {
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Column *</label>
+                    <input type="text" class="form-control" id="testConfigColumn" required>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Min Value</label>
+                    <input type="number" class="form-control" id="testConfigMin">
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Max Value</label>
+                    <input type="number" class="form-control" id="testConfigMax">
+                </div>
+            </div>
+        `;
+    } else if (type === 'format') {
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Column *</label>
+                    <input type="text" class="form-control" id="testConfigColumn" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Pattern (Regex) *</label>
+                    <input type="text" class="form-control" id="testConfigPattern" placeholder="^[A-Z]+$" required>
+                </div>
+            </div>
+        `;
+    } else if (type === 'custom') {
+        container.innerHTML = `
+            <label class="form-label">SQL Query *</label>
+            <textarea class="form-control" id="testConfigQuery" rows="5" placeholder="SELECT COUNT(*) FROM table WHERE condition" required></textarea>
+        `;
+    }
+}
+
+// Create test
+async function createTest() {
+    if (!currentSuiteId) {
+        showAlert('Please select a test suite first', 'warning');
+        return;
+    }
+    
+    const name = document.getElementById('testName').value.trim();
+    const testType = document.getElementById('testType').value;
+    const dataSourceType = document.getElementById('dataSourceType').value;
+    
+    if (!name || !testType || !dataSourceType) {
+        showAlert('Please fill in all required fields', 'warning');
+        return;
+    }
+    
+    // Build config
+    const config = buildTestConfig(testType);
+    const dataSourceConfig = buildDataSourceConfig(dataSourceType);
+    
+    if (!config || !dataSourceConfig) {
+        showAlert('Please fill in all required configuration fields', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/testing/tests', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name,
+                description: document.getElementById('testDescription').value.trim(),
+                test_type: testType,
+                suite_id: currentSuiteId,
+                config,
+                data_source_type: dataSourceType,
+                data_source_config: dataSourceConfig,
+                severity: document.getElementById('testSeverity').value,
+                enabled: document.getElementById('testEnabled').checked
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to create test');
+        }
+        
+        showAlert('Test created successfully!', 'success');
+        
+        // Close modal and reset form
+        bootstrap.Modal.getInstance(document.getElementById('createTestModal')).hide();
+        document.getElementById('createTestForm').reset();
+        
+        // Reload tests
+        loadTests();
+    } catch (error) {
+        showAlert('Error creating test: ' + error.message, 'danger');
+    }
+}
+
+// Build test config
+function buildTestConfig(testType) {
+    switch (testType) {
+        case 'schema':
+            const schemaText = document.getElementById('testConfigSchema').value.trim();
+            if (!schemaText) return null;
+            try {
+                return JSON.parse(schemaText);
+            } catch {
+                showAlert('Invalid JSON schema', 'danger');
+                return null;
+            }
+        case 'row_count':
+            return {
+                min_rows: document.getElementById('testConfigMinRows')?.value ? parseInt(document.getElementById('testConfigMinRows').value) : null,
+                max_rows: document.getElementById('testConfigMaxRows')?.value ? parseInt(document.getElementById('testConfigMaxRows').value) : null
+            };
+        case 'duplicates':
+        case 'uniqueness':
+        case 'completeness':
+            const columns = document.getElementById('testConfigColumns').value.trim();
+            if (!columns) return null;
+            return { columns: columns.split(',').map(c => c.trim()) };
+        case 'range':
+            const column = document.getElementById('testConfigColumn').value.trim();
+            if (!column) return null;
+            return {
+                column,
+                min: document.getElementById('testConfigMin')?.value ? parseFloat(document.getElementById('testConfigMin').value) : null,
+                max: document.getElementById('testConfigMax')?.value ? parseFloat(document.getElementById('testConfigMax').value) : null
+            };
+        case 'format':
+            const formatColumn = document.getElementById('testConfigColumn').value.trim();
+            const pattern = document.getElementById('testConfigPattern').value.trim();
+            if (!formatColumn || !pattern) return null;
+            return { column: formatColumn, pattern };
+        case 'custom':
+            const query = document.getElementById('testConfigQuery').value.trim();
+            if (!query) return null;
+            return { query };
+        default:
+            return {};
+    }
+}
+
+// Build data source config
+function buildDataSourceConfig(dataSourceType) {
+    switch (dataSourceType) {
+        case 'file':
+            const path = document.getElementById('dataSourcePath').value.trim();
+            if (!path) return null;
+            return { path };
+        case 'database':
+            const connection = document.getElementById('dataSourceConnection').value.trim();
+            const table = document.getElementById('dataSourceTable').value.trim();
+            if (!connection || !table) return null;
+            return { connection_string: connection, table_or_query: table };
+        case 'api':
+            const url = document.getElementById('dataSourceUrl').value.trim();
+            if (!url) return null;
+            return {
+                url,
+                method: document.getElementById('dataSourceMethod').value || 'GET'
+            };
+        default:
+            return null;
+    }
+}
+
+// Execute tests
+async function executeTests() {
+    if (!currentSuiteId) {
+        showAlert('Please select a test suite first', 'warning');
+        return;
+    }
+    
+    if (!confirm('Are you sure you want to run all tests in this suite?')) {
+        return;
+    }
+    
+    try {
+        showAlert('Executing tests...', 'info');
+        
+        const response = await fetch('/api/testing/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                suite_id: currentSuiteId
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to execute tests');
+        }
+        
+        const execution = await response.json();
+        showAlert(`Test execution started! Execution ID: ${execution.execution_id}`, 'success');
+        
+        // Reload results after a short delay
+        setTimeout(() => {
+            loadResults();
+            loadTests(); // Refresh test cards with new status
+        }, 2000);
+    } catch (error) {
+        showAlert('Error executing tests: ' + error.message, 'danger');
+    }
+}
+
+// View result details
+async function viewResultDetails(resultId) {
+    try {
+        const response = await fetch(`/api/testing/results/${resultId}`);
+        if (!response.ok) throw new Error('Failed to load result');
+        
+        const result = await response.json();
+        
+        document.getElementById('resultDetailsContent').innerHTML = `
+            <div class="mb-3">
+                <strong>Test:</strong> ${escapeHtml(result.test_name || 'Unknown')}<br>
+                <strong>Status:</strong> <span class="status-badge status-${result.status}">${result.status}</span><br>
+                <strong>Executed At:</strong> ${formatDate(result.executed_at)}<br>
+                <strong>Execution Time:</strong> ${result.execution_time || 'N/A'} seconds
+            </div>
+            <div class="mb-3">
+                <strong>Message:</strong>
+                <div class="alert alert-${result.status === 'passed' ? 'success' : 'danger'}">
+                    ${escapeHtml(result.message || 'No message')}
+                </div>
+            </div>
+            ${result.details ? `
+                <div class="mb-3">
+                    <strong>Details:</strong>
+                    <pre class="bg-light p-3 rounded">${escapeHtml(JSON.stringify(result.details, null, 2))}</pre>
+                </div>
+            ` : ''}
+        `;
+        
+        const modal = new bootstrap.Modal(document.getElementById('resultDetailsModal'));
+        modal.show();
+    } catch (error) {
+        showAlert('Error loading result details: ' + error.message, 'danger');
+    }
+}
+
+// Delete suite
+async function deleteSuite(suiteId) {
+    if (!confirm('Are you sure you want to delete this test suite? All tests will be deleted.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/testing/suites/${suiteId}`, {
+            method: 'DELETE'
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to delete suite');
+        }
+        
+        showAlert('Test suite deleted successfully', 'success');
+        
+        if (currentSuiteId === suiteId) {
+            currentSuiteId = null;
+            currentSuite = null;
+            document.getElementById('testsSection').style.display = 'none';
+            document.getElementById('resultsSection').style.display = 'none';
+        }
+        
+        loadTestSuites();
+    } catch (error) {
+        showAlert('Error deleting suite: ' + error.message, 'danger');
+    }
+}
+
+// Delete test
+async function deleteTest(testId) {
+    if (!confirm('Are you sure you want to delete this test?')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/testing/tests/${testId}`, {
+            method: 'DELETE'
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to delete test');
+        }
+        
+        showAlert('Test deleted successfully', 'success');
+        loadTests();
+    } catch (error) {
+        showAlert('Error deleting test: ' + error.message, 'danger');
+    }
+}
+
+// Edit suite (placeholder)
+function editSuite(suiteId) {
+    showAlert('Edit functionality coming soon!', 'info');
+}
+
+// Edit test (placeholder)
+function editTest(testId) {
+    showAlert('Edit functionality coming soon!', 'info');
+}
+
+// Utility functions
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatDate(dateString) {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleString();
+}
+</script>
+{% endblock %}

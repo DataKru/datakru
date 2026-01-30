@@ -231,6 +231,7 @@
                             <li><a class="dropdown-item" href="/tools/eda"><i class="fas fa-chart-bar me-2"></i>EDA Reports</a></li>
                             <li><a class="dropdown-item" href="/tools/pipeline"><i class="fas fa-cogs me-2"></i>Data Pipeline</a></li>
                             <li><a class="dropdown-item" href="/tools/lineage"><i class="fas fa-project-diagram me-2"></i>Data Lineage</a></li>
+                            <li><a class="dropdown-item" href="/tools/testing"><i class="fas fa-vial me-2"></i>Testing Platform</a></li>
                         </ul>
                     </li>
                 </ul>
@@ -292,6 +293,9 @@
                         <a class="nav-link {% if title == 'Data Lineage' %}active{% endif %}" href="/tools/lineage">
                             <i class="fas fa-project-diagram me-2"></i>Data Lineage
                         </a>
+                        <a class="nav-link {% if title == 'Testing Platform' %}active{% endif %}" href="/tools/testing">
+                            <i class="fas fa-vial me-2"></i>Testing Platform
+                        </a>
                     </nav>
                 </div>
             </div>
@@ -318,6 +322,13 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Google Analytics 4 -->
+    {% include "analytics/ga4_snippet.html" %}
+    
+    <!-- Enhanced Analytics Tracking -->
+    <script src="/static/js/analytics.js"></script>
+    
     <script>
         // Common utility functions
         function showAlert(message, type = 'info') {

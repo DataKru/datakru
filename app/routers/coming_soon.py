@@ -1,14 +1,12 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
 
 # List of pages that should show "Coming Soon"
 COMING_SOON_PAGES = [
     "about",
-    "blog", 
     "careers",
     "partners",
     "pricing",
@@ -27,19 +25,8 @@ COMING_SOON_PAGES = [
 
 @router.get("/about")
 async def about_page(request: Request):
-    """About Us - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "About Us"
-    })
-
-@router.get("/blog")
-async def blog_page(request: Request):
-    """Blog - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Blog"
-    })
+    """About Us - Real page"""
+    return templates.TemplateResponse("pages/about.html", {"request": request})
 
 @router.get("/careers")
 async def careers_page(request: Request):
@@ -59,11 +46,8 @@ async def partners_page(request: Request):
 
 @router.get("/pricing")
 async def pricing_page(request: Request):
-    """Pricing - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Pricing"
-    })
+    """Pricing - Real page"""
+    return templates.TemplateResponse("pages/pricing.html", {"request": request})
 
 @router.get("/contact")
 async def contact_page(request: Request):
@@ -107,11 +91,8 @@ async def api_page(request: Request):
 
 @router.get("/support")
 async def support_page(request: Request):
-    """Support - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Support"
-    })
+    """Support - Real page with contact info"""
+    return templates.TemplateResponse("pages/support.html", {"request": request})
 
 @router.get("/privacy")
 async def privacy_page(request: Request):
@@ -139,11 +120,8 @@ async def cookies_page(request: Request):
 
 @router.get("/security")
 async def security_page(request: Request):
-    """Security - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Security"
-    })
+    """Security - Real page"""
+    return templates.TemplateResponse("pages/security.html", {"request": request})
 
 @router.get("/compliance")
 async def compliance_page(request: Request):

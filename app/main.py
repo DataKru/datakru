@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +9,14 @@ import json
 import numpy as np
 import traceback
 import logging
+
+# Load environment variables from .env file (if python-dotenv is installed)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    # python-dotenv not installed, using system environment variables
+    pass
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -26,7 +34,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
@@ -77,8 +85,11 @@ app.router.default_response_class = CustomJSONResponse
 # Mount static files
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# Configure templates
-templates = Jinja2Templates(directory="templates")
+# Configure templates - use shared instance with GA4 support
+from app.utils.templates import templates
+
+# Google Analytics 4 Measurement ID (from environment variable)
+from app.utils.analytics import get_ga4_context, GA_MEASUREMENT_ID
 
 # Include routers - add auth router first, then web pages, then API routers
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
@@ -94,17 +105,49 @@ app.include_router(standardization.router, prefix="/api/standardization", tags=[
 app.include_router(mapping.router, prefix="/api/mapping", tags=["Data Mapping API"])
 app.include_router(transformation.router, prefix="/api/transformation", tags=["Data Transformation API"])
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
+app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platform API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
+app.include_router(blogs.router, tags=["Blog"])
 
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("static/reports", exist_ok=True)
 os.makedirs("config", exist_ok=True)
+BETA_SIGNUPS_FILE = "data/beta_signups.json"
 
 # Initialize default configurations
 from app.utils.config_loader import ConfigLoader
 config_loader = ConfigLoader()
 config_loader.create_default_configs()
+
+@app.get("/platform")
+async def platform_page(request: Request):
+    """How it works - Platform overview (fixes 404 from footer Platform link)"""
+    return templates.TemplateResponse("pages/how_it_works.html", {"request": request})
+
+
+@app.post("/api/beta-signup")
+async def beta_signup(email: str = Form(...)):
+    """Capture email for beta/early adopter list"""
+    import re
+    email = email.strip().lower()
+    if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    os.makedirs(os.path.dirname(BETA_SIGNUPS_FILE) or ".", exist_ok=True)
+    signups = []
+    if os.path.exists(BETA_SIGNUPS_FILE):
+        try:
+            with open(BETA_SIGNUPS_FILE, "r") as f:
+                signups = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            signups = []
+    from datetime import datetime
+    if not any(s.get("email") == email for s in signups):
+        signups.append({"email": email, "created_at": datetime.utcnow().isoformat()})
+        with open(BETA_SIGNUPS_FILE, "w") as f:
+            json.dump(signups, f, indent=2)
+    return {"status": "success", "message": "Thanks! You're on the list."}
+
 
 @app.get("/")
 async def home(request: Request):
@@ -129,6 +172,7 @@ async def home(request: Request):
             pass
     
     # User is not authenticated, show home page
+    # GA4 ID is automatically added by shared templates
     return templates.TemplateResponse("enhanced_index.html", {"request": request})
 
 @app.get("/dashboard")

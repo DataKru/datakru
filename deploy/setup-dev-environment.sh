@@ -25,7 +25,7 @@ cd ${DEV_DIR}
 if [ ! -d ".git" ]; then
     echo "📥 Initializing git repository..."
     git init
-    git remote add origin https://github.com/iamaditya00010ru.git || true
+    git remote add origin https://github.com/DataKru/datakru.git || true
     echo "ℹ️  Note: You'll need to set up the remote and branch manually"
 else
     echo "✅ Git repository already exists"
