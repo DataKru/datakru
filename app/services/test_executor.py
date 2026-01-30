@@ -51,10 +51,11 @@ class TestExecutor:
     
     def _load_from_file(self, config: Dict[str, Any]) -> pd.DataFrame:
         """Load data from a file"""
-        file_path = config.get("file_path")
+        # Support both 'file_path' (original) and 'path' (from UI)
+        file_path = config.get("file_path") or config.get("path")
         
         if not file_path:
-            raise ValueError("file_path is required in data_source_config for file data source")
+            raise ValueError("file_path or path is required in data_source_config for file data source")
         
         # Check if file exists
         if not os.path.exists(file_path):
@@ -90,17 +91,40 @@ class TestExecutor:
     
     def _load_from_database(self, config: Dict[str, Any]) -> pd.DataFrame:
         """Load data from a database"""
+        # Support both connection_string (from UI) and separate parameters
+        connection_string = config.get("connection_string")
+        table_or_query = config.get("table_or_query") or config.get("query")
+        
+        # If connection_string is provided (from UI), use it directly
+        if connection_string and table_or_query:
+            try:
+                # Create engine from connection string
+                engine = create_engine(connection_string)
+                with engine.connect() as connection:
+                    # If table_or_query looks like a table name (no SELECT), make it a query
+                    if table_or_query.upper().strip().startswith("SELECT"):
+                        query = table_or_query
+                    else:
+                        # Assume it's a table name
+                        query = f"SELECT * FROM {table_or_query}"
+                    
+                    df = pd.read_sql(query, connection)
+                return df
+            except Exception as e:
+                raise Exception(f"Error loading data from database: {str(e)}")
+        
+        # Fallback to original format (separate parameters)
         db_type = config.get("db_type")
         query = config.get("query")
         
         if not db_type:
-            raise ValueError("db_type is required in data_source_config for database data source")
+            raise ValueError("db_type or connection_string is required in data_source_config for database data source")
         if not query:
-            raise ValueError("query is required in data_source_config for database data source")
+            raise ValueError("query or table_or_query is required in data_source_config for database data source")
         
         # Get connection parameters
         host = config.get("host")
-        port = config.get("port")
+        port = config.get("port", 3306)  # Default MySQL port
         database = config.get("database")
         username = config.get("username")
         password = config.get("password")

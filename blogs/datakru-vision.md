@@ -1,3 +1,13 @@
+---
+slug: datakru-vision
+title: "Introducing DataKru: Why I Left 10 Years of Corporate to Democratize Data & AI"
+author: Aditya Padhi
+published_date: "2026-01-02"
+tags: [Vision, Data Democratization, AI, India]
+excerpt: "Why I left corporate to build DataKru and democratize data & AI."
+featured: false
+---
+
 # Introducing DataKru: Why I Left 10 Years of Corporate to Democratize Data & AI
 
 ## The Problem I Couldn't Ignore

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better SEO and easier maintenance.
+The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better SEO and easier maintenance. It supports **file-based posts** (Markdown with frontmatter), **RSS feed** for automation, and **tweet export** for Buffer/Hypefury/Typefully.
 
 ## What's Included
 
@@ -10,6 +10,7 @@ The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better
 - `/blogs` - Blog listing page
 - `/blogs/{slug}` - Individual blog post
 - `/blogs/tag/{tag}` - Posts filtered by tag
+- `/blogs/feed` - **RSS 2.0 feed** (for Zapier/Make → Twitter, etc.)
 
 ### 2. Blog Templates
 - `templates/blogs/list.html` - Blog listing with featured posts
@@ -40,56 +41,76 @@ The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better
 
 ## Current Implementation
 
-The blog currently uses **in-memory sample data** (defined in `blogs.py`). For production, you'll want to:
+The blog loads posts from **`blogs/*.md`** (Markdown with frontmatter) and merges with **in-memory sample posts** in `blogs.py`. Only posts with `published_date` ≤ now are shown (scheduled publish). An **RSS feed** at `/blogs/feed` is available for Zapier/Make and other automation. Optional **tweet export** from frontmatter `tweets` via `export_tweets_from_blogs.py`.
 
-1. **Add Database Support**
-   - Create a `blog_posts` table
-   - Store posts in MySQL/PostgreSQL
-   - Add admin interface for creating/editing posts
+Optional enhancements:
 
-2. **Add Content Management**
-   - Markdown support for blog content
-   - Image uploads
-   - Draft/publish workflow
-   - SEO metadata
-
-3. **Enhance Features**
-   - Comments system
-   - Search functionality
-   - RSS feed
-   - Newsletter integration
+1. **Database support** — `blog_posts` table, admin UI for create/edit
+2. **Content** — Image uploads, SEO metadata
+3. **Features** — Comments, search, newsletter signup
 
 ## URLs
 
 - **Blog List**: `https://datakru.com/blogs`
 - **Blog Post**: `https://datakru.com/blogs/{slug}`
 - **Tag Filter**: `https://datakru.com/blogs/tag/{tag}`
+- **RSS Feed**: `https://datakru.com/blogs/feed` — use with Zapier/Make for RSS → Twitter
 
 ## Adding New Blog Posts
 
-Currently, add posts to the `SAMPLE_BLOG_POSTS` list in `app/routers/blogs.py`:
+### Option A: Markdown files (`blogs/*.md`) — recommended
 
-```python
-BlogPost(
-    slug="your-post-slug",
-    title="Your Post Title",
-    content="<h2>Your HTML content</h2><p>...</p>",
-    author="Author Name",
-    published_date=datetime(2025, 1, 15),
-    tags=["Tag1", "Tag2"],
-    excerpt="Short description",
-    featured=False
-)
+Create a file in `blogs/` with YAML frontmatter and Markdown body. Only posts with `published_date` ≤ now are shown (scheduled publish).
+
+```yaml
+---
+slug: my-post-slug
+title: "My Post Title"
+author: Aditya Padhi
+published_date: "2026-01-15"
+tags: [Data, AI, Product]
+excerpt: "Short description for listing and RSS."
+featured: false
+# Optional: tweet copy for Buffer/Hypefury (see Tweet export below)
+tweets:
+  - "Teaser: New post on X – [link in comments]"
+  - "Quote: 'Data tools are gatekept by enterprise budgets.'"
+---
+# Body in Markdown
+Your content here...
 ```
+
+Required frontmatter: `title`, `published_date`. Optional: `slug`, `author`, `tags`, `excerpt`, `featured`, `tweets`.
+
+### Option B: In-code sample posts
+
+Add to `SAMPLE_BLOG_POSTS` in `app/routers/blogs.py` (same `BlogPost(...)` structure as before). File-based posts and sample posts are merged; same slug in a file overrides the sample.
+
+## RSS and automation
+
+- **RSS feed**: `https://datakru.com/blogs/feed` (or set `BLOG_BASE_URL` in env for a different domain).
+- **RSS → Twitter**: Use Zapier or Make: trigger “New item in RSS feed” with URL `https://datakru.com/blogs/feed`, action “Post to Twitter” (title + link). One tweet per new blog post.
+- **Scheduling**: Use Buffer, Hypefury, or Typefully to schedule 1–2 tweets per day; add blog promo tweets when you publish.
+
+## Tweet export (Buffer / Hypefury / Typefully)
+
+If you add a `tweets` list to blog frontmatter (see Option A), run:
+
+```bash
+python export_tweets_from_blogs.py
+```
+
+This writes `tweets_for_buffer.json` (and `tweets_for_buffer.yaml` if PyYAML is installed). Copy the tweet text into your scheduler. The script prints each tweet to stdout with its source post.
 
 ## Next Steps
 
 1. ✅ Blog structure created
-2. ⏳ Add database support for posts
-3. ⏳ Create admin interface for blog management
-4. ⏳ Add markdown support
-5. ⏳ Add image uploads
-6. ⏳ Add search functionality
+2. ✅ RSS feed (`/blogs/feed`)
+3. ✅ File-based posts from `blogs/*.md` with frontmatter and `published_date`
+4. ✅ Tweet export script for frontmatter `tweets`
+5. ⏳ Add database support for posts (optional)
+6. ⏳ Admin interface for blog management
+7. ⏳ Search functionality
 
 ## Deployment
 

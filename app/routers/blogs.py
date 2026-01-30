@@ -3,12 +3,13 @@ Blog Router
 Handles blog listing, individual blog posts, and blog management
 """
 from fastapi import APIRouter, Request, Depends, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
 import os
+import re
 
 from app.database import get_db
 from app.routers.auth import get_current_user_from_cookie
@@ -44,7 +45,30 @@ class BlogPost:
         self.featured = featured
 
 
-# Sample blog posts (in production, this would come from a database)
+def _get_blog_base_url() -> str:
+    """Base URL for blog links (e.g. in RSS). Set BLOG_BASE_URL in env or use default."""
+    return os.getenv("BLOG_BASE_URL", "https://datakru.com").rstrip("/")
+
+
+def _rss_date(dt: datetime) -> str:
+    """Format datetime for RSS pubDate (RFC 2822)."""
+    return dt.strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+
+def _escape_xml(text: str) -> str:
+    """Escape text for use in XML content."""
+    if not text:
+        return ""
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&apos;")
+    )
+
+
+# Sample blog posts (in production, this would come from a database or blogs/*.md)
 SAMPLE_BLOG_POSTS = [
     BlogPost(
         slug="introducing-datakru",
@@ -239,6 +263,122 @@ SAMPLE_BLOG_POSTS = [
 ]
 
 
+def _load_posts_from_markdown() -> List[BlogPost]:
+    """Load blog posts from blogs/*.md (frontmatter + body). Only includes posts with published_at <= now."""
+    try:
+        import frontmatter
+        import markdown
+    except ImportError:
+        return []
+
+    # Project root: app/routers/blogs.py -> app/routers -> app -> project root
+    _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    blogs_dir = os.path.join(_root, "blogs")
+    if not os.path.isdir(blogs_dir):
+        return []
+
+    now = datetime.utcnow()
+    posts = []
+    for name in sorted(os.listdir(blogs_dir)):
+        if not name.endswith(".md"):
+            continue
+        path = os.path.join(blogs_dir, name)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                doc = frontmatter.load(f)
+        except Exception:
+            continue
+        meta = doc.metadata
+        slug = meta.get("slug") or re.sub(r"[^a-z0-9]+", "-", name[:-3].lower()).strip("-")
+        title = meta.get("title") or name[:-3].replace("-", " ").title()
+        author = meta.get("author", "DataKru")
+        raw_date = meta.get("published_date") or meta.get("date")
+        if not raw_date:
+            continue
+        if isinstance(raw_date, datetime):
+            published_date = raw_date
+        elif isinstance(raw_date, str):
+            try:
+                published_date = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                if published_date.tzinfo:
+                    published_date = published_date.replace(tzinfo=None)
+            except ValueError:
+                try:
+                    published_date = datetime.strptime(raw_date[:10], "%Y-%m-%d")
+                except ValueError:
+                    continue
+        else:
+            continue
+        if published_date > now:
+            continue
+        tags = meta.get("tags") or []
+        if isinstance(tags, str):
+            tags = [t.strip() for t in tags.split(",")]
+        excerpt = meta.get("excerpt") or ""
+        featured = bool(meta.get("featured", False))
+        body = doc.content or ""
+        content = markdown.markdown(body, extensions=["extra", "nl2br"])
+        if not excerpt and content:
+            plain = re.sub(r"<[^>]+>", "", content)[:200]
+            excerpt = plain + "..." if len(plain) >= 200 else plain
+        posts.append(
+            BlogPost(
+                slug=slug,
+                title=title,
+                content=content,
+                author=author,
+                published_date=published_date,
+                tags=tags,
+                excerpt=excerpt,
+                featured=featured,
+            )
+        )
+    return posts
+
+
+def _get_posts() -> List[BlogPost]:
+    """Return all blog posts: file-based posts from blogs/*.md plus sample posts (file slugs take precedence)."""
+    file_posts = _load_posts_from_markdown()
+    file_slugs = {p.slug for p in file_posts}
+    sample_only = [p for p in SAMPLE_BLOG_POSTS if p.slug not in file_slugs]
+    return file_posts + sample_only
+
+
+@router.get("/feed", response_class=Response)
+async def blog_rss_feed():
+    """RSS 2.0 feed for blog posts. Use with Zapier/Make for RSS → Twitter automation."""
+    base = _get_blog_base_url()
+    posts = sorted(_get_posts(), key=lambda x: x.published_date, reverse=True)
+    items = []
+    for p in posts:
+        link = f"{base}/blogs/{p.slug}"
+        desc = _escape_xml((p.excerpt or p.content[:200] or "")[:500])
+        pub = _rss_date(p.published_date)
+        items.append(
+            f"    <item>\n"
+            f"      <title>{_escape_xml(p.title)}</title>\n"
+            f"      <link>{_escape_xml(link)}</link>\n"
+            f"      <description>{desc}</description>\n"
+            f"      <pubDate>{pub}</pubDate>\n"
+            f"      <guid isPermaLink=\"true\">{_escape_xml(link)}</guid>\n"
+            f"    </item>"
+        )
+    channel_items = "\n".join(items)
+    rss = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "  <channel>\n"
+        "    <title>DataKru Blog</title>\n"
+        f"    <link>{_escape_xml(base)}/blogs</link>\n"
+        "    <description>DataKru blog – data engineering, democratization, and building in public.</description>\n"
+        f"    <atom:link href=\"{_escape_xml(base)}/blogs/feed\" rel=\"self\" type=\"application/rss+xml\"/>\n"
+        f"{channel_items}\n"
+        "  </channel>\n"
+        "</rss>"
+    )
+    return Response(content=rss, media_type="application/rss+xml")
+
+
 @router.get("", response_class=HTMLResponse)
 async def blog_list(request: Request, db: Session = Depends(get_db)):
     """Display list of all blog posts"""
@@ -250,7 +390,7 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
         pass  # Blog is public, user not required
     
     # Sort posts by date (newest first)
-    posts = sorted(SAMPLE_BLOG_POSTS, key=lambda x: x.published_date, reverse=True)
+    posts = sorted(_get_posts(), key=lambda x: x.published_date, reverse=True)
     
     # GA4 ID is automatically added by shared templates
     return templates.TemplateResponse("blogs/list.html", {
@@ -265,7 +405,7 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
 async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     """Display individual blog post"""
     # Find the blog post
-    post = next((p for p in SAMPLE_BLOG_POSTS if p.slug == slug), None)
+    post = next((p for p in _get_posts() if p.slug == slug), None)
     
     if not post:
         raise HTTPException(status_code=404, detail="Blog post not found")
@@ -278,13 +418,14 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
         pass
     
     # Get related posts (same tags, or recent posts if no tag matches)
+    all_posts = _get_posts()
     related_posts = [
-        p for p in SAMPLE_BLOG_POSTS 
+        p for p in all_posts
         if p.slug != slug and set(p.tags) & set(post.tags)
     ]
     # If no related posts by tags, show recent posts
     if not related_posts:
-        related_posts = [p for p in SAMPLE_BLOG_POSTS if p.slug != slug]
+        related_posts = [p for p in all_posts if p.slug != slug]
     related_posts = related_posts[:3]
     
     # GA4 ID is automatically added by shared templates
@@ -309,7 +450,7 @@ async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db))
     
     # Filter posts by tag
     posts = [
-        p for p in SAMPLE_BLOG_POSTS 
+        p for p in _get_posts()
         if tag.lower() in [t.lower() for t in p.tags]
     ]
     posts = sorted(posts, key=lambda x: x.published_date, reverse=True)

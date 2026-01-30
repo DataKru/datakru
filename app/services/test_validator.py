@@ -153,7 +153,14 @@ class TestValidator:
         """
         Validate row count matches expected value.
         
-        Config structure:
+        Config structure (supports multiple formats):
+        Format 1 (from UI):
+        {
+            "min_rows": 0,      # optional
+            "max_rows": 1000    # optional
+        }
+        
+        Format 2 (original):
         {
             "tolerance": "exact" | "min" | "max" | "range",
             "expected_count": 1000,  # for exact
@@ -162,7 +169,37 @@ class TestValidator:
         }
         """
         actual_count = len(df)
-        tolerance = config.get("tolerance", "exact")
+        
+        # Handle UI format (min_rows/max_rows)
+        if "min_rows" in config or "max_rows" in config:
+            min_rows = config.get("min_rows")
+            max_rows = config.get("max_rows")
+            
+            # Convert to range tolerance format
+            if min_rows is not None and max_rows is not None:
+                tolerance = "range"
+                min_count = min_rows
+                max_count = max_rows
+            elif min_rows is not None:
+                tolerance = "min"
+                min_count = min_rows
+                max_count = None
+            elif max_rows is not None:
+                tolerance = "max"
+                min_count = None
+                max_count = max_rows
+            else:
+                # Both None - pass anything
+                return {
+                    "passed": True,
+                    "actual_count": actual_count,
+                    "message": f"Row count: {actual_count}"
+                }
+        else:
+            # Original format
+            tolerance = config.get("tolerance", "exact")
+            min_count = config.get("min_count")
+            max_count = config.get("max_count")
         
         if tolerance == "exact":
             expected_count = config.get("expected_count")
@@ -181,7 +218,8 @@ class TestValidator:
             }
         
         elif tolerance == "min":
-            min_count = config.get("min_count", 0)
+            if min_count is None:
+                min_count = 0
             passed = actual_count >= min_count
             return {
                 "passed": passed,
@@ -191,11 +229,10 @@ class TestValidator:
             }
         
         elif tolerance == "max":
-            max_count = config.get("max_count")
             if max_count is None:
                 return {
                     "passed": False,
-                    "error": "max_count required for max tolerance"
+                    "error": "max_count/max_rows required for max tolerance"
                 }
             passed = actual_count <= max_count
             return {
@@ -206,12 +243,12 @@ class TestValidator:
             }
         
         elif tolerance == "range":
-            min_count = config.get("min_count", 0)
-            max_count = config.get("max_count")
+            if min_count is None:
+                min_count = 0
             if max_count is None:
                 return {
                     "passed": False,
-                    "error": "max_count required for range tolerance"
+                    "error": "max_count/max_rows required for range tolerance"
                 }
             passed = min_count <= actual_count <= max_count
             return {

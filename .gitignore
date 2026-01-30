@@ -63,4 +63,7 @@ logs/
 
 # Uploads (for development)
 uploads/
-output/ 
+output/
+
+# Beta signups (user emails - do not commit)
+data/ 

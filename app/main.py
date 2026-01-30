@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
@@ -113,11 +113,41 @@ app.include_router(blogs.router, tags=["Blog"])
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("static/reports", exist_ok=True)
 os.makedirs("config", exist_ok=True)
+BETA_SIGNUPS_FILE = "data/beta_signups.json"
 
 # Initialize default configurations
 from app.utils.config_loader import ConfigLoader
 config_loader = ConfigLoader()
 config_loader.create_default_configs()
+
+@app.get("/platform")
+async def platform_page(request: Request):
+    """How it works - Platform overview (fixes 404 from footer Platform link)"""
+    return templates.TemplateResponse("pages/how_it_works.html", {"request": request})
+
+
+@app.post("/api/beta-signup")
+async def beta_signup(email: str = Form(...)):
+    """Capture email for beta/early adopter list"""
+    import re
+    email = email.strip().lower()
+    if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    os.makedirs(os.path.dirname(BETA_SIGNUPS_FILE) or ".", exist_ok=True)
+    signups = []
+    if os.path.exists(BETA_SIGNUPS_FILE):
+        try:
+            with open(BETA_SIGNUPS_FILE, "r") as f:
+                signups = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            signups = []
+    from datetime import datetime
+    if not any(s.get("email") == email for s in signups):
+        signups.append({"email": email, "created_at": datetime.utcnow().isoformat()})
+        with open(BETA_SIGNUPS_FILE, "w") as f:
+            json.dump(signups, f, indent=2)
+    return {"status": "success", "message": "Thanks! You're on the list."}
+
 
 @app.get("/")
 async def home(request: Request):
