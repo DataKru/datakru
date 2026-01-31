@@ -51,11 +51,17 @@ class TestExecutor:
     
     def _load_from_file(self, config: Dict[str, Any]) -> pd.DataFrame:
         """Load data from a file"""
-        # Support both 'file_path' (original) and 'path' (from UI)
-        file_path = config.get("file_path") or config.get("path")
-        
+        # Support file_path, path (UI), and filePath (camelCase)
+        file_path = (
+            config.get("file_path")
+            or config.get("path")
+            or config.get("filePath")
+        )
         if not file_path:
-            raise ValueError("file_path or path is required in data_source_config for file data source")
+            raise ValueError(
+                "file_path or path is required in data_source_config for file data source. "
+                "Use e.g. {\"file_path\": \"/path/to/file.csv\"} or {\"path\": \"/path/to/file.csv\"}."
+            )
         
         # Check if file exists
         if not os.path.exists(file_path):
