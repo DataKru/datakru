@@ -14,12 +14,24 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Bcrypt only accepts passwords up to 72 bytes; truncate to avoid ValueError
+BCRYPT_MAX_PASSWORD_BYTES = 72
+
+def _truncate_password_for_bcrypt(password: str) -> str:
+    """Truncate password to 72 bytes for bcrypt (required by the algorithm)."""
+    encoded = password.encode("utf-8")
+    if len(encoded) <= BCRYPT_MAX_PASSWORD_BYTES:
+        return password
+    return encoded[:BCRYPT_MAX_PASSWORD_BYTES].decode("utf-8", errors="ignore")
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a password against its hash"""
-    return pwd_context.verify(plain_password, hashed_password)
+    plain = _truncate_password_for_bcrypt(plain_password)
+    return pwd_context.verify(plain, hashed_password)
 
 def get_password_hash(password: str) -> str:
     """Hash a password"""
+    password = _truncate_password_for_bcrypt(password)
     return pwd_context.hash(password)
 
 def get_user(db: Session, username: str) -> Optional[User]:
