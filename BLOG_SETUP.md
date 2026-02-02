@@ -114,18 +114,102 @@ This writes `tweets_for_buffer.json` (and `tweets_for_buffer.yaml` if PyYAML is 
 
 ## Deployment
 
-The blog is ready to use! Just deploy the updated code:
+Deploy the blog (and app) by pushing code to the server and restarting the service. **`.marketing/` is in `.gitignore`** — it stays local and is not pushed.
+
+---
+
+### Option 1: Deploy to Dev first (recommended)
+
+**1. Local — commit and push**
 
 ```bash
-# Copy files to server
-scp app/routers/blogs.py root@206.189.130.253:/opt/datakru/app/routers/
-scp -r templates/blogs root@206.189.130.253:/opt/datakru/templates/
-scp app/main.py root@206.189.130.253:/opt/datakru/app/
-scp templates/base.html root@206.189.130.253:/opt/datakru/templates/
+cd /Users/iamaditya010/Documents/Code/dataengineeringapp
 
-# Restart DataKru
+git status                    # .marketing/ should not appear (ignored)
+git checkout dev              # or: git checkout -b dev
+
+git add .
+git commit -m "Blog: RSS, file-based posts, first post + images"
+git push origin dev
+```
+
+**2. Server — pull and restart (dev)**
+
+```bash
 ssh root@206.189.130.253
-systemctl restart datakru
+
+cd /opt/datakru/datakru_dev
+git pull origin dev
+source venv/bin/activate
+pip install -r requirements.txt
+rm -rf app/__pycache__ app/routers/__pycache__
+sudo systemctl restart datakru-dev
+sleep 5
+sudo systemctl status datakru-dev
+```
+
+**3. Verify**
+
+- Blog list: `https://dev.datakru.com/blogs` or `http://206.189.130.253:8001/blogs`
+- First post: `https://dev.datakru.com/blogs/what-is-data-engineering-why-business-needs-it`
+- RSS: `https://dev.datakru.com/blogs/feed`
+
+---
+
+### Option 2: Deploy to Production (datakru.com)
+
+After checking dev, deploy to production:
+
+**1. Local — push to main**
+
+```bash
+cd /Users/iamaditya010/Documents/Code/dataengineeringapp
+git checkout main
+git merge dev                  # or commit on main
+git push origin main
+```
+
+**2. Server — pull and restart (production)**
+
+```bash
+ssh root@206.189.130.253
+
+cd /opt/datakru/datakru        # or /opt/datakru if that is your app root
+git pull origin main
+source venv/bin/activate
+pip install -r requirements.txt
+rm -rf app/__pycache__ app/routers/__pycache__
+sudo systemctl restart datakru
+sleep 5
+sudo systemctl status datakru
+```
+
+**3. Verify**
+
+- `https://datakru.com/blogs`
+- `https://datakru.com/blogs/what-is-data-engineering-why-business-needs-it`
+- `https://datakru.com/blogs/feed`
+
+---
+
+### If you don’t use git on the server (copy files only)
+
+Use your **production** app root (e.g. `/opt/datakru` or `/opt/datakru/datakru`):
+
+```bash
+cd /Users/iamaditya010/Documents/Code/dataengineeringapp
+APP_ROOT=root@206.189.130.253:/opt/datakru   # change path if different
+
+scp app/routers/blogs.py $APP_ROOT/app/routers/
+scp -r templates/blogs $APP_ROOT/templates/
+scp app/main.py $APP_ROOT/app/
+scp -r blogs $APP_ROOT/
+scp -r static/blog $APP_ROOT/static/
+scp requirements.txt $APP_ROOT/
+
+ssh root@206.189.130.253 "cd /opt/datakru && source venv/bin/activate && pip install -r requirements.txt && sudo systemctl restart datakru"
 ```
 
 Then visit: `https://datakru.com/blogs`
+
+**Optional:** On the server, set `BLOG_BASE_URL=https://datakru.com` in your app’s environment (e.g. in `.env` or systemd) so RSS feed links use the correct domain.
