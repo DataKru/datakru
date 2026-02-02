@@ -4,9 +4,9 @@
 
 {% block content %}
 <div class="container py-5">
-    <div class="row">
+    <div class="row g-4">
         <!-- Main Content -->
-        <div class="col-lg-8">
+        <div class="col-lg-8 order-2 order-lg-1">
             <!-- Breadcrumb -->
             <nav aria-label="breadcrumb" class="mb-4">
                 <ol class="breadcrumb">
@@ -77,8 +77,8 @@
         </div>
 
         <!-- Sidebar -->
-        <div class="col-lg-4">
-            <div class="sticky-top" style="top: 100px;">
+        <div class="col-lg-4 order-1 order-lg-2">
+            <div class="sticky-top pt-0" style="top: 1rem;">
                 <!-- Related Posts -->
                 {% if related_posts %}
                 <div class="card mb-4">
@@ -114,6 +114,16 @@
     font-size: 1.1rem;
     line-height: 1.8;
     color: #333;
+    overflow-wrap: break-word;
+}
+
+/* Keep images inside content column so they don't overlap the sidebar */
+.blog-content img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 1.5rem 0;
+    border-radius: 0.5rem;
 }
 
 .blog-content h2 {
