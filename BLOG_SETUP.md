@@ -4,6 +4,20 @@
 
 The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better SEO and easier maintenance. It supports **file-based posts** (Markdown with frontmatter), **RSS feed** for automation, and **tweet export** for Buffer/Hypefury/Typefully.
 
+---
+
+## Where blog content is stored
+
+| What | Where |
+|------|--------|
+| **Live posts (Markdown)** | **`blogs/*.md`** — Each file has YAML frontmatter (slug, title, author, published_date, tags, excerpt, featured) and a Markdown body. Only files with `published_date` ≤ now are shown. |
+| **Sample / fallback posts** | **`app/routers/blogs.py`** — In-code list `SAMPLE_BLOG_POSTS` (e.g. "Introducing DataKru"). File-based posts and sample posts are merged; same slug in a file overrides the sample. |
+| **Blog images** | **`static/blog/`** — e.g. `static/blog/data-pipeline-flow.png`. Referenced in Markdown as `/static/blog/filename.png`. |
+| **Templates** | **`templates/blogs/list.html`**, **`templates/blogs/post.html`** — Listing and single-post layout. |
+| **Router & RSS** | **`app/routers/blogs.py`** — Routes for `/blogs`, `/blogs/{slug}`, `/blogs/tag/{tag}`, `/blogs/feed` (RSS). |
+
+**Confidential / draft content:** `.marketing/blogs/` holds drafts and archived posts; it is in `.gitignore` and is not deployed.
+
 ## What's Included
 
 ### 1. Blog Router (`app/routers/blogs.py`)
