@@ -810,7 +810,7 @@ function buildDataSourceConfig(dataSourceType) {
         case 'file':
             const path = document.getElementById('dataSourcePath').value.trim();
             if (!path) return null;
-            return { path };
+            return { path, file_path: path };
         case 'database':
             const connection = document.getElementById('dataSourceConnection').value.trim();
             const table = document.getElementById('dataSourceTable').value.trim();

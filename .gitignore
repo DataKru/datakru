@@ -66,4 +66,7 @@ uploads/
 output/
 
 # Beta signups (user emails - do not commit)
-data/ 
+data/
+
+# Marketing — confidential, do not push
+.marketing/ 
