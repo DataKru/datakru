@@ -1,0 +1,42 @@
+# Git and IDE
+.git
+.gitignore
+.cursor
+.vscode
+*.swp
+*.swo
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv
+.venv
+env
+.env
+.env.*
+*.egg-info
+.eggs
+dist
+build
+
+# Node (if any)
+node_modules
+npm-debug.log
+
+# Docs; exclude stray markdown but keep post sources under blogs/
+docs/
+**/*.md
+!blogs/**/*.md
+.marketing/
+.pytest_cache
+.coverage
+htmlcov
+
+# Large or unnecessary
+*.tar
+*.zip
+*.log
+.DS_Store

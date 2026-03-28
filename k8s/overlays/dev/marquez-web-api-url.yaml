@@ -1,0 +1,13 @@
+# Set Marquez Web to use dev API host (browser must call public URL)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez-web
+spec:
+  template:
+    spec:
+      containers:
+        - name: marquez-web
+          env:
+            - name: MARQUEZ_API_URL
+              value: "https://api.marquez.dev.datakru.com"

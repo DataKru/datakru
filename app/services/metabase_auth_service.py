@@ -15,7 +15,7 @@ class MetabaseAuthService:
     """Service for managing Metabase authentication via API"""
     
     def __init__(self):
-        self.base_url = os.getenv("METABASE_URL", "http://localhost:3001")
+        self.base_url = os.getenv("METABASE_URL", "https://metabase.datakru.com")
         self.admin_email = os.getenv("METABASE_ADMIN_EMAIL", "adityanarayanpadhi@gmail.com")
         self.admin_password = os.getenv("METABASE_ADMIN_PASSWORD", "")
         self.admin_session_token = None
@@ -188,7 +188,7 @@ class MetabaseAuthService:
         # Metabase uses cookie-based auth, so we return the base URL
         # The session token should be set as a cookie named 'metabase.SESSION'
         return self.base_url
-    
+
     def health_check(self) -> Dict[str, Any]:
         """Check if Metabase is healthy and accessible"""
         try:

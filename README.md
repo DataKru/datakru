@@ -1,105 +1,42 @@
-# Data Engineering Application
+# DataKru — Data Engineering Platform
 
-A modern data engineering platform with a beautiful UI for data ingestion, quality checks, and automated EDA.
+FastAPI app for ingestion, quality, EDA, pipelines, and a **Markdown blog** at `/blogs`.
 
-## Features
+## Documentation
 
-### Current Features
-- **Data Ingestion**: Import data from multiple sources
-  - File Upload (CSV, Excel, Parquet, JSON)
-  - API Connection
-  - SQL Database Connection (PostgreSQL, MySQL, SQL Server)
-- **Auto EDA**: Automated Exploratory Data Analysis
-  - Comprehensive profiling reports
-  - Data quality metrics
-  - Statistical insights
-- **Data Quality Checks**:
-  - Missing value analysis
-  - Duplicate detection
-  - Data type validation
-- **Data Visualization**:
-  - Interactive charts (histograms, scatter plots, bar charts, etc.)
-  - Customizable visualization options
+| Topic | Location |
+|--------|----------|
+| **Deploy: local → Git → Docker → Kubernetes** | [docs/DEPLOY_WORKFLOW.md](docs/DEPLOY_WORKFLOW.md) |
+| **Blog (posts, templates, SEO)** | [BLOG_SETUP.md](BLOG_SETUP.md) |
+| **Decap CMS (`/admin`)** | [docs/DECAP_CMS.md](docs/DECAP_CMS.md) |
+| **Docker image & secrets** | [docs/APP-IMAGE-AND-SECRETS.md](docs/APP-IMAGE-AND-SECRETS.md) |
+| **Kubernetes** | [k8s/README.md](k8s/README.md) · [k8s/TROUBLESHOOTING.md](k8s/TROUBLESHOOTING.md) |
+| **Metabase (reference)** | [METABASE_QUICK_REFERENCE.md](METABASE_QUICK_REFERENCE.md) |
 
-### Coming Soon
-- Data Transformation Pipeline
-- Data Validation Rules
-- Scheduling and Monitoring
-- Data Lineage Tracking
+## Quick start (local)
 
-## Tech Stack
-- **Backend**: FastAPI
-- **Frontend**: HTML, JavaScript, TailwindCSS
-- **Data Processing**: Pandas, NumPy
-- **Visualization**: Plotly
-- **EDA**: ydata-profiling (formerly pandas-profiling)
-
-## Setup and Installation
-
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd dataengineeringapp
-```
-
-2. Create a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-3. Install dependencies:
-```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-4. Run the application:
-```bash
 python main.py
 ```
 
-5. Access the application at http://localhost:8000
+Open http://localhost:8000 — blog at http://localhost:8000/blogs
 
-## Project Structure
+## Stack
+
+- **Backend:** FastAPI, SQLAlchemy, MySQL (see `app/database.py`)
+- **UI:** Jinja2, Bootstrap (app shell), Tailwind on blog pages
+- **Blog:** `blogs/*.md` + `templates/blogs/`, `static/blog/`
+
+## Repo layout (short)
+
 ```
-dataengineeringapp/
-├── app/                    # FastAPI application
-│   ├── main.py            # Main application entry point
-│   ├── routers/           # API route handlers
-│   │   ├── ingestion.py   # Data ingestion endpoints
-│   │   └── eda.py         # EDA and visualization endpoints
-│   ├── models/            # Pydantic models
-│   │   └── ingestion_models.py
-│   ├── services/          # Business logic
-│   └── utils/             # Utility functions
-│       └── db_utils.py    # Database utilities
-├── static/                # Static files
-│   └── reports/           # Generated reports
-├── templates/             # HTML templates
-│   └── index.html         # Main UI template
-├── uploads/               # Uploaded files storage
-├── main.py                # Application entry point
-└── requirements.txt       # Project dependencies
+app/           # FastAPI routes and services
+blogs/         # Post sources (Markdown) — must ship in the Docker image
+admin/         # Decap CMS static UI → served at /admin
+static/        # Assets including static/blog images
+templates/     # HTML templates
+k8s/           # Kubernetes manifests
+oauth-proxy/   # Optional GitHub OAuth for Decap (see Dockerfile there)
 ```
-
-## Usage
-
-1. **Data Ingestion**:
-   - Upload a file (CSV, Excel, Parquet, JSON)
-   - Connect to an API endpoint
-   - Connect to a SQL database
-
-2. **Data Quality Checks**:
-   - View missing value statistics
-   - Check for duplicates
-   - Analyze column data types
-
-3. **Automated EDA**:
-   - Generate comprehensive profiling reports
-   - Visualize data distributions
-   - Explore correlations and relationships
-
-4. **Data Visualization**:
-   - Create various chart types
-   - Customize visualizations
-   - Export and share insights

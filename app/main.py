@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request, HTTPException, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -34,7 +36,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
@@ -82,8 +84,22 @@ class CustomJSONResponse(JSONResponse):
 # Override default JSONResponse
 app.router.default_response_class = CustomJSONResponse
 
-# Mount static files
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Project root (directory containing `admin/`, `static/`) — avoids cwd issues in containers
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_STATIC_DIR = _PROJECT_ROOT / "static"
+_ADMIN_DIR = _PROJECT_ROOT / "admin"
+
+# Main site static assets (required for the UI)
+app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
+
+# Decap CMS (Dockerfile guarantees admin/index.html exists in release images)
+if _ADMIN_DIR.is_dir() and (_ADMIN_DIR / "index.html").is_file():
+    app.mount("/admin", StaticFiles(directory=str(_ADMIN_DIR), html=True), name="decap_admin")
+else:
+    logger.warning(
+        "Decap CMS admin/ missing under %s — build with admin/ or copy admin/ into image.",
+        _ADMIN_DIR,
+    )
 
 # Configure templates - use shared instance with GA4 support
 from app.utils.templates import templates
@@ -107,6 +123,7 @@ app.include_router(transformation.router, prefix="/api/transformation", tags=["D
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
 app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platform API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
+app.include_router(seo.router, tags=["SEO"])
 app.include_router(blogs.router, tags=["Blog"])
 
 # Create necessary directories

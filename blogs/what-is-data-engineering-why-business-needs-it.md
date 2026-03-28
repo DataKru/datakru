@@ -5,7 +5,9 @@ author: DataKru
 published_date: "2026-02-06"
 tags: [Data Engineering, BI, Data Science, AI, Data Quality]
 excerpt: "Good decisions need good data. Here's what data engineering is, why any business needs it, and how it connects BI, data science, and AI."
-featured: true
+featured: false
+# Card / OG / social preview image (replace with e.g. /static/blog/your-hero.png)
+featured_image: "/static/blog/hero-data-engineering.svg"
 ---
 
 # What Is Data Engineering, and Why Does Every Business Need It?
@@ -22,7 +24,7 @@ This post is for founders, operators, and anyone who's heard "data is the new oi
 
 Think of it as the plumbing and electrical work behind the scenes. Without it, you might have raw data everywhere—in apps, databases, spreadsheets, APIs—but no single source of truth, no clear pipeline from "what happened" to "what we know," and no way to trust the numbers when it's time to decide.
 
-![Data pipeline flow: from sources to analytics](/static/blog/data-pipeline-flow.png)
+![Data pipeline flow: from sources to analytics](/static/blog/data-pipeline-flow.svg)
 
 Data engineers design and build:
 
@@ -83,7 +85,7 @@ The outcome: **one version of the truth**, available on a schedule, so the busin
 
 ## BI, Data Science, and AI—All Rest on Quality Data
 
-![BI, Data Science, and AI built on a data engineering foundation](/static/blog/bi-ai-ds-foundation.png)
+![BI, Data Science, and AI built on a data engineering foundation](/static/blog/bi-ai-ds-foundation.svg)
 
 ### Business Intelligence (BI)
 
@@ -103,7 +105,7 @@ So: **BI, DS, and AI are closely coupled with good-quality data.** The better th
 
 ## Why Data Is the New Oil
 
-![Data is the new oil: raw value, refinement, distribution, advantage](/static/blog/data-new-oil.png)
+![Data is the new oil: raw value, refinement, distribution, advantage](/static/blog/data-new-oil.svg)
 
 The saying "data is the new oil" isn't just a slogan. Like oil:
 

@@ -9,4 +9,5 @@ spec:
   resources:
     requests:
       storage: 10Gi
+  # DigitalOcean: do-block-storage | Hetzner/k3s: longhorn, local-path, or hcloud-volumes
   storageClassName: do-block-storage 

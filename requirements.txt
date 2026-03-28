@@ -43,6 +43,7 @@ openlineage-python==0.30.0
 # Blog: Markdown and frontmatter
 markdown>=3.5.0
 python-frontmatter>=1.1.0
+html2text>=2024.2.26  # blog migration / HTML→MD tooling
 
 # Utilities
 chardet==5.2.0

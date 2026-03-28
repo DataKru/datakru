@@ -1,0 +1,42 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: observability-ingress
+spec:
+  tls:
+    - hosts:
+        - metabase.dev.datakru.com
+        - marquez.dev.datakru.com
+        - api.marquez.dev.datakru.com
+      secretName: observability-tls
+  rules:
+    - host: metabase.dev.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: metabase
+                port:
+                  number: 3000
+    - host: marquez.dev.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: marquez-web
+                port:
+                  number: 3000
+    - host: api.marquez.dev.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: marquez
+                port:
+                  number: 5000

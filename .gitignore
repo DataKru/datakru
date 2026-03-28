@@ -69,4 +69,9 @@ output/
 data/
 
 # Marketing — confidential, do not push
-.marketing/ 
+.marketing/
+
+# Decap CMS admin is source-controlled at /admin
+
+# OAuth proxy (npm install locally only; image uses Dockerfile)
+oauth-proxy/node_modules/

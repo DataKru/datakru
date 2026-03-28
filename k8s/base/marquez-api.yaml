@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: marquez
+  labels:
+    app: marquez
+spec:
+  ports:
+    - port: 5000
+      targetPort: 5000
+      name: http
+  selector:
+    app: marquez
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez
+  labels:
+    app: marquez
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: marquez
+  template:
+    metadata:
+      labels:
+        app: marquez
+    spec:
+      containers:
+        - name: marquez
+          image: marquezproject/marquez:latest
+          env:
+            - name: MARQUEZ_HOST
+              value: "0.0.0.0"
+            - name: MARQUEZ_PORT
+              value: "5000"
+            - name: MARQUEZ_DB_HOST
+              value: "marquez-db"
+            - name: MARQUEZ_DB_PORT
+              value: "5432"
+            - name: MARQUEZ_DB_NAME
+              value: "marquez"
+            - name: MARQUEZ_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: marquez-db-secret
+                  key: username
+            - name: MARQUEZ_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: marquez-db-secret
+                  key: password
+            - name: MARQUEZ_CONFIG
+              value: "/usr/src/app/config.yml"
+          ports:
+            - containerPort: 5000
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /usr/src/app/config.yml
+              subPath: config.yml
+          livenessProbe:
+            tcpSocket:
+              port: 5000
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          readinessProbe:
+            tcpSocket:
+              port: 5000
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "384Mi"
+              cpu: "150m"
+            limits:
+              memory: "768Mi"
+              cpu: "500m"
+      volumes:
+        - name: config
+          configMap:
+            name: marquez-config

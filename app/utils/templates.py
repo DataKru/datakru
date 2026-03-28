@@ -1,29 +1,94 @@
 """
-Shared templates instance with GA4 support
-All routers should import templates from here instead of creating their own
+Shared templates instance with GA4 support.
+All routers should import ``templates`` from here instead of creating their own.
 """
-from fastapi.templating import Jinja2Templates
-from typing import Dict, Any, Optional
+import json
+import re
 
-# Create shared templates instance
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+from typing import Any
+
+
+# ── Jinja2 templates ────────────────────────────────────────────
 templates = Jinja2Templates(directory="templates")
 
-# Monkey patch to automatically include GA4 ID
-original_template_response = templates.TemplateResponse
 
-def template_response_with_ga4(template_name: str, context: Optional[Dict[str, Any]] = None, **kwargs):
-    """Wrapper to add GA4 ID to all template contexts"""
-    if context is None:
-        context = {}
-    if "ga_measurement_id" not in context:
-        # Import here to ensure analytics module has loaded environment variables
-        from app.utils.analytics import GA_MEASUREMENT_ID
-        # Always set it, even if empty (let template handle the condition)
-        context["ga_measurement_id"] = GA_MEASUREMENT_ID
-        # Debug: log if empty (remove after fixing)
-        if not GA_MEASUREMENT_ID:
-            import logging
-            logging.warning(f"GA4: GA_MEASUREMENT_ID is empty when rendering {template_name}")
-    return original_template_response(template_name, context, **kwargs)
+# ── Custom filters ──────────────────────────────────────────────
+def _tojson_filter(value: Any) -> Markup:
+    """Serialize to JSON for ``<script type="application/ld+json">`` blocks."""
+    return Markup(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
-templates.TemplateResponse = template_response_with_ga4
+
+def _striptags(value: Any) -> str:
+    """Strip HTML tags for plain-text excerpts (blog cards, meta)."""
+    if value is None:
+        return ""
+    s = re.sub(r"<[^>]+>", " ", str(value))
+    return re.sub(r"\s+", " ", s).strip()
+
+
+templates.env.filters["striptags"] = _striptags
+templates.env.filters["tojson"] = _tojson_filter
+
+
+# ── GA4 measurement ID (available in every template as a global) ─
+# Using a lazy object avoids circular-import issues at module load
+# and avoids monkey-patching TemplateResponse (which breaks across
+# Starlette versions).
+class _LazyGA4:
+    """Resolves GA4 measurement ID on first access."""
+    _value: str | None = None
+
+    def _resolve(self) -> str:
+        if self._value is None:
+            try:
+                from app.utils.analytics import GA_MEASUREMENT_ID
+                self._value = GA_MEASUREMENT_ID or ""
+            except Exception:
+                self._value = ""
+        return self._value
+
+    def __str__(self) -> str:
+        return self._resolve()
+
+    def __bool__(self) -> bool:
+        return bool(self._resolve())
+
+    def __repr__(self) -> str:
+        return self._resolve()
+
+    def __eq__(self, other: object) -> bool:
+        return str(self) == str(other)
+
+    def __hash__(self) -> int:
+        return hash(str(self))
+
+
+templates.env.globals["ga_measurement_id"] = _LazyGA4()
+
+
+# ── Starlette TemplateResponse compatibility shim ───────────────
+# Newer Starlette expects: TemplateResponse(request, name, context, ...)
+# This codebase still uses the classic style in many routes:
+#   TemplateResponse(name, {"request": request, ...})
+# Reorder arguments safely so the existing app keeps working.
+_original_template_response = templates.TemplateResponse
+
+
+def _template_response_compat(*args, **kwargs):
+    if (
+        len(args) >= 2
+        and isinstance(args[0], str)
+        and isinstance(args[1], dict)
+        and "request" in args[1]
+    ):
+        name = args[0]
+        context = args[1]
+        request = context["request"]
+        rest = args[2:]
+        return _original_template_response(request, name, context, *rest, **kwargs)
+    return _original_template_response(*args, **kwargs)
+
+
+templates.TemplateResponse = _template_response_compat

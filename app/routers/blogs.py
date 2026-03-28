@@ -6,10 +6,11 @@ from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Any, Dict
 from datetime import datetime
 import os
 import re
+from urllib.parse import quote, urljoin
 
 from app.database import get_db
 from app.routers.auth import get_current_user_from_cookie
@@ -17,6 +18,11 @@ from app.utils.analytics import get_ga4_context
 from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter(prefix="/blogs", tags=["blogs"])
+
+LIST_SEO_DESCRIPTION = (
+    "Practical notes on data engineering, BI, AI, and building DataKru — guides and product updates "
+    "for teams who want reliable data without enterprise gatekeeping."
+)
 
 
 async def get_user_or_none(request: Request, db: Session = Depends(get_db)):
@@ -32,9 +38,19 @@ async def get_user_or_none(request: Request, db: Session = Depends(get_db)):
 
 # Blog post model (can be moved to models.py later)
 class BlogPost:
-    def __init__(self, slug: str, title: str, content: str, author: str, 
-                 published_date: datetime, tags: List[str] = None, 
-                 excerpt: str = None, featured: bool = False):
+    def __init__(
+        self,
+        slug: str,
+        title: str,
+        content: str,
+        author: str,
+        published_date: datetime,
+        tags: List[str] = None,
+        excerpt: str = None,
+        featured: bool = False,
+        featured_image: Optional[str] = None,
+        date_modified: Optional[datetime] = None,
+    ):
         self.slug = slug
         self.title = title
         self.content = content
@@ -43,11 +59,191 @@ class BlogPost:
         self.tags = tags or []
         self.excerpt = excerpt or content[:200] + "..." if len(content) > 200 else content
         self.featured = featured
+        self.featured_image = featured_image
+        self.date_modified = date_modified or published_date
+
+
+def _reading_minutes(html: str) -> int:
+    """Approximate reading time from HTML content (~200 wpm)."""
+    text = re.sub(r"<[^>]+>", " ", html or "")
+    text = re.sub(r"\s+", " ", text).strip()
+    n = len(text.split()) if text else 0
+    return max(1, round(n / 200))
+
+
+def _enrich_posts(posts_list: List[BlogPost]) -> List[BlogPost]:
+    for p in posts_list:
+        setattr(p, "reading_minutes", _reading_minutes(p.content))
+    return posts_list
+
+
+def _all_unique_tags(posts_list: List[BlogPost]) -> List[str]:
+    tags = {t for p in posts_list for t in _normalize_tags(p.tags)}
+    return sorted(tags, key=lambda x: x.lower())
+
+
+def _slugify_tag_label(s: str) -> str:
+    """Match URL segment to tag (e.g. data-democratization ↔ 'Data Democratization')."""
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")
+
+
+def _to_safe_text(value: Any) -> str:
+    """Normalize frontmatter values that may arrive as dict/list via CMS."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, dict):
+        for k in ("src", "url", "path", "title", "label", "name", "value"):
+            v = value.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        return ""
+    if isinstance(value, list):
+        parts = [_to_safe_text(v) for v in value]
+        return ", ".join([p for p in parts if p])
+    return str(value).strip()
+
+
+def _normalize_tags(raw_tags: Any) -> List[str]:
+    if not raw_tags:
+        return []
+    if isinstance(raw_tags, str):
+        raw_items = [x.strip() for x in raw_tags.split(",")]
+    elif isinstance(raw_tags, list):
+        raw_items = [_to_safe_text(x) for x in raw_tags]
+    else:
+        raw_items = [_to_safe_text(raw_tags)]
+    # dedupe while preserving order
+    out: List[str] = []
+    seen = set()
+    for t in raw_items:
+        if not t:
+            continue
+        key = t.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(t)
+    return out
 
 
 def _get_blog_base_url() -> str:
     """Base URL for blog links (e.g. in RSS). Set BLOG_BASE_URL in env or use default."""
     return os.getenv("BLOG_BASE_URL", "https://datakru.com").rstrip("/")
+
+
+def _default_og_image_url() -> str:
+    return urljoin(_get_blog_base_url() + "/", "static/android-chrome-512x512.png")
+
+
+def _absolute_image_url(path_or_url: str) -> str:
+    if not path_or_url:
+        return _default_og_image_url()
+    p = path_or_url.strip()
+    if p.startswith("http://") or p.startswith("https://"):
+        return p
+    if not p.startswith("/"):
+        p = "/" + p
+    return urljoin(_get_blog_base_url() + "/", p.lstrip("/"))
+
+
+def get_public_posts_sorted() -> List[BlogPost]:
+    """Published posts, newest first (for sitemap, feeds)."""
+    return _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
+
+
+def _meta_description(text: str, max_len: int = 160) -> str:
+    plain = re.sub(r"<[^>]+>", " ", text or "")
+    plain = re.sub(r"\s+", " ", plain).strip()
+    if len(plain) <= max_len:
+        return plain
+    return plain[: max_len - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _article_json_ld(post: BlogPost, canonical_url: str, og_image: str) -> Dict[str, Any]:
+    base = _get_blog_base_url()
+    pub = post.published_date.strftime("%Y-%m-%d")
+    mod = (post.date_modified or post.published_date).strftime("%Y-%m-%d")
+    desc = _meta_description(post.excerpt or "", 300)
+    return {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": post.title,
+        "description": desc,
+        "image": {"@type": "ImageObject", "url": og_image},
+        "datePublished": pub,
+        "dateModified": mod,
+        "author": {"@type": "Person", "name": post.author},
+        "publisher": {
+            "@type": "Organization",
+            "name": "DataKru",
+            "url": base,
+            "logo": {
+                "@type": "ImageObject",
+                "url": urljoin(base + "/", "static/android-chrome-512x512.png"),
+            },
+        },
+        "mainEntityOfPage": {"@type": "WebPage", "@id": canonical_url},
+    }
+
+
+def _breadcrumb_json_ld(post: BlogPost, canonical_url: str) -> Dict[str, Any]:
+    base = _get_blog_base_url()
+    items: List[Dict[str, Any]] = [
+        {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Blog",
+            "item": f"{base}/blogs",
+        }
+    ]
+    pos = 2
+    if post.tags:
+        tag = post.tags[0]
+        slug = _slugify_tag_label(tag)
+        items.append(
+            {
+                "@type": "ListItem",
+                "position": pos,
+                "name": tag,
+                "item": f"{base}/blogs/tag/{slug}",
+            }
+        )
+        pos += 1
+    items.append(
+        {
+            "@type": "ListItem",
+            "position": pos,
+            "name": post.title,
+            "item": canonical_url,
+        }
+    )
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}
+
+
+def _blog_index_json_ld() -> Dict[str, Any]:
+    base = _get_blog_base_url()
+    posts = get_public_posts_sorted()[:20]
+    blog_posts = []
+    for p in posts:
+        blog_posts.append(
+            {
+                "@type": "BlogPosting",
+                "headline": p.title,
+                "url": f"{base}/blogs/{p.slug}",
+                "datePublished": p.published_date.strftime("%Y-%m-%d"),
+            }
+        )
+    return {
+        "@context": "https://schema.org",
+        "@type": "Blog",
+        "name": "DataKru Blog",
+        "description": "Notes on data engineering, democratization, AI, and product — practical guides and updates from DataKru.",
+        "url": f"{base}/blogs",
+        "publisher": {"@type": "Organization", "name": "DataKru", "url": base},
+        "blogPost": blog_posts,
+    }
 
 
 def _rss_date(dt: datetime) -> str:
@@ -68,199 +264,23 @@ def _escape_xml(text: str) -> str:
     )
 
 
-# Sample blog posts (in production, this would come from a database or blogs/*.md)
-SAMPLE_BLOG_POSTS = [
-    BlogPost(
-        slug="introducing-datakru",
-        title="Introducing DataKru",
-        content="""
-        <h1>Introducing DataKru</h1>
-        
-        <p><strong>DataKru = Data + Krutrim</strong> (data and AI in Hindi).</p>
-        <p>Our mission is to make powerful, practical data and AI tools accessible to everyone.</p>
-        <p>We believe data should empower decision-making, not slow it down.</p>
-        <p>DataKru is built to simplify complexity, shorten the path from raw data to insight, and help teams move with confidence.</p>
-        <p>Bring your raw data. We help you unlock insights, create real business value, and grow with confidence — so your focus stays on building the business, not managing complexity.</p>
-        
-        <hr>
-        
-        <h2>The Problem</h2>
-        <p>After 10+ years in tech, specifically in Data, I've seen a pattern that keeps repeating:</p>
-        <p>Here's what I've observed: <strong>Smaller companies have bigger ambitions. Larger companies have better resources.</strong></p>
-        <p>That shouldn't be how it works.</p>
-        <p>After years in the industry, I've realized something fundamental: <strong>data democratization is a myth.</strong></p>
-        <p>Enterprise tools cost ₹10 lakh+ (~$12,000 USD) per year. They require Expert level expertise. They take months to implement. And they're designed by enterprises, for enterprises.</p>
-        <p>Everyone else is left behind.</p>
-        <p>I've spent years thinking about this problem. Why does access to data intelligence follow wealth? Why does a solo founder with a 10x better idea lose to a well-funded competitor with just slightly better insights?</p>
-        <p>The answer is simple: <strong>Data tools are gatekept by enterprise budgets.</strong></p>
-        
-        <hr>
-        
-        <h2>Why This Matters</h2>
-        <p>India is home to 1.4 billion people — and millions of businesses of every size.</p>
-        <p>From neighborhood kirana stores to fast-growing startups, from manufacturers to global enterprises.</p>
-        <p>What they all have in common today? <strong>Data.</strong></p>
-        <p>What many still struggle with? <strong>Turning that data into value.</strong></p>
-        <p>Across India — and across the world — businesses generate data every single day: sales records, customer interactions, operations data, supply chain data.</p>
-        <p>But for most, this data remains underused.</p>
-        <p>A kirana store owner could understand buying patterns and optimize inventory.</p>
-        <p>A SaaS founder could spot churn early and improve retention.</p>
-        <p>A logistics company could anticipate delays before customers feel them.</p>
-        <p>A manufacturer could forecast demand with greater confidence.</p>
-        <p>The opportunity is everywhere — not limited by geography or business size.</p>
-        <p>Yet for many businesses, data still feels complex, slow, or out of reach.</p>
-        <p>Not because they lack ambition or ideas — but because extracting insights often feels harder than it should.</p>
-        <p>This isn't about technology gaps.</p>
-        <p>It's about making intelligence simple, practical, and accessible — at any scale.</p>
-        <p><strong>That's the problem DataKru is built to solve.</strong></p>
-        
-        <hr>
-        
-        <h2>The Three Walls Blocking Data Democratization</h2>
-        
-        <h3>Wall 1: The Cost Wall</h3>
-        <p>Enterprise BI tools: ₹10-50 lakh (~$12,000-60,000 USD) per year.</p>
-        <p>Data warehouses: ₹5-20 lakh (~$6,000-24,000 USD) setup + ongoing costs.</p>
-        <p>Data engineering: ₹25-50 lakh (~$30,000-60,000 USD) in annual salaries.</p>
-        <p>Total cost for a mid-market company? <strong>₹50-100 lakh (~$60,000-120,000 USD) per year.</strong></p>
-        <p>For a startup with ₹20 lakh (~$24,000 USD) annual revenue, this is impossible.</p>
-        
-        <h3>Wall 2: The Complexity Wall</h3>
-        <p>These tools are built for specialists.</p>
-        <p>SQL queries. ETL pipelines. Data modeling. Schema design. Slowly Changing Dimensions. Star schemas.</p>
-        <p>A non-technical founder shouldn't need to understand any of that just to know: <em>"Which customer segment is most profitable?"</em></p>
-        <p>But today, they do.</p>
-        
-        <h3>Wall 3: The Speed Wall</h3>
-        <p>Enterprise solutions take months to implement.</p>
-        <p>Months to provision. Months to configure. Months to train teams.</p>
-        <p>By the time you have insights, the business has moved on.</p>
-        <p>Founders need answers in days, not months.</p>
-        
-        
-        <h2>What's Coming: The Intelligence Layer</h2>
-        <p>Today's tools let you <strong>see</strong> your data.</p>
-        <p>What you actually need is for your data to <strong>work for you.</strong></p>
-        <p>That's why we're building two capabilities that will fundamentally change how people interact with data:</p>
-        
-        <h3><strong>Q2 2026: Data & AI Agents</strong></h3>
-        <p>Stop querying. Start asking.</p>
-        <p><em>"Which customer segment is most profitable?"</em> → Instant answer.</p>
-        <p><em>"Show me anomalies in last week's transactions"</em> → Found and visualized.</p>
-        <p><em>"What's driving churn in the mobile app?"</em> → Analysis complete.</p>
-        <p>No SQL. No Python. No PhD required.</p>
-        <p>Just ask. Get answers.</p>
-        
-        <h3><strong>Q3 2026: Voice-Based Data & AI Agent</strong></h3>
-        <p>Data exploration becomes conversational.</p>
-        <p><em>"Hey DataKru, how's our pipeline performing?"</em></p>
-        <p><em>"What's trending with mobile users this week?"</em></p>
-        <p><em>"Where are we losing customers?"</em></p>
-        <p>Talk to your data like you talk to a colleague. The future isn't dashboards—it's conversation.</p>
-        
-        <hr>
-        
-        <h2>The Philosophy Behind DataKru</h2>
-        <p>Our philosophy is simple:</p>
-        <ol>
-            <li><strong>Build for everyone</strong> — From solo founder to Fortune 500, anyone should be able to use these tools</li>
-            <li><strong>Simple first</strong> — Like Apple: complexity is hidden, simplicity is exposed. Design so that it can be used by everyone</li>
-            <li><strong>Customer obsession</strong> — Like Zepto: customers are always first. Relentless focus on solving real problems</li>
-            <li><strong>Open by default</strong> — Transparency builds trust. You should see our roadmap, our decisions, our thinking</li>
-            <li><strong>Ship fast</strong> — Better to be 80% ready than never ready. We'll iterate with you</li>
-            <li><strong>Build in public</strong> — You should see how we build, what we're learning, where we struggle</li>
-        </ol>
-        
-        <hr>
-        
-        <h2>What Success Looks Like</h2>
-        <p>By the end of 2026, we want:</p>
-        <ul>
-            <li><strong>Data & AI agents live</strong> (Q2) solving problems without code</li>
-            <li><strong>Voice-based agents live</strong> (Q3) making data conversational</li>
-            <li><strong>100 businesses making better decisions</strong> because of DataKru</li>
-            <li><strong>Sustainable business model</strong> where you pay if you want (premium features, enterprise support)</li>
-        </ul>
-        <p>We're not chasing unicorn status. We're not trying to become a $1B company overnight.</p>
-        <p>We're trying to solve a real problem for real people.</p>
-        
-
-        
-        <h2>If You're Reading This</h2>
-        <p>You probably fall into one of these categories:</p>
-        
-        <h3>You're a founder or business owner</h3>
-        <p>You need to understand your data, but enterprise tools are too expensive or complex. <strong>DataKru is for you.</strong> Start free. Use all six tools. Build insights. Then we'll talk about supporting you further.</p>
-        
-        <h3>You're a data engineer or practitioner</h3>
-        <p>You're tired of building the same pipelines over and over. You want to ship faster. <strong>DataKru is for you.</strong> Community support. Focus on problems, not plumbing.</p>
-        
-        <h3>You're someone who believes in democratization</h3>
-        <p>You believe great tools shouldn't be gatekept by enterprise budgets. <strong>We need you.</strong> Spread the word. Build with us.</p>
-        
-        <h3>You have feedback, ideas, or want to collaborate</h3>
-        <p><strong>We're listening.</strong> Email: <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a></p>
-        
-        <hr>
-        
-        <h2>The Bigger Picture</h2>
-        <p>Five years ago, you couldn't build a global startup without access to cloud computing. That would have been impossible.</p>
-        <p>Today, you can't make smart business decisions without understanding your data. But it's still nearly impossible for most people.</p>
-        <p>We're fixing that.</p>
-        <p>Because when data and AI aren't locked behind enterprise budgets:</p>
-        <ul>
-            <li>→ Startups move faster</li>
-            <li>→ Small businesses compete with bigger ones based on insight, not capital</li>
-            <li>→ Good ideas win based on execution, not funding</li>
-            <li>→ Every person with ambition has a fair shot</li>
-        </ul>
-        <p>That's the world we're building toward.</p>
-        
-        <hr>
-        
-        <h2>What's Next</h2>
-        <p>DataKru is live in Beta. Six tools. Free to use.</p>
-        <p>A full Agentic Data Platform experience will be developed by End of 2026.</p>
-        <p>There will be bugs. There will be friction. There will be gaps we haven't figured out.</p>
-        <p>That's exactly why we're building in public.</p>
-        <p><strong>We need:</strong></p>
-        <ul>
-            <li>Early users (use the tools, break them, tell us what's missing)</li>
-            <li>Contributors (engineers, designers, people who believe in this)</li>
-            <li>Collaborators (partners, companies, communities)</li>
-        </ul>
-        <p><strong>Start here:</strong> <a href="https://datakru.com">datakru.com</a></p>
-        <p><strong>Give feedback:</strong> <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a></p>
-        <p><strong>Follow the journey:</strong></p>
-        <ul>
-            <li><strong>DataKru's Twitter:</strong> <a href="https://x.com/datakruHQ" target="_blank">@datakruHQ</a> — Journey updates, latest releases, and interesting findings</li>
-            <li><strong>DataKru's LinkedIn:</strong> <a href="https://linkedin.com/company/datakruhq/" target="_blank">linkedin.com/company/datakruhq/</a> — Company updates and insights</li>
-            <li><strong>Personal Twitter:</strong> <a href="https://x.com/iamaditya010" target="_blank">@iamaditya010</a> — Personal updates and thoughts</li>
-        </ul>
-        
-        <hr>
-        
-        <h2>The Final Word</h2>
-        <p>Data democratization isn't coming. It's happening now.</p>
-        <p>And we're building it.</p>
-        <p>Welcome to DataKru.</p>
-        <p>Let's build something real.</p>
-        
-        <hr>
-        
-        <p><strong>Aditya Padhi</strong><br>
-        Founder, DataKru<br>
-        January 2, 2026</p>
-        
-        <p><em>P.S. We want to hear from you. What problem did you solve? What's missing? Email <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a>. We read every message.</em></p>
-        """,
-        author="Aditya Padhi",
-        published_date=datetime(2026, 1, 2),
-        tags=["Vision", "Data Democratization", "AI", "Open Source"],
-        excerpt="DataKru = Data + Krutrim (Data and AI in Hindi). Democratizing data and AI access for everyone.",
-        featured=True
-    ),
-]
+def _parse_meta_datetime(raw) -> Optional[datetime]:
+    if raw is None:
+        return None
+    if isinstance(raw, datetime):
+        dt = raw
+    elif isinstance(raw, str):
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                dt = datetime.strptime(raw[:10], "%Y-%m-%d")
+            except ValueError:
+                return None
+        if dt.tzinfo:
+            dt = dt.replace(tzinfo=None)
+        return dt
+    return None
 
 
 def _load_posts_from_markdown() -> List[BlogPost]:
@@ -291,7 +311,7 @@ def _load_posts_from_markdown() -> List[BlogPost]:
         meta = doc.metadata
         slug = meta.get("slug") or re.sub(r"[^a-z0-9]+", "-", name[:-3].lower()).strip("-")
         title = meta.get("title") or name[:-3].replace("-", " ").title()
-        author = meta.get("author", "DataKru")
+        author = meta.get("author", "DataKru Team")
         raw_date = meta.get("published_date") or meta.get("date")
         if not raw_date:
             continue
@@ -311,11 +331,14 @@ def _load_posts_from_markdown() -> List[BlogPost]:
             continue
         if published_date > now:
             continue
-        tags = meta.get("tags") or []
-        if isinstance(tags, str):
-            tags = [t.strip() for t in tags.split(",")]
-        excerpt = meta.get("excerpt") or ""
+        tags = _normalize_tags(meta.get("tags") or [])
+        excerpt = _to_safe_text(meta.get("excerpt") or "")
         featured = bool(meta.get("featured", False))
+        featured_image = _to_safe_text(meta.get("featured_image") or meta.get("image") or meta.get("hero_image") or "")
+        if not featured_image:
+            featured_image = None
+        raw_mod = meta.get("date_modified") or meta.get("updated_at")
+        date_modified = _parse_meta_datetime(raw_mod) or published_date
         body = doc.content or ""
         content = markdown.markdown(body, extensions=["extra", "nl2br"])
         if not excerpt and content:
@@ -331,17 +354,16 @@ def _load_posts_from_markdown() -> List[BlogPost]:
                 tags=tags,
                 excerpt=excerpt,
                 featured=featured,
+                featured_image=featured_image,
+                date_modified=date_modified,
             )
         )
     return posts
 
 
 def _get_posts() -> List[BlogPost]:
-    """Return all blog posts: file-based posts from blogs/*.md plus sample posts (file slugs take precedence)."""
-    file_posts = _load_posts_from_markdown()
-    file_slugs = {p.slug for p in file_posts}
-    sample_only = [p for p in SAMPLE_BLOG_POSTS if p.slug not in file_slugs]
-    return file_posts + sample_only
+    """Return all published blog posts from ``blogs/*.md`` (``published_date`` ≤ now)."""
+    return _load_posts_from_markdown()
 
 
 @router.get("/feed", response_class=Response)
@@ -390,15 +412,90 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
         pass  # Blog is public, user not required
     
     # Sort posts by date (newest first)
-    posts = sorted(_get_posts(), key=lambda x: x.published_date, reverse=True)
-    
-    # GA4 ID is automatically added by shared templates
-    return templates.TemplateResponse("blogs/list.html", {
-        "request": request,
-        "posts": posts,
-        "user": user,
-        "title": "DataKru Blog"
-    })
+    posts = _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
+    all_tags = _all_unique_tags(posts)
+    hero_post = next((p for p in posts if p.featured), posts[0] if posts else None)
+    grid_posts = [p for p in posts if hero_post is None or p.slug != hero_post.slug]
+    whats_new_posts: List[BlogPost] = []
+    for p in posts:
+        if hero_post and p.slug == hero_post.slug:
+            continue
+        whats_new_posts.append(p)
+        if len(whats_new_posts) >= 3:
+            break
+
+    base = _get_blog_base_url()
+    return templates.TemplateResponse(
+        "blogs/list.html",
+        {
+            "request": request,
+            "posts": posts,
+            "hero_post": hero_post,
+            "grid_posts": grid_posts,
+            "whats_new_posts": whats_new_posts,
+            "user": user,
+            "title": "Blog",
+            "page_title": "Blog | DataKru - Data Engineering for Everyone",
+            "meta_description": LIST_SEO_DESCRIPTION,
+            "site_base": base,
+            "canonical_url": f"{base}/blogs",
+            "og_image": _default_og_image_url(),
+            "blog_json_ld": _blog_index_json_ld(),
+            "all_tags": all_tags,
+            "current_tag": None,
+        },
+    )
+
+
+@router.get("/tag/{tag}", response_class=HTMLResponse)
+async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db)):
+    """Display blog posts filtered by tag (must be before /{slug})."""
+    user = None
+    try:
+        user = await get_user_or_none(request, db)
+    except Exception:
+        pass
+
+    tag_norm = _slugify_tag_label(tag)
+    posts = [
+        p
+        for p in _get_posts()
+        if any(_slugify_tag_label(t) == tag_norm for t in (p.tags or []))
+    ]
+    posts = _enrich_posts(sorted(posts, key=lambda x: x.published_date, reverse=True))
+    all_posts = _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
+    all_tags = _all_unique_tags(all_posts)
+    hero_post = None
+    grid_posts = posts
+    whats_new_posts = posts[1:4] if len(posts) > 1 else []
+
+    base = _get_blog_base_url()
+    tag_label = tag.replace("-", " ").title()
+    page_title = f"{tag_label} | DataKru Blog"
+    meta_description = (
+        f"Articles tagged “{tag_label}” on the DataKru blog — data engineering, AI, democratization, and product notes."
+    )
+
+    return templates.TemplateResponse(
+        "blogs/list.html",
+        {
+            "request": request,
+            "posts": posts,
+            "hero_post": hero_post,
+            "grid_posts": grid_posts,
+            "whats_new_posts": whats_new_posts,
+            "user": user,
+            "title": f"Blog — {tag}",
+            "page_title": page_title,
+            "meta_description": meta_description,
+            "site_base": base,
+            "canonical_url": f"{base}/blogs/tag/{tag}",
+            "og_image": _default_og_image_url(),
+            "blog_json_ld": _blog_index_json_ld(),
+            "current_tag": tag,
+            "all_tags": all_tags,
+        },
+    )
 
 
 @router.get("/{slug}", response_class=HTMLResponse)
@@ -409,6 +506,8 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     
     if not post:
         raise HTTPException(status_code=404, detail="Blog post not found")
+
+    _enrich_posts([post])
     
     # Get user if logged in (optional)
     user = None
@@ -419,47 +518,43 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     
     # Get related posts (same tags, or recent posts if no tag matches)
     all_posts = _get_posts()
-    related_posts = [
-        p for p in all_posts
-        if p.slug != slug and set(p.tags) & set(post.tags)
-    ]
+    post_tags = set(_normalize_tags(post.tags))
+    related_posts = []
+    for p in all_posts:
+        if p.slug == slug:
+            continue
+        if set(_normalize_tags(p.tags)) & post_tags:
+            related_posts.append(p)
     # If no related posts by tags, show recent posts
     if not related_posts:
         related_posts = [p for p in all_posts if p.slug != slug]
     related_posts = related_posts[:3]
-    
-    # GA4 ID is automatically added by shared templates
-    return templates.TemplateResponse("blogs/post.html", {
-        "request": request,
-        "post": post,
-        "related_posts": related_posts,
-        "user": user,
-        "title": post.title
-    })
+    _enrich_posts(related_posts)
 
+    base = _get_blog_base_url()
+    canonical_url = f"{base}/blogs/{slug}"
+    share_url_q = quote(canonical_url, safe="")
+    share_title_q = quote(post.title, safe="")
+    og_image = _absolute_image_url(getattr(post, "featured_image", None) or "")
+    meta_description = _meta_description(post.excerpt or "", 160)
+    article_json_ld = _article_json_ld(post, canonical_url, og_image)
+    breadcrumb_json_ld = _breadcrumb_json_ld(post, canonical_url)
 
-@router.get("/tag/{tag}", response_class=HTMLResponse)
-async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db)):
-    """Display blog posts filtered by tag"""
-    # Get user if logged in (optional)
-    user = None
-    try:
-        user = await get_user_or_none(request, db)
-    except Exception:
-        pass
-    
-    # Filter posts by tag
-    posts = [
-        p for p in _get_posts()
-        if tag.lower() in [t.lower() for t in p.tags]
-    ]
-    posts = sorted(posts, key=lambda x: x.published_date, reverse=True)
-    
-    # GA4 ID is automatically added by shared templates
-    return templates.TemplateResponse("blogs/list.html", {
-        "request": request,
-        "posts": posts,
-        "user": user,
-        "title": f"Blog Posts - {tag}",
-        "current_tag": tag
-    })
+    return templates.TemplateResponse(
+        "blogs/post.html",
+        {
+            "request": request,
+            "post": post,
+            "related_posts": related_posts,
+            "user": user,
+            "title": post.title,
+            "canonical_url": canonical_url,
+            "site_base": base,
+            "meta_description": meta_description,
+            "og_image": og_image,
+            "article_json_ld": article_json_ld,
+            "breadcrumb_json_ld": breadcrumb_json_ld,
+            "share_url_q": share_url_q,
+            "share_title_q": share_title_q,
+        },
+    )

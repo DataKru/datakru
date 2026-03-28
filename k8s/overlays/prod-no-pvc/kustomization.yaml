@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: datakru-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+images:
+  - name: iamaditya010/datakru-app
+    newTag: v1.0.4
+  - name: iamaditya010/datakru-decap-oauth
+    newTag: v1.0.0
+
+patchesJson6902:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: datakru-app
+    path: datakru-app-emptyDir.yaml

@@ -1,0 +1,17 @@
+# One-time apply: creates ClusterIssuer so cert-manager can issue Let's Encrypt certs for Ingress TLS.
+# Required for https://datakru.com (see k8s/README.md and TROUBLESHOOTING.md).
+# Replace the email with your own before applying.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: datakru2807@gmail.com  # Use a real email; Let's Encrypt rejects example.com
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+      - http01:
+          ingress:
+            class: nginx

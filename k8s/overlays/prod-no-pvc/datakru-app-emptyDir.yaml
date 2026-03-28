@@ -1,0 +1,9 @@
+# JSON patch: replace volumes so deployment uses emptyDir only (no PVC).
+# Workaround when app-uploads-pvc is Pending or mount times out.
+- op: replace
+  path: /spec/template/spec/volumes
+  value:
+    - name: uploads-storage
+      emptyDir: {}
+    - name: static-storage
+      emptyDir: {}

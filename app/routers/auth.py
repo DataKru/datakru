@@ -1,5 +1,6 @@
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Form, Cookie, Response
+import logging
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Request, Form, Cookie, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.responses import RedirectResponse, HTMLResponse
 from sqlalchemy.orm import Session
@@ -16,7 +17,10 @@ from app.services.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
 from app.models.user import User as UserModel
+from app.services.metabase_auth_service import metabase_auth
 from app.utils.templates import templates  # Use shared templates with GA4 support
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -61,6 +65,30 @@ async def get_current_user_from_cookie(session_token: Optional[str] = Cookie(Non
     
     return user
 
+def _sync_user_to_metabase(user: UserModel, plaintext_password: str):
+    """Background task: create/sync user in Metabase and return session token."""
+    try:
+        name_parts = (user.full_name or user.username).split(None, 1)
+        first_name = name_parts[0] if name_parts else user.username
+        last_name = name_parts[1] if len(name_parts) > 1 else ""
+
+        result = metabase_auth.sync_datakru_user(
+            datakru_user_id=user.id,
+            email=user.email,
+            first_name=first_name,
+            last_name=last_name,
+            password=plaintext_password,
+        )
+        if result["success"]:
+            logger.info("Metabase sync OK for user %s (mb_id=%s)", user.username, result["metabase_user_id"])
+        else:
+            logger.warning("Metabase sync failed for user %s: %s", user.username, result.get("error"))
+        return result
+    except Exception as e:
+        logger.warning("Metabase sync error for user %s: %s", user.username, e)
+        return None
+
+
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     """Display login page"""
@@ -90,6 +118,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
 @router.post("/login")
 async def login(
     request: Request,
+    background_tasks: BackgroundTasks,
     username: str = Form(...),
     password: str = Form(...),
     db: Session = Depends(get_db)
@@ -113,17 +142,31 @@ async def login(
     response.set_cookie(
         key="session_token",
         value=access_token,
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert to seconds
-        httponly=True,  # Prevent JavaScript access
-        secure=True,   # Set to False for HTTP sites (True for HTTPS)
-        samesite="lax"  # CSRF protection
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=True,
+        samesite="lax"
     )
+    
+    # Sync user to Metabase and set session cookie (best-effort, non-blocking)
+    mb_result = _sync_user_to_metabase(user, password)
+    if mb_result and mb_result.get("session_token"):
+        response.set_cookie(
+            key="metabase.SESSION",
+            value=mb_result["session_token"],
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=86400 * 14,
+            domain=".datakru.com",
+        )
     
     return response
 
 @router.post("/register")
 async def register(
     request: Request,
+    background_tasks: BackgroundTasks,
     username: str = Form(...),
     email: str = Form(...),
     password: str = Form(...),
@@ -155,6 +198,8 @@ async def register(
     try:
         # Create user
         user = create_user(db, username, email, password, full_name or "")
+        # Pre-provision Metabase account in the background
+        background_tasks.add_task(_sync_user_to_metabase, user, password)
         return RedirectResponse(url="/auth/login?message=Registration successful", status_code=status.HTTP_302_FOUND)
     except Exception as e:
         return templates.TemplateResponse(
@@ -211,7 +256,8 @@ async def logout():
 
 @router.get("/logout")
 async def logout_web():
-    """Web logout - clear session cookie and redirect"""
+    """Web logout - clear session and Metabase cookies, then redirect"""
     response = RedirectResponse(url="/auth/login?message=Successfully logged out", status_code=status.HTTP_302_FOUND)
     response.delete_cookie(key="session_token")
-    return response 
+    response.delete_cookie(key="metabase.SESSION", domain=".datakru.com")
+    return response

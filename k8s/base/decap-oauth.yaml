@@ -1,0 +1,110 @@
+# GitHub OAuth proxy for Decap CMS (admin/config.yml base_url).
+# Create the secret before applying:
+#   kubectl -n datakru-prod create secret generic decap-oauth-github \
+#     --from-literal=OAUTH_CLIENT_ID='YOUR_GITHUB_OAUTH_APP_CLIENT_ID' \
+#     --from-literal=OAUTH_CLIENT_SECRET='YOUR_GITHUB_OAUTH_APP_SECRET' \
+#     --dry-run=client -o yaml | kubectl apply -f -
+#
+# DNS: add A or CNAME admin-auth.datakru.com → same load balancer / ingress IP as datakru.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: decap-oauth
+  labels:
+    app: decap-oauth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: decap-oauth
+  template:
+    metadata:
+      labels:
+        app: decap-oauth
+    spec:
+      containers:
+        - name: oauth
+          image: iamaditya010/datakru-decap-oauth
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: PORT
+              value: "3000"
+            - name: NODE_ENV
+              value: production
+            # Admin UI origin (Decap): domain only is OK per netlify-cms-oauth-provider-node
+            - name: ORIGIN
+              value: datakru.com
+            # Must match GitHub OAuth App "Authorization callback URL"
+            - name: COMPLETE_URL
+              value: https://admin-auth.datakru.com/callback
+            - name: ADMIN_PANEL_URL
+              value: https://datakru.com/admin/
+          envFrom:
+            - secretRef:
+                name: decap-oauth-github
+                optional: false
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: decap-oauth-service
+  labels:
+    app: decap-oauth
+spec:
+  type: ClusterIP
+  selector:
+    app: decap-oauth
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: decap-oauth-ingress
+  labels:
+    app: decap-oauth
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  tls:
+    - hosts:
+        - admin-auth.datakru.com
+      secretName: admin-auth-tls
+  rules:
+    - host: admin-auth.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: decap-oauth-service
+                port:
+                  number: 80

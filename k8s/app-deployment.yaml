@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: datakru-app
-  namespace: datakru
+  namespace: datakru-prod
   labels:
     app: datakru-app
     tier: application
@@ -17,11 +17,10 @@ spec:
         app: datakru-app
         tier: application
     spec:
-      imagePullSecrets:
-      - name: datakru-registry-secret
+      # imagePullSecrets only needed for private registries (e.g. DO, GCR). Public Docker Hub: none.
       containers:
       - name: datakru-app
-        image: registry.digitalocean.com/datakru/datakru-app:v1.0.2
+        image: iamaditya010/datakru-app:v1.0.4
         env:
         - name: DATABASE_URL
           value: "mysql+pymysql://$(MYSQL_USER):$(MYSQL_PASSWORD)@mysql-service:3306/$(MYSQL_DATABASE)"
@@ -54,7 +53,7 @@ spec:
         - name: uploads-storage
           mountPath: /app/uploads
         - name: static-storage
-          mountPath: /app/static
+          mountPath: /app/static/reports
         livenessProbe:
           httpGet:
             path: /health

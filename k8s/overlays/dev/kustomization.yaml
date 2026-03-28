@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: datakru-dev
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+images:
+  - name: iamaditya010/datakru-app
+    newTag: v1.0.5
+  - name: iamaditya010/datakru-decap-oauth
+    newTag: v1.0.0
+
+patches:
+  - path: ingress-host.yaml
+    target:
+      kind: Ingress
+      name: datakru-ingress
+  - path: observability-ingress-host.yaml
+    target:
+      kind: Ingress
+      name: observability-ingress
+  - path: marquez-web-api-url.yaml
+    target:
+      kind: Deployment
+      name: marquez-web

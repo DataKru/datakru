@@ -1,73 +1,42 @@
 #!/bin/bash
+# DataKru Kubernetes deployment (Hetzner: base + overlays)
+# Usage: ./deploy/deploy-to-k8s.sh [dev|prod]
+# Uses Hetzner kubeconfig so kubectl never talks to GKE/DO.
 
-# DataKru Kubernetes Deployment Script
-# This script deploys the DataKru application to a DigitalOcean Kubernetes cluster
+set -e
 
-set -e  # Exit on any error
+# Force Hetzner kubeconfig (ignore default ~/.kube/config which may point at GKE/DO)
+if [[ -f "$HOME/.kube/config-hetzner-datakru" ]]; then
+  export KUBECONFIG="$HOME/.kube/config-hetzner-datakru"
+else
+  echo "Warning: ~/.kube/config-hetzner-datakru not found. Using default KUBECONFIG."
+fi
 
-echo "🚀 Deploying DataKru to Kubernetes..."
+ENV="${1:-prod}"
+if [[ "$ENV" != "dev" && "$ENV" != "prod" ]]; then
+  echo "Usage: $0 [dev|prod]"
+  exit 1
+fi
 
-# Apply namespace first
-echo "Creating namespace..."
-kubectl apply -f k8s/namespace.yaml
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$APP_ROOT"
 
-# Apply secrets and configurations
-echo "Applying secrets..."
-kubectl apply -f k8s/mysql-secret.yaml
-kubectl apply -f k8s/app-secret.yaml
+echo "Deploying DataKru to $ENV (namespace: datakru-$ENV)..."
+kubectl apply -k "k8s/overlays/$ENV"
 
-# Apply persistent volume claims
-echo "Creating persistent volumes..."
-kubectl apply -f k8s/mysql-pvc.yaml
-kubectl apply -f k8s/app-pvc.yaml
+echo "Waiting for rollout..."
+kubectl rollout status deployment/datakru-app -n "datakru-$ENV" --timeout=300s 2>/dev/null || true
 
-# Apply MySQL initialization script
-echo "Creating MySQL initialization script..."
-kubectl apply -f k8s/mysql-configmap.yaml
-
-# Deploy MySQL
-echo "Deploying MySQL database..."
-kubectl apply -f k8s/mysql-deployment.yaml
-kubectl apply -f k8s/mysql-service.yaml
-
-# Wait for MySQL to be ready
-echo "Waiting for MySQL to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/mysql -n datakru
-
-# Initialize database with tables and default users
-# echo "Initializing database..."
-# kubectl apply -f k8s/db-init-job.yaml
-# kubectl wait --for=condition=complete --timeout=180s job/datakru-db-init -n datakru
-
-# Deploy the application
-echo "Deploying DataKru application..."
-kubectl apply -f k8s/app-deployment.yaml
-kubectl apply -f k8s/app-service.yaml
-
-# Wait for application to be ready
-echo "Waiting for application to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/datakru-app -n datakru
-
-# Apply ingress (requires nginx-ingress controller)
-echo "Applying ingress..."
-kubectl apply -f k8s/ingress.yaml
-
-echo "✅ Deployment completed!"
+echo "Pods:"
+kubectl get pods -n "datakru-$ENV"
 echo ""
-echo "📊 Checking deployment status..."
-kubectl get pods -n datakru
+echo "Ingress:"
+kubectl get ingress -n "datakru-$ENV"
 echo ""
-kubectl get services -n datakru
-echo ""
-echo "🌐 Access your application:"
-echo "Internal: kubectl port-forward -n datakru svc/datakru-app-service 8080:80"
-echo "External: https://datakru.yourdomain.com (after DNS setup)"
-echo ""
-echo "📝 Useful commands:"
-echo "View logs: kubectl logs -f deployment/datakru-app -n datakru"
-echo "View pods: kubectl get pods -n datakru"
-echo "Describe app: kubectl describe deployment datakru-app -n datakru"
-echo ""
-echo "🔧 Database initialization:"
-echo "The database will be created automatically by MySQL."
-echo "You can manually initialize tables later if needed." 
+if [[ "$ENV" == "prod" ]]; then
+  echo "Prod: https://datakru.com"
+else
+  echo "Dev:  https://dev.datakru.com"
+fi
+echo "Done."
