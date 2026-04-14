@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+  labels:
+    app: datakru-app
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: datakru-app
+  template:
+    metadata:
+      labels:
+        app: datakru-app
+    spec:
+      containers:
+        - name: datakru-app
+          image: iamaditya010/datakru-app:v1.0.4
+          command: ["/bin/sh", "-c"]
+          args:
+            - 'export DATABASE_URL=$(python3 -c "import os, urllib.parse as u; h=os.environ.get(\"MYSQL_HOST\",\"mysql-service\"); p=os.environ.get(\"MYSQL_PORT\",\"3306\"); print(\"mysql+pymysql://\"+u.quote_plus(os.environ.get(\"MYSQL_USER\",\"\"))+\":\"+u.quote_plus(os.environ.get(\"MYSQL_PASSWORD\",\"\"))+\"@\"+h+\":\"+p+\"/\"+u.quote_plus(os.environ.get(\"MYSQL_DATABASE\",\"\")))") && exec python main.py'
+          env:
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: username
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: password
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: database
+            - name: DATABASE_URL
+              value: "mysql+pymysql://$(MYSQL_USER):$(MYSQL_PASSWORD)@mysql-service:3306/$(MYSQL_DATABASE)"
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: secret-key
+            - name: ENVIRONMENT
+              value: "production"
+            - name: METABASE_URL
+              value: "https://metabase.datakru.com"
+          ports:
+            - containerPort: 8000
+              name: http
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /app/uploads
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "768Mi"
+              cpu: "500m"
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: app-uploads-pvc

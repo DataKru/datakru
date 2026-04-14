@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Data pipeline flow diagram">
+  <rect width="1280" height="720" fill="#f3f4f6"/>
+  <g font-family="Inter, Arial, sans-serif" font-size="24" fill="#111827" text-anchor="middle">
+    <rect x="80" y="270" width="240" height="120" rx="14" fill="#e5e7eb" stroke="#9ca3af"/>
+    <text x="200" y="335">Sources</text>
+    <rect x="420" y="270" width="240" height="120" rx="14" fill="#e5e7eb" stroke="#9ca3af"/>
+    <text x="540" y="335">Pipelines</text>
+    <rect x="760" y="270" width="240" height="120" rx="14" fill="#e5e7eb" stroke="#9ca3af"/>
+    <text x="880" y="335">Warehouse</text>
+    <rect x="1060" y="270" width="170" height="120" rx="14" fill="#fee2e2" stroke="#e64b3d"/>
+    <text x="1145" y="335">BI / AI</text>
+  </g>
+  <g fill="none" stroke="#e64b3d" stroke-width="8" stroke-linecap="round">
+    <path d="M320 330h80"/>
+    <path d="M660 330h80"/>
+    <path d="M1000 330h40"/>
+  </g>
+</svg>

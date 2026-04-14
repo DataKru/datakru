@@ -19,7 +19,7 @@ class MetabaseService:
     
     def __init__(self):
         """Initialize Metabase service"""
-        self.base_url = os.getenv("METABASE_URL", "http://localhost:3001")
+        self.base_url = os.getenv("METABASE_URL", "https://metabase.datakru.com")
         self.username = os.getenv("METABASE_USERNAME", "admin@datakru.com")
         self.password = os.getenv("METABASE_PASSWORD", "")
         self.session_token = None

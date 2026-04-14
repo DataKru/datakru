@@ -1,0 +1,13 @@
+{
+  "name": "datakru-decap-oauth-proxy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "GitHub OAuth proxy for Decap CMS (paths /auth and /callback)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "netlify-cms-oauth-provider-node": "2.0.0"
+  }
+}

@@ -1,16 +1,18 @@
 # Multi-stage build for production
-FROM python:3.10-slim as builder
+FROM python:3.10-slim AS builder
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Install build dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    pkg-config \
-    default-libmysqlclient-dev \
-    build-essential \
+# Install build dependencies (retry apt on transient mirror hash errors)
+RUN rm -rf /var/lib/apt/lists/* \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        gcc \
+        pkg-config \
+        default-libmysqlclient-dev \
+        build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install dependencies
@@ -29,8 +31,9 @@ ENV PYTHONPATH=/app
 RUN groupadd -r appuser && useradd -r -g appuser appuser
 
 # Install runtime dependencies only
-RUN apt-get update && apt-get install -y \
-    default-libmysqlclient-dev \
+RUN rm -rf /var/lib/apt/lists/* \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Python packages from builder stage

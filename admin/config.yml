@@ -1,0 +1,38 @@
+backend:
+  name: github
+  repo: iamaditya010/dataengineeringapp
+  branch: main
+  # Configure your OAuth proxy service here (self-hosted).
+  # See docs/DECAP_CMS.md
+  base_url: https://admin-auth.datakru.com
+  auth_endpoint: auth
+
+publish_mode: editorial_workflow
+site_url: https://datakru.com
+display_url: https://datakru.com/blogs
+logo_url: /static/logo/logo.svg
+
+media_folder: "static/blog"
+public_folder: "/static/blog"
+
+collections:
+  - name: "post"
+    label: "Blog Posts"
+    folder: "blogs"
+    create: true
+    format: "frontmatter"
+    extension: "md"
+    slug: "{{slug}}"
+    identifier_field: slug
+    summary: "{{title}} — {{published_date}}"
+    fields:
+      - { label: "Title", name: "title", widget: "string", required: true }
+      - { label: "Slug", name: "slug", widget: "string", required: true, hint: "URL path. Example: what-is-data-engineering" }
+      - { label: "Author", name: "author", widget: "string", default: "DataKru Team" }
+      - { label: "Published Date", name: "published_date", widget: "datetime", format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false }
+      - { label: "Updated Date", name: "date_modified", widget: "datetime", required: false, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false }
+      - { label: "Tags", name: "tags", widget: "list", field: { label: "Tag", name: "tag", widget: "string" } }
+      - { label: "Excerpt", name: "excerpt", widget: "text", required: false }
+      - { label: "Featured", name: "featured", widget: "boolean", default: false, required: false }
+      - { label: "Featured Image", name: "featured_image", widget: "image", required: false }
+      - { label: "Body", name: "body", widget: "markdown" }

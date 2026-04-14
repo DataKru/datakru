@@ -2,7 +2,9 @@
 
 ## Overview
 
-The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better SEO and easier maintenance. It supports **file-based posts** (Markdown with frontmatter), **RSS feed** for automation, and **tweet export** for Buffer/Hypefury/Typefully.
+The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better SEO and easier maintenance. It supports **file-based posts** (Markdown with frontmatter) and **RSS** at `/blogs/feed`.
+
+**Production:** The listing uses **`templates/blogs/list.html`** (Tailwind, dark grey nav chrome, featured images from `featured_image` in frontmatter). If the live site still looks like an old blue card layout, deploy a **new `datakru-app` image** built from this repo. **`blogs/*.md` must be in the image** (`.dockerignore` keeps `blogs/**/*.md` included).
 
 ---
 
@@ -10,27 +12,35 @@ The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better
 
 | What | Where |
 |------|--------|
-| **Live posts (Markdown)** | **`blogs/*.md`** — Each file has YAML frontmatter (slug, title, author, published_date, tags, excerpt, featured) and a Markdown body. Only files with `published_date` ≤ now are shown. |
-| **Sample / fallback posts** | **`app/routers/blogs.py`** — In-code list `SAMPLE_BLOG_POSTS` (e.g. "Introducing DataKru"). File-based posts and sample posts are merged; same slug in a file overrides the sample. |
+| **Live posts (Markdown)** | **`blogs/*.md`** — YAML frontmatter (`slug`, `title`, `author`, `published_date`, `tags`, `excerpt`, `featured`, optional `featured_image`, `date_modified`) + Markdown/HTML body. Only `published_date` ≤ now are shown. |
+| **Visual editor** | **Decap CMS** — static admin at `/admin/` with config in `admin/config.yml` (see `docs/DECAP_CMS.md`). |
+| **SEO** | **`/sitemap.xml`**, **`/robots.txt`** — `app/routers/seo.py`. Canonical URLs use **`BLOG_BASE_URL`** (default `https://datakru.com`). |
 | **Blog images** | **`static/blog/`** — e.g. `static/blog/data-pipeline-flow.png`. Referenced in Markdown as `/static/blog/filename.png`. |
 | **Templates** | **`templates/blogs/list.html`**, **`templates/blogs/post.html`** — Listing and single-post layout. |
-| **Router & RSS** | **`app/routers/blogs.py`** — Routes for `/blogs`, `/blogs/{slug}`, `/blogs/tag/{tag}`, `/blogs/feed` (RSS). |
+| **Router & RSS** | **`app/routers/blogs.py`** — `/blogs`, `/blogs/{slug}`, `/blogs/tag/{tag}`, `/blogs/feed`. |
 
 **Confidential / draft content:** `.marketing/blogs/` holds drafts and archived posts; it is in `.gitignore` and is not deployed.
 
 ## What's Included
 
 ### 1. Blog Router (`app/routers/blogs.py`)
-- `/blogs` - Blog listing page
-- `/blogs/{slug}` - Individual blog post
-- `/blogs/tag/{tag}` - Posts filtered by tag
-- `/blogs/feed` - **RSS 2.0 feed** (for Zapier/Make → Twitter, etc.)
+- `/blogs` — listing
+- `/blogs/{slug}` — post
+- `/blogs/tag/{tag}` — tag filter
+- `/blogs/feed` — RSS 2.0
 
-### 2. Blog Templates
+### 2. SEO (`app/routers/seo.py`)
+- `/sitemap.xml` — static URLs + all published posts (`lastmod`, `changefreq`, `priority`)
+- `/robots.txt` — `Allow: /` + `Sitemap:` line
+
+### 3. Decap admin (`admin/`)
+- `/admin/` — browser CMS for blog markdown + image upload
+
+### 4. Blog templates
 - `templates/blogs/list.html` - Blog listing with featured posts
 - `templates/blogs/post.html` - Individual blog post with sidebar
 
-### 3. Navigation
+### 5. Navigation
 - Blog link added to main navigation bar
 
 ## Features
@@ -48,20 +58,13 @@ The blog is set up at **`datakru.com/blogs`** (subdirectory approach) for better
 - Tag navigation
 - Breadcrumb navigation
 
-✅ **Sample Posts Included**
-- Getting Started with DataKru
-- Data Quality Best Practices
-- Introduction to Data Visualization
+## Current implementation
 
-## Current Implementation
+Posts load **only** from **`blogs/*.md`**. List/post templates include **meta description**, **Open Graph**, **Twitter cards**, **canonical** + **RSS alternate**, **JSON-LD** (`Blog` on listing, `Article` + `BreadcrumbList` on posts). Optional **`featured_image`** / **`date_modified`** in frontmatter feed OG image and sitemap `lastmod`.
 
-The blog loads posts from **`blogs/*.md`** (Markdown with frontmatter) and merges with **in-memory sample posts** in `blogs.py`. Only posts with `published_date` ≤ now are shown (scheduled publish). An **RSS feed** at `/blogs/feed` is available for Zapier/Make and other automation. Optional **tweet export** from frontmatter `tweets` via `export_tweets_from_blogs.py`.
+Optional **tweet export** from frontmatter `tweets` via `export_tweets_from_blogs.py`.
 
-Optional enhancements:
-
-1. **Database support** — `blog_posts` table, admin UI for create/edit
-2. **Content** — Image uploads, SEO metadata
-3. **Features** — Comments, search, newsletter signup
+Optional enhancements: database-backed posts, comments, server-side search.
 
 ## URLs
 
@@ -69,8 +72,10 @@ Optional enhancements:
 - **Blog Post**: `https://datakru.com/blogs/{slug}`
 - **Tag Filter**: `https://datakru.com/blogs/tag/{tag}`
 - **RSS Feed**: `https://datakru.com/blogs/feed` — use with Zapier/Make for RSS → Twitter
+- **Sitemap**: `https://datakru.com/sitemap.xml`
+- **Robots**: `https://datakru.com/robots.txt`
 
-## Adding New Blog Posts
+## Adding new posts
 
 ### Option A: Markdown files (`blogs/*.md`) — recommended
 
@@ -80,11 +85,13 @@ Create a file in `blogs/` with YAML frontmatter and Markdown body. Only posts wi
 ---
 slug: my-post-slug
 title: "My Post Title"
-author: Aditya Padhi
+author: DataKru Team
 published_date: "2026-01-15"
 tags: [Data, AI, Product]
 excerpt: "Short description for listing and RSS."
 featured: false
+featured_image: "/static/blog/hero.png"
+date_modified: "2026-01-20"
 # Optional: tweet copy for Buffer/Hypefury (see Tweet export below)
 tweets:
   - "Teaser: New post on X – [link in comments]"
@@ -94,11 +101,11 @@ tweets:
 Your content here...
 ```
 
-Required frontmatter: `title`, `published_date`. Optional: `slug`, `author`, `tags`, `excerpt`, `featured`, `tweets`.
+Required: `title`, `published_date`. Optional: `slug`, `author` (default **DataKru Team**), `tags`, `excerpt`, `featured`, `featured_image`, `date_modified`, `tweets`.
 
-### Option B: In-code sample posts
+### Option B: Decap CMS (visual editor)
 
-Add to `SAMPLE_BLOG_POSTS` in `app/routers/blogs.py` (same `BlogPost(...)` structure as before). File-based posts and sample posts are merged; same slug in a file overrides the sample.
+See **`docs/DECAP_CMS.md`** and open **`/admin/`**.
 
 ## RSS and automation
 
@@ -123,7 +130,7 @@ This writes `tweets_for_buffer.json` (and `tweets_for_buffer.yaml` if PyYAML is 
 3. ✅ File-based posts from `blogs/*.md` with frontmatter and `published_date`
 4. ✅ Tweet export script for frontmatter `tweets`
 5. ⏳ Add database support for posts (optional)
-6. ⏳ Admin interface for blog management
+6. ✅ Decap CMS + `/admin/` (self-hosted; see `docs/DECAP_CMS.md`)
 7. ⏳ Search functionality
 
 ## Deployment

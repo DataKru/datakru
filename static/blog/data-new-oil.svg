@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Data is the new oil visual">
+  <rect width="1280" height="720" fill="#f3f4f6"/>
+  <g font-family="Inter, Arial, sans-serif" fill="#111827">
+    <text x="120" y="130" font-size="56" font-weight="700">Data is the New Oil</text>
+    <text x="120" y="178" font-size="26" fill="#4b5563">Raw data ’ Refinement ’ Distribution ’ Advantage</text>
+  </g>
+  <g>
+    <circle cx="220" cy="430" r="72" fill="#9ca3af"/>
+    <text x="220" y="438" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" fill="#111827">Raw</text>
+    <circle cx="500" cy="430" r="72" fill="#d1d5db"/>
+    <text x="500" y="438" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" fill="#111827">Refine</text>
+    <circle cx="780" cy="430" r="72" fill="#e5e7eb"/>
+    <text x="780" y="438" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" fill="#111827">Deliver</text>
+    <circle cx="1060" cy="430" r="72" fill="#fee2e2" stroke="#e64b3d" stroke-width="4"/>
+    <text x="1060" y="438" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" fill="#111827">Value</text>
+  </g>
+  <g fill="none" stroke="#e64b3d" stroke-width="7" stroke-linecap="round">
+    <path d="M300 430h110"/>
+    <path d="M580 430h110"/>
+    <path d="M860 430h110"/>
+  </g>
+</svg>

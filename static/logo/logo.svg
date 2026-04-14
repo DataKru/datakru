@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60">
+  <defs>
+    <linearGradient id="dk" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 45 L32 15 L42 15 L22 45 Z M22 45 L52 15 L62 15 L42 45 Z M42 45 L72 15 L82 15 L62 45 Z" fill="url(#dk)"/>
+  <text x="90" y="42" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="700" fill="url(#dk)">DataKru</text>
+</svg>

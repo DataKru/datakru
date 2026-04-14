@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: datakru-dev
+  labels:
+    name: datakru-dev
+    env: dev

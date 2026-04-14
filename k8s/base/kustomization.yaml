@@ -1,0 +1,29 @@
+# k8s/base - shared resources for datakru (dev/prod via overlays)
+# Apply with: kubectl apply -k k8s/overlays/dev  or  kubectl apply -k k8s/overlays/prod
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - configmap.yaml
+  - mysql-service.yaml
+  - mysql-statefulset.yaml
+  - app-pvc.yaml
+  - app-service.yaml
+  - app-deployment.yaml
+  # - app-hpa.yaml  # disabled: single-node Hetzner doesn't need autoscaling
+  - ingress.yaml
+  - decap-oauth.yaml
+  # Observability: Metabase + Marquez (OpenLineage)
+  - metabase-postgres.yaml
+  - metabase.yaml
+  - marquez-config.yaml
+  - marquez-db.yaml
+  - marquez-api.yaml
+  - marquez-web.yaml
+  - ingress-observability.yaml
+  - metabase-setup-job.yaml
+
+labels:
+  - includeSelectors: true
+    pairs:
+      app.kubernetes.io/part-of: datakru

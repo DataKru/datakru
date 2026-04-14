@@ -1,96 +1,340 @@
 {% extends "base.html" %}
 
-{% block title %}{{ title }} - DataKru{% endblock %}
+{% block body_class %}blog-chrome{% endblock %}
+
+{% block title %}{{ page_title|default(title ~ ' — DataKru') }}{% endblock %}
+
+{% block head_meta %}
+<meta name="description" content="{{ meta_description|e }}">
+<link rel="canonical" href="{{ canonical_url }}">
+<link rel="alternate" type="application/rss+xml" title="DataKru Blog" href="{{ site_base }}/blogs/feed">
+
+<meta property="og:title" content="{{ page_title|default('Blog | DataKru')|e }}">
+<meta property="og:description" content="{{ meta_description|e }}">
+<meta property="og:url" content="{{ canonical_url }}">
+<meta property="og:type" content="website">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:site_name" content="DataKru">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@datakruHQ">
+<meta name="twitter:title" content="{{ page_title|default('Blog | DataKru')|e }}">
+<meta name="twitter:description" content="{{ meta_description|e }}">
+<meta name="twitter:image" content="{{ og_image }}">
+
+<script type="application/ld+json">{{ blog_json_ld|tojson }}</script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        colors: {
+          blog: {
+            nav: '#3d444c',
+            'nav-dark': '#2a3036',
+            accent: '#e64b3d',
+          },
+        },
+      },
+    },
+  };
+</script>
+<style>
+  .blog-suite { font-family: Inter, system-ui, sans-serif; width: 100%; }
+  .focus-blog:focus { outline: 2px solid #e64b3d; outline-offset: 2px; }
+  /* Explicit body class — do not rely on :has(); restores white/grey blog shell vs base blue theme */
+  body.blog-chrome { background: #ffffff !important; min-height: 100vh; }
+  html.dark body.blog-chrome { background: #18181b !important; }
+  body.blog-chrome main.container-fluid { background: transparent !important; padding-top: 0 !important; }
+  /* Dark grey site nav (not pure black) — enterprise blog chrome + red accent in-content */
+  body.blog-chrome nav.navbar {
+    background: #3d444c !important;
+    border-bottom: 1px solid #2f353c !important;
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+  html.dark body.blog-chrome nav.navbar {
+    background: #2a3036 !important;
+    border-bottom-color: #1f2328 !important;
+  }
+  body.blog-chrome .navbar-dark .navbar-brand,
+  body.blog-chrome .navbar-dark .nav-link,
+  body.blog-chrome .navbar-dark .dropdown-toggle {
+    color: #f4f4f5 !important;
+  }
+  body.blog-chrome .navbar-brand img {
+    filter: brightness(0) invert(1) !important;
+    opacity: 0.95;
+  }
+  body.blog-chrome .navbar-toggler {
+    border-color: rgba(255,255,255,0.35);
+  }
+  body.blog-chrome .navbar-toggler-icon {
+    filter: invert(1);
+  }
+  body.blog-chrome .dropdown-menu {
+    background: #fff;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+  }
+  html.dark body.blog-chrome .dropdown-menu {
+    background: #27272a;
+    border-color: #3f3f46;
+  }
+  html.dark body.blog-chrome .dropdown-item { color: #e4e4e7; }
+  html.dark body.blog-chrome .dropdown-item:hover { background: #3f3f46; color: #fff; }
+  .blog-category-bar {
+    border-left: 4px solid #e64b3d;
+    background: #f3f4f6;
+  }
+  html.dark .blog-category-bar {
+    background: #27272a;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <!-- Blog Header -->
-    <div class="text-center mb-5">
-        <h1 class="display-4 fw-bold mb-3">DataKru Blog</h1>
-        <p class="lead text-muted">Insights, tutorials, and best practices for data engineering</p>
+<div class="blog-suite bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen">
+  <!-- Sub-bar: RSS + theme -->
+  <div class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex justify-end gap-6 text-sm">
+      <a href="/blogs/feed" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white focus-blog rounded">RSS</a>
+      <button type="button" id="blog-theme-toggle" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white focus-blog rounded text-xs font-medium uppercase tracking-wide" aria-label="Toggle theme">
+        <span class="dark:hidden">Dark</span>
+        <span class="hidden dark:inline">Light</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+    {% if current_tag %}
+    <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white mb-2">{{ current_tag|replace('-', ' ')|title }}</h1>
+    <p class="text-sm text-zinc-600 dark:text-zinc-400 mb-8">{{ grid_posts|length }} article{% if grid_posts|length != 1 %}s{% endif %}</p>
+    {% else %}
+    <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white mb-10">Blog</h1>
+    {% endif %}
+
+    <!-- Topic nav (Databricks-style horizontal) -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-10 lg:mb-12 border-b border-zinc-200 dark:border-zinc-800 pb-6">
+      <nav class="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm font-medium" aria-label="Topics">
+        <a href="/blogs" class="px-2 py-1 rounded {% if not current_tag %}text-zinc-900 dark:text-white{% else %}text-zinc-500 hover:text-zinc-900 dark:hover:text-white focus-blog{% endif %}">All</a>
+        {% for tag in all_tags %}
+        {% set tag_slug = tag|lower|replace(' ', '-') %}
+        <span class="text-zinc-300 dark:text-zinc-600 select-none" aria-hidden="true">|</span>
+        <a href="/blogs/tag/{{ tag_slug }}" class="px-2 py-1 rounded whitespace-nowrap {% if current_tag and (current_tag|lower == tag_slug) %}text-zinc-900 dark:text-white{% else %}text-zinc-500 hover:text-zinc-900 dark:hover:text-white focus-blog{% endif %}">{{ tag }}</a>
+        {% endfor %}
+      </nav>
+      <div class="flex items-center gap-3 shrink-0">
+        <label for="blog-search" class="sr-only">Search blog</label>
+        <input id="blog-search" type="search" placeholder="Search…" autocomplete="off"
+          class="w-full sm:w-56 lg:w-64 border border-zinc-300 dark:border-zinc-600 rounded-md px-3 py-2 text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus-blog focus:border-zinc-900 dark:focus:border-zinc-300" />
+        <span id="blog-result-count" class="text-xs text-zinc-500 tabular-nums min-w-[2rem]" aria-live="polite"></span>
+      </div>
     </div>
 
-    <!-- Featured Post (if any) -->
-    {% if posts and posts[0].featured %}
-    <div class="card mb-5 border-0 shadow-lg">
-        <div class="row g-0">
-            <div class="col-md-8">
-                <div class="card-body p-5">
-                    <span class="badge bg-primary mb-3">Featured</span>
-                    <h2 class="card-title mb-3">
-                        <a href="/blogs/{{ posts[0].slug }}" class="text-decoration-none text-dark">
-                            {{ posts[0].title }}
-                        </a>
-                    </h2>
-                    <p class="card-text text-muted mb-3">{{ posts[0].excerpt }}</p>
-                    <div class="d-flex align-items-center">
-                        <small class="text-muted me-3">
-                            <i class="fas fa-user me-1"></i>{{ posts[0].author }}
-                        </small>
-                        <small class="text-muted me-3">
-                            <i class="fas fa-calendar me-1"></i>{{ posts[0].published_date.strftime('%B %d, %Y') }}
-                        </small>
-                        <a href="/blogs/{{ posts[0].slug }}" class="btn btn-primary btn-sm">
-                            Read More <i class="fas fa-arrow-right ms-1"></i>
-                        </a>
-                    </div>
-                </div>
+    {% if not current_tag and hero_post %}
+    <!-- Featured + What's new (2-col) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12 mb-16 lg:mb-20" id="blog-top-featured">
+      <div class="lg:col-span-2">
+        <p class="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">Featured story</p>
+        <article>
+          <a href="/blogs/{{ hero_post.slug }}" class="block focus-blog rounded-lg overflow-hidden group">
+            <div class="rounded-lg overflow-hidden">
+              <div class="aspect-[16/9] bg-zinc-200 dark:bg-zinc-800 relative overflow-hidden">
+                {% if hero_post.featured_image %}
+                <img src="{{ hero_post.featured_image }}" alt="" class="absolute inset-0 w-full h-full object-cover group-hover:opacity-95 transition-opacity" loading="eager" decoding="async" width="1200" height="675" />
+                {% else %}
+                <div class="absolute inset-0 bg-gradient-to-br from-zinc-200 to-zinc-300 dark:from-zinc-800 dark:to-zinc-700 group-hover:opacity-95 transition-opacity" aria-hidden="true"></div>
+                {% endif %}
+              </div>
+              <div class="blog-category-bar pl-3 pr-3 py-2.5">
+                <span class="text-xs font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-200">
+                  {% if hero_post.tags %}{{ hero_post.tags[0]|upper }}{% else %}ARTICLE{% endif %}
+                </span>
+              </div>
             </div>
+          </a>
+          <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mt-4 mb-2">
+            {{ hero_post.published_date.strftime('%B %d, %Y')|upper }} / {{ hero_post.reading_minutes }} MIN READ
+          </p>
+          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-zinc-900 dark:text-white leading-tight">
+            <a href="/blogs/{{ hero_post.slug }}" class="hover:underline decoration-2 underline-offset-4 focus-blog rounded">{{ hero_post.title }}</a>
+          </h2>
+          <p class="mt-4 text-zinc-600 dark:text-zinc-300 text-base leading-relaxed max-w-2xl">{{ hero_post.excerpt|striptags|truncate(260) }}</p>
+        </article>
+      </div>
+      <div class="lg:col-span-1">
+        <p class="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-5">What&apos;s new</p>
+        <div class="space-y-8">
+          {% for p in whats_new_posts %}
+          <article>
+            <a href="/blogs/{{ p.slug }}" class="block focus-blog rounded-lg overflow-hidden">
+              <div class="rounded-lg overflow-hidden">
+                <div class="h-28 sm:h-32 bg-zinc-200 dark:bg-zinc-800 relative overflow-hidden">
+                  {% if p.featured_image %}
+                  <img src="{{ p.featured_image }}" alt="" class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" width="400" height="225" />
+                  {% else %}
+                  <div class="absolute inset-0 bg-gradient-to-br from-zinc-200 to-zinc-300 dark:from-zinc-800 dark:to-zinc-700" aria-hidden="true"></div>
+                  {% endif %}
+                </div>
+                <div class="blog-category-bar pl-3 pr-2 py-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-200">
+                    {% if p.tags %}{{ p.tags[0]|upper }}{% else %}UPDATE{% endif %}
+                  </span>
+                </div>
+              </div>
+            </a>
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mt-3 mb-1">
+              {{ p.published_date.strftime('%B %d, %Y')|upper }} / {{ p.reading_minutes }} MIN READ
+            </p>
+            <h3 class="text-base font-bold text-zinc-900 dark:text-white leading-snug">
+              <a href="/blogs/{{ p.slug }}" class="hover:underline focus-blog">{{ p.title }}</a>
+            </h3>
+          </article>
+          {% endfor %}
         </div>
+      </div>
     </div>
     {% endif %}
 
-    <!-- Blog Posts Grid -->
-    <div class="row g-4">
-        {% for post in posts %}
-        {% if not (loop.index == 1 and post.featured) %}
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="mb-3">
-                        {% for tag in post.tags[:2] %}
-                        <span class="badge bg-light text-dark me-1">{{ tag }}</span>
-                        {% endfor %}
-                    </div>
-                    <h5 class="card-title">
-                        <a href="/blogs/{{ post.slug }}" class="text-decoration-none text-dark">
-                            {{ post.title }}
-                        </a>
-                    </h5>
-                    <p class="card-text text-muted small">{{ post.excerpt }}</p>
-                    <div class="d-flex justify-content-between align-items-center mt-auto">
-                        <small class="text-muted">
-                            <i class="fas fa-calendar me-1"></i>{{ post.published_date.strftime('%b %d, %Y') }}
-                        </small>
-                        <a href="/blogs/{{ post.slug }}" class="btn btn-sm btn-outline-primary">
-                            Read <i class="fas fa-arrow-right ms-1"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        {% endfor %}
+    <!-- Recent posts grid -->
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+      <h2 class="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white">Recent posts</h2>
     </div>
 
-    <!-- Tags Section -->
-    <div class="mt-5 pt-5 border-top">
-        <h3 class="mb-4">Browse by Topic</h3>
-        <div class="d-flex flex-wrap gap-2">
-            {% set all_tags = [] %}
-            {% for post in posts %}
-                {% for tag in post.tags %}
-                    {% if tag not in all_tags %}
-                        {% set _ = all_tags.append(tag) %}
-                    {% endif %}
-                {% endfor %}
-            {% endfor %}
-            {% for tag in all_tags %}
-            <a href="/blogs/tag/{{ tag.lower().replace(' ', '-') }}" class="badge bg-secondary text-decoration-none p-2">
-                {{ tag }}
-            </a>
-            {% endfor %}
-        </div>
+    <div id="blog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-10">
+      {% for post in grid_posts %}
+      <article class="blog-post-card flex flex-col group"
+        data-slug="{{ post.slug }}"
+        data-search="{{ (post.title ~ ' ' ~ post.excerpt|striptags)|lower|e }}">
+        <a href="/blogs/{{ post.slug }}" class="block focus-blog rounded-lg overflow-hidden group/card" tabindex="-1" aria-hidden="true">
+          <div class="rounded-lg overflow-hidden">
+            <div class="aspect-[16/10] bg-zinc-200 dark:bg-zinc-800 relative overflow-hidden">
+              {% if post.featured_image %}
+              <img src="{{ post.featured_image }}" alt="" class="absolute inset-0 w-full h-full object-cover group-hover/card:opacity-90 transition-opacity" loading="lazy" decoding="async" width="800" height="500" />
+              {% else %}
+              <div class="absolute inset-0 bg-gradient-to-br from-zinc-200 to-zinc-300 dark:from-zinc-800 dark:to-zinc-700 group-hover/card:opacity-90 transition-opacity" aria-hidden="true"></div>
+              {% endif %}
+            </div>
+            <div class="blog-category-bar pl-3 pr-2 py-2">
+              <span class="text-[10px] font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-200">
+                {% if post.tags %}{{ post.tags[0]|upper }}{% else %}ARTICLE{% endif %}
+              </span>
+            </div>
+          </div>
+        </a>
+        <p class="text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mt-3 mb-2">
+          {{ post.published_date.strftime('%B %d, %Y')|upper }} / {{ post.reading_minutes }} MIN READ
+        </p>
+        <h3 class="text-lg font-bold text-zinc-900 dark:text-white leading-snug flex-1">
+          <a href="/blogs/{{ post.slug }}" class="hover:underline focus-blog decoration-2 underline-offset-2">{{ post.title }}</a>
+        </h3>
+      </article>
+      {% endfor %}
     </div>
+
+    <div id="blog-empty" class="hidden py-16 text-center text-zinc-500" role="status">No posts match your search.</div>
+
+    <nav id="blog-pagination" class="mt-12 flex justify-center items-center gap-8 text-sm hidden" aria-label="Pagination">
+      <button type="button" id="blog-page-prev" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-blog font-medium">Previous</button>
+      <span id="blog-page-indicator" class="text-xs text-zinc-500 tabular-nums"></span>
+      <button type="button" id="blog-page-next" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-blog font-medium">Next</button>
+    </nav>
+
+    <section class="mt-20 pt-12 border-t border-zinc-200 dark:border-zinc-800 max-w-xl">
+      <h2 class="text-lg font-bold text-zinc-900 dark:text-white mb-2">Never miss a post</h2>
+      <p class="text-sm text-zinc-600 dark:text-zinc-400 mb-6">Subscribe for occasional updates.</p>
+      <form action="/api/beta-signup" method="post" class="flex flex-col sm:flex-row gap-3">
+        <label for="newsletter-email" class="sr-only">Email</label>
+        <input id="newsletter-email" name="email" type="email" required placeholder="Work email"
+          class="flex-1 border border-zinc-300 dark:border-zinc-600 rounded-md px-3 py-2.5 text-sm bg-white dark:bg-zinc-900 focus-blog" />
+        <button type="submit" class="px-5 py-2.5 rounded-md text-sm font-semibold text-white bg-[#e64b3d] hover:opacity-90 focus-blog">Subscribe</button>
+      </form>
+    </section>
+  </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const PAGE_SIZE = 9;
+  const root = document.documentElement;
+  const toggle = document.getElementById('blog-theme-toggle');
+  if (toggle) {
+    const stored = localStorage.getItem('datakru-blog-theme');
+    if (stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      root.classList.add('dark');
+    }
+    toggle.addEventListener('click', function () {
+      root.classList.toggle('dark');
+      localStorage.setItem('datakru-blog-theme', root.classList.contains('dark') ? 'dark' : 'light');
+    });
+  }
+
+  const grid = document.getElementById('blog-grid');
+  const cards = grid ? Array.from(grid.querySelectorAll('.blog-post-card')) : [];
+  const searchInput = document.getElementById('blog-search');
+  const countEl = document.getElementById('blog-result-count');
+  const emptyEl = document.getElementById('blog-empty');
+  const pagNav = document.getElementById('blog-pagination');
+  const prevBtn = document.getElementById('blog-page-prev');
+  const nextBtn = document.getElementById('blog-page-next');
+  const pageInd = document.getElementById('blog-page-indicator');
+  const featuredBlock = document.getElementById('blog-top-featured');
+  let filtered = cards.slice();
+  let page = 1;
+
+  function applyFilter(q) {
+    q = (q || '').trim().toLowerCase();
+    filtered = cards.filter(function (c) {
+      if (!q) return true;
+      return (c.getAttribute('data-search') || '').indexOf(q) !== -1;
+    });
+    page = 1;
+    if (featuredBlock) {
+      featuredBlock.classList.toggle('hidden', !!q);
+    }
+    render();
+  }
+
+  function render() {
+    cards.forEach(function (c) { c.classList.add('hidden'); });
+    var total = filtered.length;
+    if (countEl) countEl.textContent = total ? String(total) : '';
+    if (emptyEl) emptyEl.classList.toggle('hidden', total > 0);
+    if (!total) {
+      if (pagNav) pagNav.classList.add('hidden');
+      return;
+    }
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > pages) page = pages;
+    var start = (page - 1) * PAGE_SIZE;
+    filtered.slice(start, start + PAGE_SIZE).forEach(function (c) { c.classList.remove('hidden'); });
+    if (pagNav && pages > 1) {
+      pagNav.classList.remove('hidden');
+      if (pageInd) pageInd.textContent = 'Page ' + page + ' of ' + pages;
+      if (prevBtn) prevBtn.disabled = page <= 1;
+      if (nextBtn) nextBtn.disabled = page >= pages;
+    } else if (pagNav) pagNav.classList.add('hidden');
+  }
+
+  if (searchInput) searchInput.addEventListener('input', function () { applyFilter(searchInput.value); });
+  if (prevBtn) prevBtn.addEventListener('click', function () { if (page > 1) { page--; render(); } });
+  if (nextBtn) nextBtn.addEventListener('click', function () {
+    var pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (page < pages) { page++; render(); }
+  });
+  render();
+})();
+</script>
 {% endblock %}
