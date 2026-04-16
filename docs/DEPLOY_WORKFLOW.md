@@ -21,7 +21,7 @@ git push origin main
 
 Optional: tag releases (`v1.0.7`) when you cut a production deploy.
 
-## 3. Build the Docker image (reproducible)
+## 3. Build the Docker images (reproducible)
 
 From the **repo root** (same layout as CI):
 
@@ -29,8 +29,11 @@ From the **repo root** (same layout as CI):
 export TAG=v1.0.7   # or use the short git SHA: $(git rev-parse --short HEAD)
 export REGISTRY=iamaditya010   # your Docker Hub / registry user
 
-docker build --platform linux/amd64 -t ${REGISTRY}/datakru-app:${TAG} .
+docker build --platform linux/amd64 -f Dockerfile.prod -t ${REGISTRY}/datakru-app:${TAG} .
 docker push ${REGISTRY}/datakru-app:${TAG}
+
+docker build --platform linux/amd64 -f services/voice_service/Dockerfile -t ${REGISTRY}/datakru-voice-service:${TAG} .
+docker push ${REGISTRY}/datakru-voice-service:${TAG}
 ```
 
 - Use **`linux/amd64`** when your Kubernetes nodes are **amd64** (typical on Hetzner/AWS). Building on Apple Silicon without this often yields **arm64** images and **crash loops** on amd64 nodes.
@@ -44,13 +47,18 @@ export KUBECONFIG=~/.kube/config-hetzner-datakru   # your prod kubeconfig
 kubectl -n datakru-prod set image deployment/datakru-app \
   datakru-app=${REGISTRY}/datakru-app:${TAG}
 
+kubectl -n datakru-prod set image deployment/datakru-voice-service \
+  datakru-voice-service=${REGISTRY}/datakru-voice-service:${TAG}
+
 kubectl -n datakru-prod rollout status deployment/datakru-app
+kubectl -n datakru-prod rollout status deployment/datakru-voice-service
 ```
 
 Verify:
 
 ```bash
 curl -fsS https://datakru.com/health
+curl -fsS https://datakru.com/voice-api/status
 curl -fsSI https://datakru.com/blogs/ | head -5
 ```
 
@@ -59,6 +67,8 @@ curl -fsSI https://datakru.com/blogs/ | head -5
 ```bash
 kubectl -n datakru-prod rollout undo deployment/datakru-app
 kubectl -n datakru-prod rollout status deployment/datakru-app
+kubectl -n datakru-prod rollout undo deployment/datakru-voice-service
+kubectl -n datakru-prod rollout status deployment/datakru-voice-service
 ```
 
 ## Optional hardening (later)

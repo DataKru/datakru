@@ -10,5 +10,7 @@ resources:
 images:
   - name: iamaditya010/datakru-app
     newTag: v1.0.5
+  - name: iamaditya010/datakru-voice-service
+    newTag: v1.0.0
   - name: iamaditya010/datakru-decap-oauth
     newTag: v1.0.0

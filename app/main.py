@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, HTTPException, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 import os
 import uvicorn
 import json
@@ -92,7 +92,25 @@ _ADMIN_DIR = _PROJECT_ROOT / "admin"
 # Main site static assets (required for the UI)
 app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
-# Decap CMS (Dockerfile guarantees admin/index.html exists in release images)
+# Decap: serve config.yml with no-cache so repo/branch changes apply without stale browser cache
+_decap_config = _ADMIN_DIR / "config.yml"
+
+
+@app.get("/admin/config.yml")
+async def decap_config_yaml():
+    if not _decap_config.is_file():
+        raise HTTPException(status_code=404, detail="Decap config missing")
+    return FileResponse(
+        path=str(_decap_config),
+        media_type="application/x-yaml",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Pragma": "no-cache",
+        },
+    )
+
+
+# Decap CMS static UI (register after /admin/config.yml so that route wins)
 if _ADMIN_DIR.is_dir() and (_ADMIN_DIR / "index.html").is_file():
     app.mount("/admin", StaticFiles(directory=str(_ADMIN_DIR), html=True), name="decap_admin")
 else:

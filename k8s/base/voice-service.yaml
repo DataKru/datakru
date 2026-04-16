@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-voice-service
+  labels:
+    app: datakru-voice-service
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: datakru-voice-service
+  template:
+    metadata:
+      labels:
+        app: datakru-voice-service
+    spec:
+      containers:
+        - name: datakru-voice-service
+          image: iamaditya010/datakru-voice-service:v1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MONOLITH_BASE_URL
+              value: "http://datakru-app-service"
+            - name: VOICE_ASR_ENABLED
+              value: "false"
+            - name: VOICE_ASR_PROVIDER
+              value: "faster_whisper"
+            - name: VOICE_ASR_MODEL
+              value: "small"
+            - name: VOICE_ASR_DEVICE
+              value: "cpu"
+            - name: VOICE_ASR_COMPUTE_TYPE
+              value: "int8"
+          ports:
+            - containerPort: 8001
+              name: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datakru-voice-service
+  labels:
+    app: datakru-voice-service
+spec:
+  type: ClusterIP
+  selector:
+    app: datakru-voice-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8001
