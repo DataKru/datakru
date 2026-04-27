@@ -49,6 +49,10 @@ spec:
               value: "production"
             - name: METABASE_URL
               value: "https://metabase.datakru.com"
+            - name: MARQUEZ_UI_URL
+              value: "https://marquez.datakru.com"
+            - name: MARQUEZ_API_URL
+              value: "https://api.marquez.datakru.com"
           ports:
             - containerPort: 8000
               name: http

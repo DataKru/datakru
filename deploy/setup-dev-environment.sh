@@ -15,6 +15,8 @@ DB_NAME="datakru_dev"
 DB_USER="datakru_dev_user"
 DB_PASSWORD="DataKru2024#Dev"
 DATABASE_URL="mysql+pymysql://${DB_USER}:${DB_PASSWORD}@localhost/${DB_NAME}"
+MARQUEZ_UI_URL="https://marquez.dev.datakru.com"
+MARQUEZ_API_URL="https://api.marquez.dev.datakru.com"
 
 # Create dev directory
 echo "📁 Creating dev directory..."
@@ -61,6 +63,8 @@ DATABASE_URL=${DATABASE_URL}
 SECRET_KEY=dev-secret-key-change-in-production
 DEBUG=True
 PORT=${DEV_PORT}
+MARQUEZ_UI_URL=${MARQUEZ_UI_URL}
+MARQUEZ_API_URL=${MARQUEZ_API_URL}
 EOF
 
 # Initialize database
@@ -85,6 +89,8 @@ WorkingDirectory=${DEV_DIR}
 Environment=PATH=${DEV_DIR}/venv/bin
 Environment=DATABASE_URL=${DATABASE_URL}
 Environment=ENVIRONMENT=development
+Environment=MARQUEZ_UI_URL=${MARQUEZ_UI_URL}
+Environment=MARQUEZ_API_URL=${MARQUEZ_API_URL}
 ExecStart=${DEV_DIR}/venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port ${DEV_PORT}
 Restart=always
 RestartSec=10

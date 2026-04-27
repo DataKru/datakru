@@ -42,6 +42,24 @@ ssh root@SERVER 'curl -sf http://localhost:5000/api/v1/namespaces | head -c 200;
 ssh root@SERVER 'curl -sf http://localhost:3000 | head -c 200; echo'
 ```
 
+## App environment variables for Marquez links
+
+If DataKru app runs outside Kubernetes (systemd/docker), set:
+
+```bash
+MARQUEZ_UI_URL=https://marquez.datakru.com
+MARQUEZ_API_URL=https://api.marquez.datakru.com
+```
+
+Dev values:
+
+```bash
+MARQUEZ_UI_URL=https://marquez.dev.datakru.com
+MARQUEZ_API_URL=https://api.marquez.dev.datakru.com
+```
+
+These variables control the "Original Marquez UI" button and backend Marquez API calls from the app.
+
 ## Nginx HTTPS reverse proxy (recommended)
 
 Proxy Marquez UI at your domain and close high ports externally.

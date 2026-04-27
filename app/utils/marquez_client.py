@@ -6,6 +6,7 @@ Provides integration with Marquez for data lineage tracking
 import requests
 import json
 import uuid
+import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 import logging
@@ -152,7 +153,9 @@ class MarquezClient:
 class DataKruLineageTracker:
     """High-level lineage tracker for DataKru operations"""
     
-    def __init__(self, marquez_url: str = "http://206.189.130.253:5000"):
+    def __init__(self, marquez_url: Optional[str] = None):
+        if not marquez_url:
+            marquez_url = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
         self.client = MarquezClient(marquez_url)
         self.namespace = "datakru"
         self._test_connection()

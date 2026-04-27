@@ -9,6 +9,7 @@ from typing import List, Dict, Optional
 import pandas as pd
 import json
 import logging
+import os
 from datetime import datetime
 import uuid
 import traceback
@@ -20,6 +21,8 @@ from app.utils.datakru_lineage_tracker import DataKruLineageTracker
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Data Lineage"])
+MARQUEZ_UI_URL = os.getenv("MARQUEZ_UI_URL", "https://marquez.datakru.com")
+MARQUEZ_API_URL = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
 
 # Initialize lineage tracker
 lineage_tracker = DataKruLineageTracker()
@@ -132,8 +135,8 @@ async def track_transformation(
 async def get_marquez_ui_url():
     """Get Marquez UI URL"""
     return JSONResponse(content={
-        "marquez_ui_url": "http://206.189.130.253:3000",
-        "marquez_api_url": "http://206.189.130.253:5000"
+        "marquez_ui_url": MARQUEZ_UI_URL,
+        "marquez_api_url": MARQUEZ_API_URL
     })
 
 @router.get("/health")
@@ -210,7 +213,7 @@ async def comprehensive_lineage_test(current_user: User = Depends(get_current_us
         # Test 1: Basic Marquez Client
         try:
             print("Testing basic Marquez client...")
-            client = MarquezClient("http://206.189.130.253:5000")
+            client = MarquezClient(MARQUEZ_API_URL)
             api_test = client.test_api_structure()
             results["tests"]["marquez_client"] = {
                 "status": "success",

@@ -28,3 +28,7 @@ patches:
     target:
       kind: Deployment
       name: marquez-web
+  - path: app-observability-urls.yaml
+    target:
+      kind: Deployment
+      name: datakru-app

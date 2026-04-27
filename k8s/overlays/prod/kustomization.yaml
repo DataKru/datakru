@@ -7,6 +7,12 @@ resources:
   - namespace.yaml
   - ../../base
 
+patches:
+  - path: app-observability-urls.yaml
+    target:
+      kind: Deployment
+      name: datakru-app
+
 images:
   - name: iamaditya010/datakru-app
     newTag: v1.0.5
