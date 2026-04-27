@@ -5,6 +5,7 @@ Replaces the problematic Marquez integration with direct OpenLineage tracking
 
 import logging
 import uuid
+import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 from .openlineage_client import OpenLineageClient
@@ -14,7 +15,9 @@ logger = logging.getLogger(__name__)
 class DataKruLineageTracker:
     """High-level lineage tracker for DataKru operations using OpenLineage"""
     
-    def __init__(self, storage_path: str = "lineage_data", marquez_url: str = "http://206.189.130.253:5000"):
+    def __init__(self, storage_path: str = "lineage_data", marquez_url: Optional[str] = None):
+        if not marquez_url:
+            marquez_url = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
         self.client = OpenLineageClient(storage_path, marquez_url)
         self.namespace = "datakru"
         logger.info("DataKru Lineage Tracker initialized with OpenLineage and Marquez integration")

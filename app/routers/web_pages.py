@@ -155,10 +155,16 @@ async def lineage_page(request: Request, db: Session = Depends(get_db)):
     # For HEAD requests, return empty response
     if request.method == "HEAD":
         return HTMLResponse(status_code=200)
-        
+    marquez_ui_url = os.getenv("MARQUEZ_UI_URL", "https://marquez.datakru.com")
+
     return templates.TemplateResponse(
         "tools/lineage.html", 
-        {"request": request, "user": user_or_redirect, "title": "Data Lineage"}
+        {
+            "request": request,
+            "user": user_or_redirect,
+            "title": "Data Lineage",
+            "marquez_ui_url": marquez_ui_url,
+        }
     )
 
 @router.get("/lineage-dashboard", response_class=HTMLResponse)
@@ -172,10 +178,16 @@ async def lineage_dashboard_page(request: Request, db: Session = Depends(get_db)
     # For HEAD requests, return empty response
     if request.method == "HEAD":
         return HTMLResponse(status_code=200)
-        
+    marquez_ui_url = os.getenv("MARQUEZ_UI_URL", "https://marquez.datakru.com")
+
     return templates.TemplateResponse(
         "tools/lineage-dashboard.html", 
-        {"request": request, "user": user_or_redirect, "title": "OpenLineage Dashboard"}
+        {
+            "request": request,
+            "user": user_or_redirect,
+            "title": "OpenLineage Dashboard",
+            "marquez_ui_url": marquez_ui_url,
+        }
     )
 
 @router.get("/testing", response_class=HTMLResponse)

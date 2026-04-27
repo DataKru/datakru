@@ -10,6 +10,7 @@ resources:
   - app-pvc.yaml
   - app-service.yaml
   - app-deployment.yaml
+  - voice-service.yaml
   # - app-hpa.yaml  # disabled: single-node Hetzner doesn't need autoscaling
   - ingress.yaml
   - decap-oauth.yaml

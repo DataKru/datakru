@@ -11,6 +11,24 @@ Layout:
 - **`overlays/dev`** – Namespace `datakru-dev`, ingress host `dev.datakru.com`.
 - **`overlays/prod`** – Namespace `datakru-prod`, ingress host `datakru.com` (from base).
 
+## Domain / DNS requirements (Observability)
+
+Create these DNS records to point at your ingress/load-balancer public IP:
+
+- `metabase.datakru.com` -> `<INGRESS_IP>`
+- `marquez.datakru.com` -> `<INGRESS_IP>`
+- `api.marquez.datakru.com` -> `<INGRESS_IP>`
+- `metabase.dev.datakru.com` -> `<INGRESS_IP>`
+- `marquez.dev.datakru.com` -> `<INGRESS_IP>`
+- `api.marquez.dev.datakru.com` -> `<INGRESS_IP>`
+
+For the app itself:
+
+- `datakru.com` / `www.datakru.com` -> `<INGRESS_IP>` (prod)
+- `dev.datakru.com` -> `<INGRESS_IP>` (dev)
+
+After DNS resolves, cert-manager issues TLS certs from the Ingress hosts automatically.
+
 Storage uses **local-path** (k3s default). Replace with `longhorn` or `hcloud-volumes` if you use them.
 
 ---
@@ -30,6 +48,11 @@ kubectl apply -f k8s/overlays/prod/namespace.yaml
 ```
 
 Or skip and let the overlay apply create them.
+
+You do **not** need extra namespaces for Marquez/Metabase; they deploy into the same environment namespace:
+
+- Dev: `datakru-dev`
+- Prod: `datakru-prod`
 
 ---
 

@@ -1,0 +1,15 @@
+# Set app-level observability URLs for production environment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+spec:
+  template:
+    spec:
+      containers:
+        - name: datakru-app
+          env:
+            - name: MARQUEZ_UI_URL
+              value: "https://marquez.datakru.com"
+            - name: MARQUEZ_API_URL
+              value: "https://api.marquez.datakru.com"

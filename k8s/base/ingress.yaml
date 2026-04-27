@@ -20,6 +20,13 @@ spec:
     - host: datakru.com
       http:
         paths:
+          - path: /voice-api
+            pathType: Prefix
+            backend:
+              service:
+                name: datakru-voice-service
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
