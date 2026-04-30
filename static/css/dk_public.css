@@ -1,0 +1,255 @@
+/* DataKru public surfaces — auth, coming soon (extends /static/brand/tokens.css) */
+
+.dk-auth-body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--dk-bg);
+  color: var(--dk-fg);
+  font-family: var(--dk-font-body);
+  font-size: var(--dk-text-base);
+  line-height: var(--dk-leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.dk-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr);
+  min-height: 100vh;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.dk-auth-main {
+  padding: var(--dk-space-12) var(--dk-space-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 0.5px solid var(--dk-ash-soft);
+}
+
+.dk-auth-aside {
+  padding: var(--dk-space-12) var(--dk-space-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--dk-space-8);
+}
+
+.dk-auth-brand {
+  font-family: var(--dk-font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--dk-fg);
+  text-decoration: none;
+  margin-bottom: var(--dk-space-8);
+  display: inline-block;
+}
+.dk-auth-brand span { color: var(--dk-accent); }
+
+.dk-auth-card-title {
+  font-family: var(--dk-font-display);
+  font-size: var(--dk-text-h2);
+  font-weight: 500;
+  letter-spacing: var(--dk-tracking-heading);
+  margin: 0 0 var(--dk-space-2);
+}
+.dk-auth-card-sub {
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  margin: 0 0 var(--dk-space-8);
+}
+
+.dk-label {
+  display: block;
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  margin-bottom: var(--dk-space-2);
+}
+
+.dk-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--dk-radius-md);
+  border: 0.5px solid var(--dk-border-strong);
+  background: var(--dk-bg-elevated);
+  color: var(--dk-fg);
+  font-family: var(--dk-font-body);
+  font-size: var(--dk-text-sm);
+  transition: border-color var(--dk-duration-fast) var(--dk-ease);
+}
+.dk-input:focus {
+  outline: none;
+  border-color: var(--dk-fg-muted);
+  box-shadow: var(--dk-shadow-focus);
+}
+
+.dk-field { margin-bottom: var(--dk-space-5); }
+.dk-hint {
+  font-size: var(--dk-text-xs);
+  color: var(--dk-fg-subtle);
+  margin-top: var(--dk-space-2);
+}
+
+.dk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dk-space-2);
+  padding: 13px 22px;
+  border-radius: var(--dk-radius-md);
+  font-size: var(--dk-text-sm);
+  font-weight: 500;
+  font-family: var(--dk-font-body);
+  text-decoration: none;
+  border: 0.5px solid transparent;
+  cursor: pointer;
+  transition: opacity var(--dk-duration-fast) var(--dk-ease);
+}
+.dk-btn-block { width: 100%; }
+.dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
+.dk-btn-primary:hover { opacity: 0.9; }
+.dk-btn-ghost {
+  border-color: var(--dk-border-strong);
+  color: var(--dk-fg);
+  background: transparent;
+}
+.dk-btn-ghost:hover { background: var(--dk-ash-soft); }
+
+.dk-alert {
+  padding: var(--dk-space-4);
+  border-radius: var(--dk-radius-md);
+  border: 0.5px solid var(--dk-border-strong);
+  font-size: var(--dk-text-sm);
+  margin-bottom: var(--dk-space-5);
+}
+.dk-alert-error { color: var(--dk-fg-muted); }
+.dk-alert-success { color: var(--dk-fg-muted); }
+
+.dk-auth-links {
+  text-align: center;
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  margin-top: var(--dk-space-6);
+}
+.dk-auth-links a {
+  color: var(--dk-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+.dk-auth-links a:hover { text-decoration: underline; }
+
+.dk-back {
+  display: inline-block;
+  margin-top: var(--dk-space-4);
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  text-decoration: none;
+}
+.dk-back:hover { color: var(--dk-fg); }
+
+.dk-aside-panel {
+  border: 0.5px solid var(--dk-ash-soft);
+  border-radius: var(--dk-radius-lg);
+  background: var(--dk-bg-elevated);
+  padding: var(--dk-space-8);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+}
+.dk-aside-panel svg {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+}
+.dk-aside-copy {
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  line-height: 1.55;
+  max-width: 360px;
+}
+.dk-aside-overline {
+  font-family: var(--dk-font-mono);
+  font-size: var(--dk-text-nano);
+  letter-spacing: var(--dk-tracking-overline);
+  text-transform: uppercase;
+  color: var(--dk-fg-subtle);
+  margin-bottom: var(--dk-space-3);
+}
+
+/* Coming soon */
+.dk-cs-body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--dk-bg);
+  color: var(--dk-fg);
+  font-family: var(--dk-font-body);
+}
+.dk-cs-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--dk-space-6) var(--dk-space-8);
+  border-bottom: 0.5px solid var(--dk-ash-soft);
+  max-width: var(--dk-content-max);
+  margin: 0 auto;
+}
+.dk-cs-nav a.dk-nav-brand {
+  font-family: var(--dk-font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--dk-fg);
+  text-decoration: none;
+}
+.dk-cs-nav a.dk-nav-brand span { color: var(--dk-accent); }
+.dk-cs-nav-actions { display: flex; gap: var(--dk-space-3); align-items: center; }
+.dk-cs-main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: var(--dk-space-20) var(--dk-space-8);
+}
+.dk-cs-card {
+  border: 0.5px solid var(--dk-ash-soft);
+  border-radius: var(--dk-radius-lg);
+  padding: var(--dk-space-10);
+  background: var(--dk-bg-elevated);
+}
+.dk-cs-title {
+  font-family: var(--dk-font-display);
+  font-size: var(--dk-text-h1);
+  font-weight: 500;
+  letter-spacing: var(--dk-tracking-heading);
+  margin: 0 0 var(--dk-space-4);
+}
+.dk-cs-text {
+  font-size: var(--dk-text-base);
+  color: var(--dk-fg-muted);
+  line-height: var(--dk-leading-body);
+  margin: 0 0 var(--dk-space-8);
+}
+.dk-cs-actions { display: flex; flex-wrap: wrap; gap: var(--dk-space-3); }
+
+@media (prefers-color-scheme: dark) {
+  .dk-btn-primary { background: var(--dk-bone); color: var(--dk-ink); }
+  .dk-btn-primary:hover { opacity: 0.92; }
+}
+
+@media (max-width: 900px) {
+  .dk-auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .dk-auth-main {
+    border-right: none;
+    border-bottom: 0.5px solid var(--dk-ash-soft);
+    order: 2;
+  }
+  .dk-auth-aside {
+    order: 1;
+    padding-bottom: var(--dk-space-8);
+  }
+  .dk-aside-panel { min-height: 200px; }
+}

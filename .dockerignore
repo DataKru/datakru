@@ -35,6 +35,9 @@ docs/
 .coverage
 htmlcov
 
+# Figma / local design kit — not needed at runtime (tokens live under static/brand/)
+redesign/
+
 # Large or unnecessary
 *.tar
 *.zip

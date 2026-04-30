@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, HTTPException, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 import os
 import uvicorn
 import json
@@ -155,6 +155,12 @@ from app.utils.config_loader import ConfigLoader
 config_loader = ConfigLoader()
 config_loader.create_default_configs()
 
+@app.get("/tools")
+async def tools_nav_redirect():
+    """Landing nav & footer point here; there is no separate tools index yet."""
+    return RedirectResponse(url="/platform", status_code=302)
+
+
 @app.get("/platform")
 async def platform_page(request: Request):
     """How it works - Platform overview (fixes 404 from footer Platform link)"""
@@ -200,20 +206,18 @@ async def home(request: Request):
             current_user = await get_current_user_from_cookie(session_token=session_token, db=db)
             if current_user:
                 # User is logged in, redirect to dashboard
-                from fastapi.responses import RedirectResponse
                 return RedirectResponse(url="/auth/dashboard", status_code=302)
         except Exception:
             # If any error occurs, continue to show home page
             pass
     
-    # User is not authenticated, show home page
-    # GA4 ID is automatically added by shared templates
-    return templates.TemplateResponse("enhanced_index.html", {"request": request})
+    # User is not authenticated, show marketing home (redesign kit)
+    # GA4 snippet is included in the template; ga_measurement_id is global in Jinja env
+    return templates.TemplateResponse("marketing_home.html", {"request": request})
 
 @app.get("/dashboard")
 async def dashboard_redirect():
     """Redirect /dashboard to /auth/dashboard"""
-    from fastapi.responses import RedirectResponse
     return RedirectResponse(url="/auth/dashboard", status_code=302)
 
 @app.get("/health")

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="DataKru">
+  <title>DataKru</title>
+  <desc>DataKru optics mark inverted — bone on transparent with warm rust terminal nodes.</desc>
+  <line x1="10" y1="42" x2="48" y2="42" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <line x1="10" y1="78" x2="48" y2="78" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <line x1="48" y1="42" x2="72" y2="52" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <line x1="48" y1="78" x2="72" y2="68" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <line x1="72" y1="52" x2="110" y2="52" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <line x1="72" y1="68" x2="110" y2="68" stroke="#F5F1E8" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="110" cy="52" r="4" fill="#E8823A"/>
+  <circle cx="110" cy="68" r="4" fill="#E8823A"/>
+</svg>

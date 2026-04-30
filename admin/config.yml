@@ -1,6 +1,7 @@
 backend:
   name: github
-  repo: iamaditya010/dataengineeringapp
+  # Must match the real GitHub repo (owner/name). Was wrong: iamaditya010/dataengineeringapp
+  repo: DataKru/datakru
   branch: main
   # Configure your OAuth proxy service here (self-hosted).
   # See docs/DECAP_CMS.md

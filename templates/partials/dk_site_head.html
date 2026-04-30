@@ -1,0 +1,54 @@
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem("dk-theme"); } catch (e) {}
+      if (stored === "light" || stored === "dark") {
+        document.documentElement.setAttribute("data-theme", stored);
+      }
+    })();
+  </script>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+  <link rel="stylesheet" href="/static/brand/tokens.css">
+  <link rel="stylesheet" href="/static/css/dk_public.css">
+  <style>
+    .dk-page { padding-bottom: var(--dk-space-20); }
+    .dk-page-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-6);
+      padding: var(--dk-space-6) 0; border-bottom: 0.5px solid var(--dk-ash-soft); flex-wrap: wrap;
+      max-width: var(--dk-content-max); margin: 0 auto; padding-left: var(--dk-space-8); padding-right: var(--dk-space-8);
+    }
+    .dk-page-nav a.dk-nav-brand { font-family: var(--dk-font-display); font-size: 20px; font-weight: 500; letter-spacing: -0.03em; color: var(--dk-fg); text-decoration: none; }
+    .dk-page-nav a.dk-nav-brand span { color: var(--dk-accent); }
+    .dk-page-nav-links { display: flex; flex-wrap: wrap; gap: var(--dk-space-6); font-size: var(--dk-text-sm); }
+    .dk-page-nav-links a { color: var(--dk-fg-muted); text-decoration: none; }
+    .dk-page-nav-links a:hover { color: var(--dk-fg); }
+    .dk-page-nav-controls { display: flex; align-items: center; gap: var(--dk-space-4); }
+    .dk-theme-toggle {
+      border: 0.5px solid var(--dk-border-strong);
+      background: var(--dk-bg-elevated);
+      color: var(--dk-fg);
+      border-radius: var(--dk-radius-pill);
+      padding: 6px 12px;
+      font-size: var(--dk-text-xs);
+      line-height: 1;
+      cursor: pointer;
+    }
+    .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
+    .dk-page-main { max-width: var(--dk-content-max); margin: 0 auto; padding: var(--dk-space-16) var(--dk-space-8) 0; }
+    .dk-page-main h1 { font-family: var(--dk-font-display); font-size: var(--dk-text-h1); font-weight: 500; letter-spacing: var(--dk-tracking-heading); margin: 0 0 var(--dk-space-6); }
+    .dk-page-main h2 { font-family: var(--dk-font-display); font-size: var(--dk-text-h3); font-weight: 500; margin: var(--dk-space-10) 0 var(--dk-space-4); }
+    .dk-page-main p, .dk-page-main li { font-size: var(--dk-text-base); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); }
+    .dk-page-main ul { padding-left: var(--dk-space-6); }
+    .dk-page-main li { margin-bottom: var(--dk-space-2); }
+    .dk-page-footer {
+      max-width: var(--dk-content-max); margin: var(--dk-space-16) auto 0; padding: var(--dk-space-10) var(--dk-space-8);
+      border-top: 0.5px solid var(--dk-ash-soft); font-size: var(--dk-text-sm); color: var(--dk-fg-muted);
+    }
+    .dk-page-footer a { color: var(--dk-fg-muted); text-decoration: none; }
+    .dk-page-footer a:hover { color: var(--dk-fg); }
+  </style>
