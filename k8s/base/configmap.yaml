@@ -42,5 +42,6 @@ data:
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (created_by) REFERENCES users(id)
     );
-    GRANT ALL PRIVILEGES ON dataengineering_db.* TO 'dataeng_user'@'%';
+    CREATE DATABASE IF NOT EXISTS mlflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    GRANT ALL PRIVILEGES ON mlflow.* TO 'dataeng_user'@'%';
     FLUSH PRIVILEGES;

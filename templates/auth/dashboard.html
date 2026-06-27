@@ -3,343 +3,530 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Data Engineering Portal</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        (function () {
+            var stored = null;
+            try { stored = localStorage.getItem("dk-theme"); } catch (e) {}
+            if (stored === "light" || stored === "dark") {
+                document.documentElement.setAttribute("data-theme", stored);
+            }
+        })();
+    </script>
+    <title>Workspace — DataKru</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+    <link rel="stylesheet" href="/static/brand/tokens.css">
+    <link rel="stylesheet" href="/static/css/dk_public.css">
     <style>
-        body {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
-            color: #1e3a8a;
+        * { box-sizing: border-box; }
+        .dk-dash-body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--dk-bg);
+            color: var(--dk-fg);
+            font-family: var(--dk-font-body);
+            -webkit-font-smoothing: antialiased;
         }
-        .navbar {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
-            box-shadow: 0 2px 20px rgba(59, 130, 246, 0.3);
+        .dk-dash-container { max-width: var(--dk-content-max); margin: 0 auto; padding: 0 var(--dk-space-8); }
+        .dk-dash-nav {
+            display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-6);
+            padding: var(--dk-space-6) 0;
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+            flex-wrap: wrap;
         }
-        .dashboard-card {
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
+        .dk-dash-nav a.dk-dash-brand {
+            font-family: var(--dk-font-display);
+            font-size: 20px;
+            font-weight: 500;
+            letter-spacing: -0.03em;
+            color: var(--dk-fg);
+            text-decoration: none;
         }
-        .dashboard-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+        .dk-dash-brand span { color: var(--dk-accent); }
+        .dk-dash-nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-6); font-size: var(--dk-text-sm); }
+        .dk-dash-nav-links a {
+            color: var(--dk-fg-muted);
+            text-decoration: none;
+            transition: color var(--dk-duration-fast) var(--dk-ease);
         }
-        .card-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 15px;
+        .dk-dash-nav-links a:hover { color: var(--dk-fg); }
+        .dk-dash-nav-links a.is-active { color: var(--dk-fg); font-weight: 500; }
+        .dk-dash-nav-right { display: flex; align-items: center; gap: var(--dk-space-4); flex-wrap: wrap; }
+        .dk-theme-toggle {
+            border: 0.5px solid var(--dk-border-strong);
+            background: var(--dk-bg-elevated);
+            color: var(--dk-fg);
+            border-radius: var(--dk-radius-pill);
+            padding: 6px 12px;
+            font-size: var(--dk-text-xs);
+            line-height: 1;
+            cursor: pointer;
+            font-family: var(--dk-font-body);
+        }
+        .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
+        .dk-user-menu { position: relative; }
+        .dk-user-menu summary {
+            list-style: none;
+            cursor: pointer;
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
+            display: flex;
+            align-items: center;
+            gap: var(--dk-space-2);
+            padding: 6px 10px;
+            border-radius: var(--dk-radius-md);
+            border: 0.5px solid var(--dk-border-strong);
+            background: var(--dk-bg-elevated);
+        }
+        .dk-user-menu summary::-webkit-details-marker { display: none; }
+        .dk-user-menu summary:hover { color: var(--dk-fg); }
+        .dk-user-menu-panel {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 6px);
+            min-width: 180px;
+            padding: var(--dk-space-2);
+            background: var(--dk-bg-elevated);
+            border: 0.5px solid var(--dk-ash-soft);
+            border-radius: var(--dk-radius-md);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+            z-index: 50;
+        }
+        .dk-user-menu-panel a {
+            display: block;
+            padding: 10px 12px;
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
+            text-decoration: none;
+            border-radius: var(--dk-radius-sm);
+        }
+        .dk-user-menu-panel a:hover { background: var(--dk-ash-soft); color: var(--dk-fg); }
+        .dk-dash-main { padding: var(--dk-space-12) 0 var(--dk-space-20); }
+        .dk-dash-hero {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: var(--dk-space-10);
+            align-items: center;
+            padding: var(--dk-space-10) var(--dk-space-8);
+            border: 0.5px solid var(--dk-ash-soft);
+            border-radius: var(--dk-radius-lg);
+            background: var(--dk-bg-elevated);
+            margin-bottom: var(--dk-space-10);
+        }
+        .dk-dash-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--dk-space-2);
+            font-size: var(--dk-text-xs);
+            color: var(--dk-fg-muted);
+            border: 0.5px solid var(--dk-border-strong);
+            padding: 6px 12px;
+            border-radius: var(--dk-radius-pill);
+            margin-bottom: var(--dk-space-6);
+        }
+        .dk-dash-eyebrow .dk-signal-dot { flex-shrink: 0; }
+        .dk-dash-hero h1 {
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h2);
+            font-weight: 500;
+            letter-spacing: var(--dk-tracking-heading);
+            line-height: var(--dk-leading-heading);
+            margin: 0 0 var(--dk-space-4);
+            color: var(--dk-fg);
+        }
+        .dk-dash-hero p {
+            margin: 0;
+            font-size: var(--dk-text-base);
+            color: var(--dk-fg-muted);
+            line-height: var(--dk-leading-body);
+            max-width: 520px;
+        }
+        .dk-dash-avatar {
+            width: 88px;
+            height: 88px;
+            border-radius: var(--dk-radius-lg);
+            border: 0.5px solid var(--dk-ash-soft);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
-            color: white;
+            font-family: var(--dk-font-display);
+            font-size: 28px;
+            font-weight: 500;
+            color: var(--dk-fg);
+            background: var(--dk-bg);
         }
-        .welcome-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 15px;
+        .dk-dash-panel {
+            border: 0.5px solid var(--dk-ash-soft);
+            border-radius: var(--dk-radius-lg);
+            background: var(--dk-bg-elevated);
+            padding: var(--dk-space-8);
+            margin-bottom: var(--dk-space-10);
         }
-        .bg-purple {
-            background-color: #6f42c1 !important;
+        .dk-dash-panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: var(--dk-space-6);
+            margin-bottom: var(--dk-space-6);
         }
-        .btn-purple {
-            background-color: #6f42c1;
-            border-color: #6f42c1;
-            color: white;
+        .dk-dash-panel-title {
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h4);
+            font-weight: 500;
+            letter-spacing: var(--dk-tracking-heading);
+            margin: 0 0 var(--dk-space-2);
         }
-        .btn-purple:hover {
-            background-color: #5a32a3;
-            border-color: #5a32a3;
-            color: white;
+        .dk-dash-panel-lede {
+            margin: 0;
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
+            max-width: 560px;
         }
-        .btn-outline-purple {
-            color: #6f42c1;
-            border-color: #6f42c1;
+        .dk-dash-lang { min-width: 160px; }
+        .dk-dash-label {
+            display: block;
+            font-size: var(--dk-text-xs);
+            letter-spacing: var(--dk-tracking-overline);
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            margin-bottom: var(--dk-space-2);
+            font-family: var(--dk-font-mono);
         }
-        .btn-outline-purple:hover {
-            background-color: #6f42c1;
-            border-color: #6f42c1;
-            color: white;
+        .dk-dash-actions { display: flex; flex-wrap: wrap; gap: var(--dk-space-3); margin-top: var(--dk-space-6); }
+        .dk-btn-signal {
+            background: transparent;
+            color: var(--dk-fg);
+            border: 0.5px solid var(--dk-accent);
         }
-        .voice-panel {
-            border: 1px solid rgba(59, 130, 246, 0.15);
-            background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+        .dk-btn-signal:hover { background: rgba(193, 68, 14, 0.08); }
+        :root[data-theme="dark"] .dk-btn-signal:hover { background: rgba(232, 130, 58, 0.1); }
+        .dk-btn[disabled], .dk-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            pointer-events: none;
         }
-        .voice-response {
+        .dk-dash-voice-out {
+            margin-top: var(--dk-space-6);
             min-height: 96px;
-            border: 1px dashed #cbd5e1;
-            border-radius: 12px;
-            background: #fff;
-            padding: 1rem;
+            border: 0.5px dashed var(--dk-border-strong);
+            border-radius: var(--dk-radius-md);
+            background: var(--dk-bg);
+            padding: var(--dk-space-5);
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
         }
+        .dk-dash-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--dk-space-6);
+            margin-bottom: var(--dk-space-10);
+        }
+        @media (max-width: 900px) {
+            .dk-dash-grid-2 { grid-template-columns: 1fr; }
+            .dk-dash-hero { grid-template-columns: 1fr; }
+            .dk-dash-avatar { justify-self: start; }
+        }
+        .dk-dash-kv { margin: 0; padding: 0; list-style: none; }
+        .dk-dash-kv li {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: var(--dk-space-4);
+            padding: var(--dk-space-4) 0;
+            border-bottom: 0.5px solid var(--dk-ash-softer);
+            font-size: var(--dk-text-sm);
+        }
+        .dk-dash-kv li:last-child { border-bottom: none; }
+        .dk-dash-kv dt { color: var(--dk-fg-subtle); font-weight: 500; margin: 0; }
+        .dk-dash-kv dd { margin: 0; color: var(--dk-fg); }
+        .dk-badge-live {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: var(--dk-radius-pill);
+            font-size: var(--dk-text-xs);
+            font-weight: 500;
+            border: 0.5px solid var(--dk-border-strong);
+            color: var(--dk-fg-muted);
+        }
+        .dk-badge-live.is-on {
+            border-color: rgba(34, 197, 94, 0.35);
+            color: rgba(34, 197, 94, 0.95);
+        }
+        .dk-quick {
+            display: flex;
+            flex-direction: column;
+            gap: var(--dk-space-2);
+        }
+        .dk-quick a {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-radius: var(--dk-radius-md);
+            border: 0.5px solid var(--dk-border-strong);
+            color: var(--dk-fg);
+            text-decoration: none;
+            font-size: var(--dk-text-sm);
+            font-weight: 500;
+            transition: background var(--dk-duration-fast) var(--dk-ease);
+        }
+        .dk-quick a:hover { background: var(--dk-ash-soft); }
+        .dk-quick a span.meta { font-size: var(--dk-text-xs); color: var(--dk-fg-subtle); font-weight: 400; }
+        .dk-section-overline {
+            font-family: var(--dk-font-mono);
+            font-size: var(--dk-text-nano);
+            letter-spacing: var(--dk-tracking-overline);
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            margin: 0 0 var(--dk-space-3);
+        }
+        .dk-section-title {
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h3);
+            font-weight: 500;
+            letter-spacing: var(--dk-tracking-heading);
+            margin: 0 0 var(--dk-space-8);
+            color: var(--dk-fg);
+        }
+        .dk-tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 0;
+            border-top: 0.5px solid var(--dk-ash-soft);
+            border-left: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-tool-cell {
+            padding: var(--dk-space-8) var(--dk-space-6);
+            border-right: 0.5px solid var(--dk-ash-soft);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+            display: flex;
+            flex-direction: column;
+            gap: var(--dk-space-3);
+            min-height: 200px;
+        }
+        .dk-tool-num {
+            font-family: var(--dk-font-mono);
+            font-size: var(--dk-text-xs);
+            color: var(--dk-fg-subtle);
+            letter-spacing: var(--dk-tracking-overline);
+        }
+        .dk-tool-name {
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h4);
+            font-weight: 500;
+            margin: 0;
+            letter-spacing: var(--dk-tracking-heading);
+        }
+        .dk-tool-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: 1.5; margin: 0; flex: 1; }
+        .dk-tool-cell .dk-btn { align-self: flex-start; margin-top: auto; }
+        /* Voice widget utility classes (no Bootstrap) */
+        .small { font-size: var(--dk-text-sm); }
+        .mb-0 { margin-bottom: 0; }
+        .mb-1 { margin-bottom: var(--dk-space-2); }
+        .d-none { display: none !important; }
+        .text-muted { color: var(--dk-fg-muted) !important; }
+        .text-danger { color: #f87171 !important; }
+        .text-primary { color: var(--dk-accent) !important; }
+        .text-success { color: #4ade80 !important; }
+        .text-warning { color: #fbbf24 !important; }
     </style>
 </head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container">
-            <a class="navbar-brand" href="/auth/dashboard">
-                <i class="fas fa-database me-2"></i>Data Engineering Portal
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="/auth/dashboard">Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/auth/dashboard">Data Tools</a>
-                    </li>
-                </ul>
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user-circle me-1"></i>{{ user.username }}
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/api/auth/me"><i class="fas fa-user me-2"></i>Profile</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/auth/logout"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
-    <div class="container mt-4">
-        <!-- Welcome Section -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card welcome-card">
-                    <div class="card-body p-4">
-                        <div class="row align-items-center">
-                            <div class="col-lg-8">
-                                <h2 class="card-title mb-2">
-                                    Welcome back, {{ user.full_name or user.username }}! 
-                                    <i class="fas fa-hand-wave ms-2"></i>
-                                </h2>
-                                <p class="card-text mb-0">
-                                    You're logged into the Data Engineering Portal. Access your tools and manage your data workflows.
-                                </p>
-                            </div>
-                            <div class="col-lg-4 text-end">
-                                <div class="d-inline-block p-3 bg-white bg-opacity-20 rounded-circle">
-                                    <i class="fas fa-chart-line fa-3x"></i>
-                                </div>
-                            </div>
+<body class="dk-dash-body">
+    <header class="dk-dash-container">
+        <nav class="dk-dash-nav" aria-label="Primary">
+            <a class="dk-dash-brand" href="/">datakru<span>.</span></a>
+            <div style="display:flex;align-items:center;gap:var(--dk-space-8);flex-wrap:wrap;">
+                <div class="dk-dash-nav-links">
+                    <a class="is-active" href="/auth/dashboard">Dashboard</a>
+                    <a href="#tools">Data tools</a>
+                    <a href="/blogs">Blog</a>
+                    <a href="/">Home</a>
+                </div>
+                <div class="dk-dash-nav-right">
+                    <button type="button" class="dk-theme-toggle" data-theme-toggle aria-label="Toggle color theme">Dark</button>
+                    <details class="dk-user-menu">
+                        <summary>{{ user.username }}</summary>
+                        <div class="dk-user-menu-panel">
+                            <a href="/api/auth/me">Profile</a>
+                            <a href="/auth/logout">Log out</a>
                         </div>
-                    </div>
+                    </details>
                 </div>
             </div>
-        </div>
+        </nav>
+    </header>
 
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card dashboard-card voice-panel">
-                    <div class="card-body">
-                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                            <div>
-                                <h5 class="card-title mb-1"><i class="fas fa-microphone me-2"></i>Voice Assistant</h5>
-                                <p class="text-muted mb-0">Type or record a command, review the transcript, and confirm side-effect actions before execution.</p>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <select id="voice-language" class="form-select">
-                                    <option value="">Auto detect</option>
-                                    <option value="en">English</option>
-                                    <option value="hi">Hindi</option>
-                                    <option value="hinglish">Hinglish</option>
-                                </select>
-                            </div>
-                        </div>
+    <main class="dk-dash-main dk-dash-container">
+        <section class="dk-dash-hero">
+            <div>
+                <div class="dk-dash-eyebrow">
+                    <span class="dk-signal-dot" aria-hidden="true"></span>
+                    Signed in — workspace
+                </div>
+                <h1>Welcome back, {{ user.full_name or user.username }}</h1>
+                <p>One surface for ingest, quality, and exploration. Pick a tool below or use the assistant to run a command.</p>
+            </div>
+            <div class="dk-dash-avatar" aria-hidden="true">{{ ((user.full_name or user.username)|trim)|first|upper }}</div>
+        </section>
 
-                        <div class="mt-3">
-                            <label for="voice-transcript" class="form-label">Transcript or typed command</label>
-                            <textarea id="voice-transcript" class="form-control" rows="3" placeholder="Example: run quality on uploads/sample.csv"></textarea>
-                        </div>
-
-                        <div class="d-flex flex-wrap gap-2 mt-3">
-                            <button id="voice-send-btn" class="btn btn-primary">
-                                <i class="fas fa-paper-plane me-2"></i>Send Command
-                            </button>
-                            <button id="voice-start-btn" class="btn btn-outline-primary">
-                                <i class="fas fa-microphone me-2"></i>Start Recording
-                            </button>
-                            <button id="voice-stop-btn" class="btn btn-outline-secondary" disabled>
-                                <i class="fas fa-stop me-2"></i>Stop Recording
-                            </button>
-                            <button id="voice-confirm-btn" class="btn btn-warning d-none">
-                                <i class="fas fa-check me-2"></i>Confirm Action
-                            </button>
-                        </div>
-
-                        <div class="mt-3">
-                            <p id="voice-status-text" class="small text-muted mb-2">Idle. You can type a command now or use the microphone.</p>
-                            <div id="voice-response" class="voice-response d-none"></div>
-                        </div>
-                    </div>
+        <section class="dk-dash-panel" aria-labelledby="voice-heading">
+            <div class="dk-dash-panel-head">
+                <div>
+                    <h2 id="voice-heading" class="dk-dash-panel-title">Assistant</h2>
+                    <p class="dk-dash-panel-lede">Type or dictate a command, review the transcript, and confirm any side-effect actions before they run.</p>
+                </div>
+                <div class="dk-dash-lang">
+                    <label class="dk-dash-label" for="voice-language">Language</label>
+                    <select id="voice-language" class="dk-input">
+                        <option value="">Auto detect</option>
+                        <option value="en">English</option>
+                        <option value="hi">Hindi</option>
+                        <option value="hinglish">Hinglish</option>
+                    </select>
                 </div>
             </div>
-        </div>
+            <label class="dk-dash-label" for="voice-transcript">Transcript or command</label>
+            <textarea id="voice-transcript" class="dk-input" rows="4" style="resize:vertical;min-height:100px;" placeholder="Example: run quality on uploads/sample.csv"></textarea>
+            <div class="dk-dash-actions">
+                <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">
+                    Send command
+                </button>
+                <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost">
+                    Start recording
+                </button>
+                <button type="button" id="voice-stop-btn" class="dk-btn dk-btn-ghost" disabled>
+                    Stop recording
+                </button>
+                <button type="button" id="voice-confirm-btn" class="dk-btn dk-btn-signal d-none">
+                    Confirm action
+                </button>
+            </div>
+            <p id="voice-status-text" class="small text-muted mb-0" style="margin-top:var(--dk-space-5);">Idle. You can type a command now or use the microphone.</p>
+            <div id="voice-response" class="dk-dash-voice-out d-none"></div>
+        </section>
 
-        <!-- User Info Section -->
-        <div class="row mb-4">
-            <div class="col-md-6">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body">
-                        <div class="d-flex align-items-center mb-3">
-                            <div class="card-icon bg-primary me-3">
-                                <i class="fas fa-user"></i>
-                            </div>
-                            <h5 class="card-title mb-0">Profile Information</h5>
-                        </div>
-                        <ul class="list-unstyled">
-                            <li><strong>Username:</strong> {{ user.username }}</li>
-                            <li><strong>Email:</strong> {{ user.email }}</li>
-                            {% if user.full_name %}
-                            <li><strong>Full Name:</strong> {{ user.full_name }}</li>
-                            {% endif %}
-                            <li><strong>Account Status:</strong> 
-                                {% if user.is_active %}
-                                    <span class="badge bg-success">Active</span>
-                                {% else %}
-                                    <span class="badge bg-danger">Inactive</span>
-                                {% endif %}
-                            </li>
-                            <li><strong>Member Since:</strong> {{ user.created_at.strftime('%B %d, %Y') }}</li>
-                        </ul>
-                    </div>
+        <div class="dk-dash-grid-2">
+            <section class="dk-dash-panel" aria-labelledby="profile-heading">
+                <p class="dk-section-overline" style="margin-bottom:var(--dk-space-4);">Account</p>
+                <h2 id="profile-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-6);">Profile</h2>
+                <dl class="dk-dash-kv">
+                    <li><dt>Username</dt><dd>{{ user.username }}</dd></li>
+                    <li><dt>Email</dt><dd>{{ user.email }}</dd></li>
+                    {% if user.full_name %}
+                    <li><dt>Name</dt><dd>{{ user.full_name }}</dd></li>
+                    {% endif %}
+                    <li><dt>Status</dt><dd>
+                        {% if user.is_active %}
+                            <span class="dk-badge-live is-on">Active</span>
+                        {% else %}
+                            <span class="dk-badge-live">Inactive</span>
+                        {% endif %}
+                    </dd></li>
+                    <li><dt>Member since</dt><dd>{{ user.created_at.strftime('%B %d, %Y') }}</dd></li>
+                </dl>
+            </section>
+
+            <section class="dk-dash-panel" aria-labelledby="quick-heading">
+                <p class="dk-section-overline" style="margin-bottom:var(--dk-space-4);">Shortcuts</p>
+                <h2 id="quick-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-6);">Quick actions</h2>
+                <div class="dk-quick">
+                    <a href="/tools/ingestion">Data ingestion <span class="meta">Upload →</span></a>
+                    <a href="/tools/eda">Exploratory analysis <span class="meta">Reports →</span></a>
+                    <a href="/tools/quality">Quality check <span class="meta">Validate →</span></a>
+                    <a href="/tools/jobs">Job runs <span class="meta">Track →</span></a>
+                    <a href="/tools/ml">ML Studio <span class="meta">Train →</span></a>
+                    <a href="/tools/transformation">Transformation <span class="meta">Pipeline →</span></a>
+                    <a href="/tools/lineage">Lineage <span class="meta">Graph →</span></a>
+                    <a href="/tools/visualization" target="_blank" rel="noopener">Visualization <span class="meta">Open →</span></a>
                 </div>
-            </div>
-            
-            <div class="col-md-6">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body">
-                        <div class="d-flex align-items-center mb-3">
-                            <div class="card-icon bg-success me-3">
-                                <i class="fas fa-tools"></i>
-                            </div>
-                            <h5 class="card-title mb-0">Quick Actions</h5>
-                        </div>
-                        <div class="d-grid gap-2">
-                            <a href="/tools/ingestion" class="btn btn-outline-primary">
-                                <i class="fas fa-upload me-2"></i>Data Ingestion
-                            </a>
-                            <a href="/tools/eda" class="btn btn-outline-info">
-                                <i class="fas fa-chart-bar me-2"></i>Exploratory Data Analysis
-                            </a>
-                            <a href="/tools/quality" class="btn btn-outline-warning">
-                                <i class="fas fa-check-circle me-2"></i>Data Quality Check
-                            </a>
-                            <a href="/tools/transformation" class="btn btn-outline-success">
-                                <i class="fas fa-exchange-alt me-2"></i>Data Transformation
-                            </a>
-                            <a href="/tools/lineage" class="btn btn-outline-purple">
-                                <i class="fas fa-project-diagram me-2"></i>Data Lineage
-                            </a>
-                            <a href="/tools/visualization" target="_blank" class="btn btn-outline-danger">
-                                <i class="fas fa-chart-pie me-2"></i>Data Visualization
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            </section>
         </div>
 
-        <!-- Data Tools Grid -->
-        <div class="row">
-            <div class="col-12 mb-3">
-                <h4><i class="fas fa-tools me-2"></i>Available Data Tools</h4>
+        <section id="tools" aria-labelledby="tools-heading">
+            <p class="dk-section-overline">The platform</p>
+            <h2 id="tools-heading" class="dk-section-title">Tools on one surface</h2>
+            <div class="dk-tools-grid">
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">01</span>
+                    <h3 class="dk-tool-name">Ingestion</h3>
+                    <p class="dk-tool-desc">Upload and normalize files into the workspace.</p>
+                    <a href="/tools/ingestion" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">02</span>
+                    <h3 class="dk-tool-name">EDA</h3>
+                    <p class="dk-tool-desc">Profile datasets and surface distributions and gaps.</p>
+                    <a href="/tools/eda" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">03</span>
+                    <h3 class="dk-tool-name">Job runs</h3>
+                    <p class="dk-tool-desc">Run pipeline or quality jobs and follow status in one list.</p>
+                    <a href="/tools/jobs" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">04</span>
+                    <h3 class="dk-tool-name">ML Studio</h3>
+                    <p class="dk-tool-desc">Train sklearn models, log to MLflow, and run batch predict on your data.</p>
+                    <a href="/tools/ml" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">05</span>
+                    <h3 class="dk-tool-name">Quality</h3>
+                    <p class="dk-tool-desc">Run checks and rules before data moves downstream.</p>
+                    <a href="/tools/quality" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">06</span>
+                    <h3 class="dk-tool-name">Transform</h3>
+                    <p class="dk-tool-desc">Shape and join data for reliable consumption.</p>
+                    <a href="/tools/transformation" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">07</span>
+                    <h3 class="dk-tool-name">Lineage</h3>
+                    <p class="dk-tool-desc">Trace flow from sources to outputs.</p>
+                    <a href="/tools/lineage" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
+                <article class="dk-tool-cell">
+                    <span class="dk-tool-num">08</span>
+                    <h3 class="dk-tool-name">Visualize</h3>
+                    <p class="dk-tool-desc">Charts and views for stakeholders.</p>
+                    <a href="/tools/visualization" target="_blank" rel="noopener" class="dk-btn dk-btn-ghost">Open</a>
+                </article>
             </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-primary mx-auto mb-3">
-                            <i class="fas fa-upload"></i>
-                        </div>
-                        <h6 class="card-title">Data Ingestion</h6>
-                        <p class="card-text small text-muted">Upload and process your data files</p>
-                        <a href="/tools/ingestion" class="btn btn-primary btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-info mx-auto mb-3">
-                            <i class="fas fa-chart-bar"></i>
-                        </div>
-                        <h6 class="card-title">EDA Reports</h6>
-                        <p class="card-text small text-muted">Generate exploratory data analysis</p>
-                        <a href="/tools/eda" class="btn btn-info btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-warning mx-auto mb-3">
-                            <i class="fas fa-check-circle"></i>
-                        </div>
-                        <h6 class="card-title">Data Quality</h6>
-                        <p class="card-text small text-muted">Validate and check data quality</p>
-                        <a href="/tools/quality" class="btn btn-warning btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-success mx-auto mb-3">
-                            <i class="fas fa-exchange-alt"></i>
-                        </div>
-                        <h6 class="card-title">Transformation</h6>
-                        <p class="card-text small text-muted">Transform and process data</p>
-                        <a href="/tools/transformation" class="btn btn-success btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-purple mx-auto mb-3">
-                            <i class="fas fa-project-diagram"></i>
-                        </div>
-                        <h6 class="card-title">Data Lineage</h6>
-                        <p class="card-text small text-muted">Track and visualize data flow</p>
-                        <a href="/tools/lineage" class="btn btn-purple btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-3 col-md-6 mb-4">
-                <div class="card dashboard-card h-100">
-                    <div class="card-body text-center">
-                        <div class="card-icon bg-danger mx-auto mb-3">
-                            <i class="fas fa-chart-pie"></i>
-                        </div>
-                        <h6 class="card-title">Data Visualization</h6>
-                        <p class="card-text small text-muted">Create interactive dashboards and reports</p>
-                        <a href="/tools/visualization" target="_blank" class="btn btn-danger btn-sm">Access Tool</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <!-- Google Analytics 4 -->
+    <script>
+        (function () {
+            var root = document.documentElement;
+            var btn = document.querySelector("[data-theme-toggle]");
+            if (!btn) return;
+            function preferredTheme() {
+                var saved = null;
+                try { saved = localStorage.getItem("dk-theme"); } catch (e) {}
+                if (saved === "light" || saved === "dark") return saved;
+                return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            function applyTheme(theme) {
+                root.setAttribute("data-theme", theme);
+                btn.textContent = theme === "dark" ? "Light" : "Dark";
+                btn.setAttribute("aria-label", "Switch to " + (theme === "dark" ? "light" : "dark") + " mode");
+            }
+            applyTheme(preferredTheme());
+            btn.addEventListener("click", function () {
+                var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+                var next = current === "dark" ? "light" : "dark";
+                try { localStorage.setItem("dk-theme", next); } catch (e) {}
+                applyTheme(next);
+            });
+        })();
+    </script>
+
     {% if ga_measurement_id %}
-    <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -348,19 +535,8 @@
       gtag('config', '{{ ga_measurement_id }}');
     </script>
     {% endif %}
-    
-    <!-- Enhanced Analytics Tracking -->
+
     <script src="/static/js/analytics.js"></script>
     <script src="/static/js/voice_widget.js"></script>
-    
-    <script>
-        function logout() {
-            // For JWT-based authentication, we just need to remove the token from client storage
-            // Since we're using form-based auth for now, we can redirect to login
-            if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '/auth/login';
-            }
-        }
-    </script>
 </body>
-</html> 
+</html>

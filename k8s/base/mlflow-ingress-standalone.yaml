@@ -1,0 +1,35 @@
+# Optional: apply alone if observability-ingress is not managed from git.
+# Requires DNS A/AAAA for mlflow.datakru.com → cluster ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlflow-ingress
+  labels:
+    app: mlflow
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    # MLflow has no built-in auth — add IP allowlist or basic-auth before public launch:
+    # nginx.ingress.kubernetes.io/auth-type: basic
+    # nginx.ingress.kubernetes.io/auth-secret: mlflow-basic-auth
+    # nginx.ingress.kubernetes.io/auth-realm: "MLflow"
+spec:
+  tls:
+    - hosts:
+        - mlflow.datakru.com
+      secretName: mlflow-tls
+  rules:
+    - host: mlflow.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow-service
+                port:
+                  number: 5000

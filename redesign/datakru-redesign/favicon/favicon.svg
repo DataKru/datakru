@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="DataKru">
+  <title>DataKru</title>
+  <rect width="120" height="120" rx="22" fill="#0A0E1A"/>
+  <line x1="22" y1="46" x2="52" y2="46" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="22" y1="74" x2="52" y2="74" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="52" y1="46" x2="72" y2="54" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="52" y1="74" x2="72" y2="66" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="72" y1="54" x2="100" y2="54" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="72" y1="66" x2="100" y2="66" stroke="#F5F1E8" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -1,4 +1,5 @@
-FROM python:3.10-slim-bookworm AS builder
+ARG PYTHON_IMAGE=python:3.11-slim-bookworm
+FROM ${PYTHON_IMAGE} AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -12,7 +13,7 @@ WORKDIR /build
 COPY services/voice_service/requirements.txt requirements.txt
 RUN pip install --no-cache-dir --user -r requirements.txt
 
-FROM python:3.10-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -32,5 +33,4 @@ HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" || exit 1
 
 EXPOSE 8001
-
 CMD ["python", "main.py"]

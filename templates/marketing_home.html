@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem("dk-theme"); } catch (e) {}
+      if (stored === "light" || stored === "dark") {
+        document.documentElement.setAttribute("data-theme", stored);
+      }
+    })();
+  </script>
+  <title>DataKru — Data and AI, democratized</title>
+  <meta name="description" content="DataKru — give every builder the power to ship with data. Six composable tools on one surface for teams who want practical workflows and clear ownership.">
+
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/android-chrome-192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/static/android-chrome-512x512.png">
+  <link rel="manifest" href="/static/site.webmanifest">
+
+  <meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A0E1A" media="(prefers-color-scheme: dark)">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DataKru — Data and AI, democratized">
+  <meta property="og:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
+  <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+
+  <link rel="stylesheet" href="/static/brand/tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+
+    .dk-container { max-width: var(--dk-content-max); margin: 0 auto; padding: 0 var(--dk-space-8); }
+
+    .dk-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-6); padding: var(--dk-space-6) 0; border-bottom: 0.5px solid var(--dk-ash-soft); flex-wrap: wrap; }
+    .dk-nav-brand { font-family: var(--dk-font-display); font-size: 20px; font-weight: 500; letter-spacing: -0.03em; color: var(--dk-fg); text-decoration: none; }
+    .dk-nav-brand-dot { color: var(--dk-accent); }
+    .dk-nav-controls { display: flex; align-items: center; gap: var(--dk-space-4); }
+    .dk-nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-6) var(--dk-space-8); font-size: var(--dk-text-sm); justify-content: flex-end; }
+    .dk-nav-links a { color: var(--dk-fg-muted); text-decoration: none; transition: color var(--dk-duration-fast) var(--dk-ease); }
+    .dk-nav-links a:hover { color: var(--dk-fg); }
+    .dk-nav-links a.dk-cta { color: var(--dk-fg); }
+    .dk-theme-toggle {
+      border: 0.5px solid var(--dk-border-strong);
+      background: var(--dk-bg-elevated);
+      color: var(--dk-fg);
+      border-radius: var(--dk-radius-pill);
+      padding: 6px 12px;
+      font-size: var(--dk-text-xs);
+      line-height: 1;
+      cursor: pointer;
+    }
+    .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
+
+    .dk-hero { padding: var(--dk-space-20) 0 var(--dk-space-16); }
+    .dk-hero-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+      gap: var(--dk-space-12);
+      align-items: center;
+    }
+    .dk-hero-copy .dk-eyebrow { margin-bottom: var(--dk-space-8); }
+    .dk-eyebrow { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs); color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px; border-radius: var(--dk-radius-pill); }
+    .dk-hero-title-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-5);
+      max-width: 680px;
+      margin: 0 0 var(--dk-space-6);
+    }
+    .dk-hero-brand-line {
+      font-family: var(--dk-font-display);
+      font-size: clamp(1.25rem, 2.8vw, 1.75rem);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--dk-fg);
+    }
+    .dk-hero-title-core {
+      font-family: var(--dk-font-display);
+      font-size: var(--dk-text-display-md);
+      font-weight: 500;
+      letter-spacing: var(--dk-tracking-display);
+      line-height: var(--dk-leading-display);
+      margin: 0;
+      color: var(--dk-fg);
+    }
+    .dk-hero-sub { font-size: var(--dk-text-lg); color: var(--dk-fg-muted); line-height: 1.55; max-width: 520px; margin: 0 0 var(--dk-space-10); }
+    .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; }
+    .dk-btn { display: inline-flex; align-items: center; gap: var(--dk-space-2); padding: 13px 22px; border-radius: var(--dk-radius-md); font-size: var(--dk-text-sm); font-weight: 500; text-decoration: none; transition: opacity var(--dk-duration-fast) var(--dk-ease); border: 0.5px solid transparent; cursor: pointer; }
+    .dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
+    .dk-btn-primary:hover { opacity: 0.9; }
+    .dk-btn-secondary { border-color: var(--dk-border-strong); color: var(--dk-fg); background: transparent; }
+    .dk-btn-secondary:hover { background: var(--dk-ash-soft); }
+
+    .dk-hero-visual {
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+      padding: var(--dk-space-8);
+      min-height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dk-hero-visual svg { width: 100%; height: auto; max-width: 420px; }
+    .dk-hero-visual-cap {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-nano);
+      letter-spacing: var(--dk-tracking-overline);
+      text-transform: uppercase;
+      color: var(--dk-fg-subtle);
+      text-align: center;
+      margin-top: var(--dk-space-4);
+    }
+
+    .dk-section-head { margin-bottom: var(--dk-space-10); }
+    .dk-section-title { font-family: var(--dk-font-display); font-size: var(--dk-text-h2); font-weight: 500; letter-spacing: var(--dk-tracking-heading); line-height: var(--dk-leading-heading); margin: var(--dk-space-4) 0 0; color: var(--dk-fg); max-width: var(--dk-prose-max); }
+    .dk-section-lede { font-size: var(--dk-text-base); color: var(--dk-fg-muted); max-width: var(--dk-prose-max); margin: var(--dk-space-4) 0 0; line-height: var(--dk-leading-body); }
+
+    .dk-tools { padding: var(--dk-space-16) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; border-top: 0.5px solid var(--dk-ash-soft); border-left: 0.5px solid var(--dk-ash-soft); }
+    .dk-tool { padding: var(--dk-space-8) var(--dk-space-6); border-right: 0.5px solid var(--dk-ash-soft); border-bottom: 0.5px solid var(--dk-ash-soft); }
+    .dk-tool-label { font-size: var(--dk-text-nano); letter-spacing: var(--dk-tracking-overline); text-transform: uppercase; color: var(--dk-fg-subtle); font-family: var(--dk-font-mono); margin-bottom: var(--dk-space-3); }
+    .dk-tool-name { font-family: var(--dk-font-display); font-size: var(--dk-text-h4); font-weight: 500; letter-spacing: var(--dk-tracking-heading); margin-bottom: var(--dk-space-2); }
+    .dk-tool-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: 1.5; }
+
+    .dk-how { padding: var(--dk-space-20) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-how-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 420px); gap: var(--dk-space-12); align-items: start; }
+    .dk-steps { display: flex; flex-direction: column; gap: var(--dk-space-10); }
+    .dk-step { display: grid; grid-template-columns: auto 1fr; gap: var(--dk-space-5); align-items: start; }
+    .dk-step-num { font-family: var(--dk-font-mono); font-size: var(--dk-text-xs); letter-spacing: var(--dk-tracking-overline); text-transform: uppercase; color: var(--dk-fg-subtle); padding-top: 2px; }
+    .dk-step-title { font-family: var(--dk-font-display); font-size: var(--dk-text-h4); font-weight: 500; letter-spacing: var(--dk-tracking-heading); margin: 0 0 var(--dk-space-2); color: var(--dk-fg); }
+    .dk-step-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); margin: 0; }
+    .dk-diagram { border: 0.5px solid var(--dk-ash-soft); border-radius: var(--dk-radius-lg); background: var(--dk-bg-elevated); padding: var(--dk-space-8); aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
+    .dk-diagram svg { width: 100%; height: auto; max-height: 220px; }
+
+    .dk-coming { padding: var(--dk-space-20) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-coming-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+      border-top: 0.5px solid var(--dk-ash-soft);
+      border-left: 0.5px solid var(--dk-ash-soft);
+    }
+    .dk-coming-card {
+      padding: var(--dk-space-8) var(--dk-space-6);
+      border-right: 0.5px solid var(--dk-ash-soft);
+      border-bottom: 0.5px solid var(--dk-ash-soft);
+      background: var(--dk-bg);
+    }
+    .dk-coming-pill {
+      display: inline-block;
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-nano);
+      letter-spacing: var(--dk-tracking-overline);
+      text-transform: uppercase;
+      color: var(--dk-fg-subtle);
+      margin-bottom: var(--dk-space-4);
+    }
+    .dk-coming-name {
+      font-family: var(--dk-font-display);
+      font-size: var(--dk-text-h4);
+      font-weight: 500;
+      letter-spacing: var(--dk-tracking-heading);
+      margin: 0 0 var(--dk-space-2);
+      color: var(--dk-fg);
+    }
+    .dk-coming-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); margin: 0; }
+
+    .dk-pricing { padding: var(--dk-space-12) 0; border-top: 0.5px solid var(--dk-ash-soft); text-align: center; }
+    .dk-pricing p { margin: 0; font-size: var(--dk-text-base); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); }
+
+    .dk-footer { padding: var(--dk-space-16) 0 var(--dk-space-10); border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-footer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--dk-space-10) var(--dk-space-8); margin-bottom: var(--dk-space-12); }
+    .dk-footer-col h3 { font-family: var(--dk-font-mono); font-size: var(--dk-text-nano); letter-spacing: var(--dk-tracking-overline); text-transform: uppercase; color: var(--dk-fg-subtle); font-weight: 400; margin: 0 0 var(--dk-space-4); }
+    .dk-footer-col ul { list-style: none; margin: 0; padding: 0; }
+    .dk-footer-col li { margin-bottom: var(--dk-space-2); }
+    .dk-footer-col a { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); text-decoration: none; transition: color var(--dk-duration-fast) var(--dk-ease); }
+    .dk-footer-col a:hover { color: var(--dk-fg); }
+    .dk-footer-meta { padding-top: var(--dk-space-10); border-top: 0.5px solid var(--dk-ash-soft); display: flex; flex-wrap: wrap; gap: var(--dk-space-4) var(--dk-space-8); justify-content: space-between; align-items: center; font-size: var(--dk-text-sm); color: var(--dk-fg-muted); }
+
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (prefers-color-scheme: dark) {
+      .dk-btn-primary { background: var(--dk-bone); color: var(--dk-ink); }
+      .dk-btn-primary:hover { opacity: 0.92; }
+    }
+
+    @media (max-width: 960px) {
+      .dk-hero-split { grid-template-columns: 1fr; }
+      .dk-hero-visual { order: -1; max-width: 480px; margin: 0 auto; width: 100%; }
+    }
+
+    @media (max-width: 900px) {
+      .dk-how-layout { grid-template-columns: 1fr; }
+      .dk-diagram { order: -1; max-width: 480px; margin: 0 auto var(--dk-space-8); width: 100%; }
+      .dk-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .dk-hero-title { font-size: 40px; }
+      .dk-hero-sub { font-size: 16px; }
+      .dk-nav-links { gap: var(--dk-space-4); font-size: 13px; }
+      .dk-coming-grid { grid-template-columns: 1fr; }
+      .dk-footer-grid { grid-template-columns: 1fr; }
+      .dk-footer-meta { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="dk-container">
+    <nav class="dk-nav">
+      <a href="/" class="dk-nav-brand">datakru<span class="dk-nav-brand-dot">.</span></a>
+      <div class="dk-nav-controls">
+        <div class="dk-nav-links">
+          <a href="/platform">Platform</a>
+          <a href="/tools">Tools</a>
+          <a href="/docs">Docs</a>
+          <a href="/blogs">Blog</a>
+          <a href="/auth/login" class="dk-cta">Sign in →</a>
+        </div>
+        <button type="button" class="dk-theme-toggle" data-theme-toggle aria-label="Toggle color theme">Dark</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="dk-container">
+    <section class="dk-hero" aria-labelledby="hero-heading">
+      <div class="dk-hero-split">
+        <div class="dk-hero-copy">
+          <div class="dk-eyebrow">
+            <span class="dk-signal-dot"></span>
+            <span>Now in beta — six tools, free forever</span>
+          </div>
+          <h1 id="hero-heading" class="dk-hero-title-stack">
+            <span class="dk-hero-brand-line">datakru<span class="dk-nav-brand-dot">.</span></span>
+            <span class="dk-hero-title-core">Give every builder the power to ship with data.</span>
+          </h1>
+          <p class="dk-hero-sub">Ingest, standardize, and explore with six composable tools on one surface — for developers and businesses who want practical workflows, fast iteration, and clear ownership of the pipeline.</p>
+          <div class="dk-actions">
+            <a href="/auth/register" class="dk-btn dk-btn-primary">Start free →</a>
+            <a href="/blogs" class="dk-btn dk-btn-secondary">Read the blog</a>
+          </div>
+        </div>
+        <div>
+          <div class="dk-hero-visual" role="img" aria-label="Schematic: sources flow into DataKru, then into charts and answers.">
+            <svg viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- Sources row -->
+              <rect x="24" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+              <text x="68" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">CSV</text>
+              <rect x="128" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+              <text x="172" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">DB</text>
+              <rect x="232" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+              <text x="276" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">API</text>
+              <path d="M68 76 L68 108 M172 76 L172 108 M276 76 L276 108" stroke="var(--dk-fg)" stroke-width="1"/>
+              <path d="M68 108 L276 108 L276 120" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
+              <!-- Medium / surface -->
+              <rect x="120" y="120" width="180" height="72" rx="2" stroke="var(--dk-fg)" stroke-width="1.25" fill="none"/>
+              <text x="210" y="152" text-anchor="middle" fill="var(--dk-fg)" font-family="var(--dk-font-display)" font-size="14" font-weight="500" letter-spacing="-0.02em">One surface</text>
+              <text x="210" y="172" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-body)" font-size="10">ingest · quality · explore</text>
+              <path d="M210 192 L210 220" stroke="var(--dk-fg)" stroke-width="1"/>
+              <!-- Output: simple bars + line -->
+              <path d="M140 240 L140 288 M180 228 L180 288 M220 252 L220 288 M260 236 L260 288 M300 244 L300 288" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+              <line x1="120" y1="288" x2="320" y2="288" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
+              <text x="210" y="318" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.22em">INSIGHT</text>
+            </svg>
+          </div>
+          <p class="dk-hero-visual-cap">From raw inputs to answers — without leaving the workspace</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="dk-tools" aria-labelledby="tools-heading">
+      <div class="dk-section-head">
+        <div class="dk-overline">The platform · six tools, one surface</div>
+        <h2 id="tools-heading" class="dk-section-title">Everything you need on one surface</h2>
+      </div>
+      <div class="dk-tools-grid">
+        <div class="dk-tool">
+          <div class="dk-tool-label">01</div>
+          <div class="dk-tool-name">Ingestion</div>
+          <div class="dk-tool-desc">Pipe any source in. CSV to CDC, spreadsheet to stream.</div>
+        </div>
+        <div class="dk-tool">
+          <div class="dk-tool-label">02</div>
+          <div class="dk-tool-name">Quality</div>
+          <div class="dk-tool-desc">Find what's broken before your dashboard does.</div>
+        </div>
+        <div class="dk-tool">
+          <div class="dk-tool-label">03</div>
+          <div class="dk-tool-name">Standardize</div>
+          <div class="dk-tool-desc">Same fields. Same shape. Every time.</div>
+        </div>
+        <div class="dk-tool">
+          <div class="dk-tool-label">04</div>
+          <div class="dk-tool-name">Mapping</div>
+          <div class="dk-tool-desc">Connect what was never meant to talk.</div>
+        </div>
+        <div class="dk-tool">
+          <div class="dk-tool-label">05</div>
+          <div class="dk-tool-name">Transform</div>
+          <div class="dk-tool-desc">Shape data into whatever the next system needs.</div>
+        </div>
+        <div class="dk-tool">
+          <div class="dk-tool-label">06</div>
+          <div class="dk-tool-name">Explore</div>
+          <div class="dk-tool-desc">Ask questions. Get charts. No SQL required.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dk-how" aria-labelledby="how-heading">
+      <div class="dk-section-head">
+        <div class="dk-overline">Three steps</div>
+        <h2 id="how-heading" class="dk-section-title">How it works</h2>
+        <p class="dk-section-lede">Bring messy inputs in, run them through one standard shape, then explore and ship. No network diagram required — just a clear path.</p>
+      </div>
+      <div class="dk-how-layout">
+        <div class="dk-steps">
+          <div class="dk-step">
+            <span class="dk-step-num">01</span>
+            <div>
+              <h3 class="dk-step-title">Connect your sources</h3>
+              <p class="dk-step-desc">Pull from spreadsheets, databases, and streams into one workspace.</p>
+            </div>
+          </div>
+          <div class="dk-step">
+            <span class="dk-step-num">02</span>
+            <div>
+              <h3 class="dk-step-title">Standardize in place</h3>
+              <p class="dk-step-desc">Align fields and quality rules so every tool reads the same truth.</p>
+            </div>
+          </div>
+          <div class="dk-step">
+            <span class="dk-step-num">03</span>
+            <div>
+              <h3 class="dk-step-title">Explore and ship</h3>
+              <p class="dk-step-desc">Ask questions, chart answers, and hand off clean data to the next system.</p>
+            </div>
+          </div>
+        </div>
+        <div class="dk-diagram" role="img" aria-label="Diagram: parallel inputs pass through a medium and emerge offset, with one resolved point marked.">
+          <svg viewBox="0 0 320 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <line x1="24" y1="88" x2="118" y2="88" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+            <line x1="24" y1="112" x2="118" y2="112" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+            <path d="M118 72 L182 68 L182 132 L118 128 Z" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
+            <line x1="182" y1="84" x2="268" y2="76" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+            <line x1="182" y1="116" x2="268" y2="124" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+            <circle cx="268" cy="76" r="3.5" fill="var(--dk-accent)" />
+            <line x1="24" y1="168" x2="296" y2="168" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
+            <text x="24" y="196" fill="var(--dk-fg-subtle)" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" letter-spacing="0.22em">INPUT</text>
+            <text x="130" y="196" fill="var(--dk-fg-subtle)" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" letter-spacing="0.22em">MEDIUM</text>
+            <text x="236" y="196" fill="var(--dk-fg-subtle)" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" letter-spacing="0.22em">OUT</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="dk-coming" aria-labelledby="coming-heading">
+      <div class="dk-section-head">
+        <div class="dk-overline">Roadmap</div>
+        <h2 id="coming-heading" class="dk-section-title">Coming soon</h2>
+        <p class="dk-section-lede">We ship every week. Here’s what’s next on the platform.</p>
+      </div>
+      <div class="dk-coming-grid">
+        <article class="dk-coming-card">
+          <span class="dk-coming-pill">Coming soon</span>
+          <h3 class="dk-coming-name">Observability</h3>
+          <p class="dk-coming-desc">Real-time monitoring and alerting for data pipelines and processes.</p>
+        </article>
+        <article class="dk-coming-card">
+          <span class="dk-coming-pill">Coming soon</span>
+          <h3 class="dk-coming-name">Governance</h3>
+          <p class="dk-coming-desc">Data governance policies, access controls, and compliance management.</p>
+        </article>
+        <article class="dk-coming-card">
+          <span class="dk-coming-pill">Coming soon</span>
+          <h3 class="dk-coming-name">Streaming</h3>
+          <p class="dk-coming-desc">Real-time data processing and streaming analytics capabilities.</p>
+        </article>
+        <article class="dk-coming-card">
+          <span class="dk-coming-pill">Coming soon</span>
+          <h3 class="dk-coming-name">Data labelling</h3>
+          <p class="dk-coming-desc">Automated and manual data labeling for machine learning workflows.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="dk-pricing" aria-labelledby="pricing-heading">
+      <h2 id="pricing-heading" class="visually-hidden">Pricing</h2>
+      <p>
+        Free beta for core tools — fair-use limits apply
+        ({{ fair_use_limits().upload_mb }} MB uploads, {{ fair_use_limits().storage_gb }} GB storage,
+        {{ fair_use_limits().max_concurrent_jobs }} concurrent jobs, {{ fair_use_limits().max_jobs_per_day }} jobs/day).
+        <a href="/pricing">See pricing &amp; limits</a>.
+      </p>
+    </section>
+
+    <footer class="dk-footer">
+      <div class="dk-footer-grid">
+        <div class="dk-footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/platform">Platform</a></li>
+            <li><a href="/tools">Tools</a></li>
+            <li><a href="/docs">Docs</a></li>
+          </ul>
+        </div>
+        <div class="dk-footer-col">
+          <h3>Company</h3>
+          <ul>
+            <li><a href="/blogs">Blog</a></li>
+            <li><a href="/careers">Careers</a></li>
+            <li><a href="/support">Support</a></li>
+          </ul>
+        </div>
+        <div class="dk-footer-col">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/terms">Terms</a></li>
+          </ul>
+        </div>
+        <div class="dk-footer-col">
+          <h3>Connect</h3>
+          <ul>
+            <li><a href="https://x.com/datakruHQ">Twitter</a></li>
+            <li><a href="https://linkedin.com/company/datakruhq/">LinkedIn</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="dk-footer-meta">
+        <span>Bengaluru, India · est. 2026</span>
+        <span>Built in Bengaluru</span>
+      </div>
+    </footer>
+  </main>
+
+  {% include "analytics/ga4_snippet.html" %}
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.querySelector("[data-theme-toggle]");
+      if (!btn) return;
+
+      function preferredTheme() {
+        var saved = null;
+        try { saved = localStorage.getItem("dk-theme"); } catch (e) {}
+        if (saved === "light" || saved === "dark") return saved;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        btn.textContent = theme === "dark" ? "Light" : "Dark";
+        btn.setAttribute("aria-label", "Switch to " + (theme === "dark" ? "light" : "dark") + " mode");
+      }
+
+      applyTheme(preferredTheme());
+      btn.addEventListener("click", function () {
+        var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        var next = current === "dark" ? "light" : "dark";
+        try { localStorage.setItem("dk-theme", next); } catch (e) {}
+        applyTheme(next);
+      });
+    })();
+  </script>
+</body>
+</html>

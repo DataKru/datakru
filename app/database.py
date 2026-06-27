@@ -18,9 +18,13 @@ _host = os.getenv("MYSQL_HOST", "mysql-service")
 _port = os.getenv("MYSQL_PORT", "3306")
 if _user and _password and _database:
     _built = f"mysql+pymysql://{quote_plus(_user)}:{quote_plus(_password)}@{_host}:{_port}/{quote_plus(_database)}"
+    # Prefer MYSQL_* in Kubernetes (avoids broken DATABASE_URL when password contains @, :, etc.)
     if not DATABASE_URL or "$(" in (DATABASE_URL or ""):
         DATABASE_URL = _built
-        print(f"📝 Using database from MYSQL_* env vars")
+        print("📝 Using database from MYSQL_* env vars")
+    elif DATABASE_URL != _built:
+        DATABASE_URL = _built
+        print("📝 Using database from MYSQL_* env vars (overrides DATABASE_URL)")
 
 if not DATABASE_URL:
     # Default to SQLite if no DATABASE_URL is provided

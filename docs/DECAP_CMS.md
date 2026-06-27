@@ -40,7 +40,7 @@ This repo includes:
    This must match **`COMPLETE_URL`** in the Deployment (see `k8s/base/decap-oauth.yaml`).
 5. Save the **Client ID** and generate a **Client secret**.
 
-Use a GitHub user that can **push** to `iamaditya010/dataengineeringapp` (the repo in `admin/config.yml`).
+Use a GitHub user that can **push** to the repo set in `admin/config.yml` (e.g. `DataKru/datakru`).
 
 ### Step 2 — DNS
 

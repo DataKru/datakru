@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow-service
+  labels:
+    app: mlflow
+spec:
+  selector:
+    app: mlflow
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  labels:
+    app: mlflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+    spec:
+      containers:
+        - name: mlflow
+          image: iamaditya010/datakru-mlflow:v3.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              export BACKEND_URI=$(python3 -c "import os, urllib.parse as u; h=os.environ.get('MYSQL_HOST','mysql-0.mysql-service'); db=os.environ.get('MLFLOW_MYSQL_DATABASE','mlflow'); print('mysql+pymysql://'+u.quote_plus(os.environ['MYSQL_USER'])+':'+u.quote_plus(os.environ['MYSQL_PASSWORD'])+'@'+h+':3306/'+u.quote_plus(db))")
+              echo "MLflow backend: mysql host=${MYSQL_HOST} db=${MLFLOW_MYSQL_DATABASE}"
+              exec mlflow server \
+                --backend-store-uri "${BACKEND_URI}" \
+                --default-artifact-root file:///mlartifacts \
+                --host 0.0.0.0 \
+                --port 5000 \
+                --workers 2
+          env:
+            - name: MYSQL_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_MYSQL_HOST
+            - name: MLFLOW_MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: username
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: password
+          ports:
+            - containerPort: 5000
+              name: http
+          volumeMounts:
+            - name: app-storage
+              mountPath: /mlartifacts
+              subPath: mlartifacts
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+      volumes:
+        - name: app-storage
+          persistentVolumeClaim:
+            claimName: app-uploads-pvc

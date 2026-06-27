@@ -47,6 +47,9 @@ spec:
               mountPath: /var/lib/mysql
             - name: mysql-init
               mountPath: /docker-entrypoint-initdb.d
+            - name: mysql-server-config
+              mountPath: /etc/mysql/conf.d/bind.cnf
+              subPath: bind.cnf
           livenessProbe:
             exec:
               command: ["mysqladmin", "ping", "-h", "localhost"]
@@ -68,6 +71,9 @@ spec:
         - name: mysql-init
           configMap:
             name: mysql-init-script
+        - name: mysql-server-config
+          configMap:
+            name: mysql-server-config
   volumeClaimTemplates:
     - metadata:
         name: mysql-storage

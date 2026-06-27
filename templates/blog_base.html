@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem("dk-theme"); } catch (e) {}
+      if (stored === "light" || stored === "dark") {
+        document.documentElement.setAttribute("data-theme", stored);
+      }
+    })();
+  </script>
+  {% block head_meta %}{% endblock %}
+  <title>{% block title %}Blog — DataKru{% endblock %}</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/android-chrome-192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/static/android-chrome-512x512.png">
+  <link rel="manifest" href="/static/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+  <link rel="stylesheet" href="/static/brand/tokens.css">
+  <link rel="stylesheet" href="/static/css/dk_public.css">
+  <link rel="stylesheet" href="/static/css/dk_blog.css">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="dk-blog-body">
+  {% include "partials/dk_site_header.html" %}
+  {% block content %}{% endblock %}
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+  <script src="/static/js/analytics.js"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

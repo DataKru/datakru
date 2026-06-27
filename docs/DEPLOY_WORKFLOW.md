@@ -8,6 +8,8 @@ This is the recommended path so **production only runs images you explicitly bui
 - Change code or content under `blogs/`, `templates/`, `static/`, etc.
 - Smoke-test: homepage, `/blogs`, `/health`.
 
+The **`redesign/`** folder is a local design reference only; it is **excluded from Docker images** via `.dockerignore`. Production UI comes from **`templates/`** and **`static/`** (including `static/brand/tokens.css`).
+
 ## 2. Commit and push (single source of truth)
 
 ```bash
@@ -19,7 +21,30 @@ git push origin main
 
 **Rule:** the image you deploy should always correspond to a **commit SHA** you can name. Avoid “mystery” images built from dirty trees.
 
+**Critical for the marketing homepage:** files that are **not committed** (e.g. `templates/marketing_home.html`, `static/brand/`, `static/css/dk_*.css`) exist only on your laptop. A `docker build` **on this machine** copies them in, but **CI or another machine** will **not** have them until you `git add`, `commit`, and `push`. If production still shows the old blue hero, you almost certainly deployed an image built **without** those files in the git revision.
+
 Optional: tag releases (`v1.0.7`) when you cut a production deploy.
+
+### Marketing / homepage rollout (explicit tag)
+
+After committing and pushing the templates + static assets:
+
+```bash
+export REGISTRY=iamaditya010
+export TAG=marketing-redesign-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+
+docker build --platform linux/amd64 -f Dockerfile.prod -t ${REGISTRY}/datakru-app:${TAG} .
+docker push ${REGISTRY}/datakru-app:${TAG}
+
+kubectl -n datakru-prod set image deployment/datakru-app datakru-app=${REGISTRY}/datakru-app:${TAG}
+kubectl -n datakru-prod rollout status deployment/datakru-app
+```
+
+Verify the new HTML (should include the current hero line / `dk-hero`, not `AI-Powered Platform`):
+
+```bash
+curl -fsS https://datakru.com/ | grep -E 'Give every builder|AI-Powered' | head
+```
 
 ## 3. Build the Docker images (reproducible)
 

@@ -26,6 +26,7 @@ STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str]] = [
     ("/tools/transformation", "weekly", "0.55"),
     ("/tools/eda", "weekly", "0.55"),
     ("/tools/pipeline", "weekly", "0.55"),
+    ("/tools/ml", "weekly", "0.45"),
     ("/tools/lineage", "weekly", "0.55"),
 ]
 

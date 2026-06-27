@@ -6,12 +6,20 @@ FastAPI app for ingestion, quality, EDA, pipelines, and a **Markdown blog** at `
 
 | Topic | Location |
 |--------|----------|
-| **Deploy: local → Git → Docker → Kubernetes** | [docs/DEPLOY_WORKFLOW.md](docs/DEPLOY_WORKFLOW.md) |
+| **Platform toolchain (Python/packages upgrade)** | [platform/toolchain.yaml](platform/toolchain.yaml) · [platform/README.md](platform/README.md) |
+| **Data & ops spec (current + future, ML/AI/MLOps/AIOps)** | [docs/DATA_AND_OPS_SPEC.md](docs/DATA_AND_OPS_SPEC.md) |
+| **Data agent roadmap (detailed status)** | [docs/DATA_AGENT_ROADMAP.md](docs/DATA_AGENT_ROADMAP.md) |
+| **Deploy: local → Git → Docker → Kubernetes** | [docs/DEPLOY_WORKFLOW.md](docs/DEPLOY_WORKFLOW.md) · [docs/DEPLOY_QUICK.md](docs/DEPLOY_QUICK.md) |
 | **Blog (posts, templates, SEO)** | [BLOG_SETUP.md](BLOG_SETUP.md) |
 | **Decap CMS (`/admin`)** | [docs/DECAP_CMS.md](docs/DECAP_CMS.md) |
 | **Docker image & secrets** | [docs/APP-IMAGE-AND-SECRETS.md](docs/APP-IMAGE-AND-SECRETS.md) |
 | **Kubernetes** | [k8s/README.md](k8s/README.md) · [k8s/TROUBLESHOOTING.md](k8s/TROUBLESHOOTING.md) |
+| **ML local (train + predict v1)** | [docs/LOCAL_ML.md](docs/LOCAL_ML.md) |
 | **Metabase (reference)** | [METABASE_QUICK_REFERENCE.md](METABASE_QUICK_REFERENCE.md) |
+| **ML workflow (OSS AIOps & MLOps)** | [docs/ML_OPENSOURCE_STACK.md](docs/ML_OPENSOURCE_STACK.md) |
+| **GTM, pricing, 1-year roadmap** | [roadmap/README.md](roadmap/README.md) |
+| **Product grades & 6-month A++ goal** | [goal/README.md](goal/README.md) |
+| **Master execution checklist** | [goal/05-aligned-master-checklist.md](goal/05-aligned-master-checklist.md) |
 
 ## Quick start (local)
 

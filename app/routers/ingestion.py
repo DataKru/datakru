@@ -67,16 +67,20 @@ async def upload_file(file: UploadFile = File(...), current_user: User = Depends
                 content={"error": "Unsupported file format", "detail": f"File format .{file_extension} is not supported"}
             )
         
-        # Read file content and check size (100MB limit)
+        # Read file content and check size (fair-use limit)
         print("Reading file content...")
         file_content = await file.read()
         print(f"File size: {len(file_content)} bytes")
-        
-        if len(file_content) > 100 * 1024 * 1024:  # 100MB limit
-            print("Error: File too large")
+
+        from app.utils.fair_use import FairUseViolation, check_upload_allowed
+
+        try:
+            check_upload_allowed(user_id=current_user.id, new_file_bytes=len(file_content))
+        except FairUseViolation as exc:
+            print(f"Fair use: {exc.message}")
             return JSONResponse(
-                status_code=413,
-                content={"error": "File too large", "detail": "File size exceeds 100MB limit"}
+                status_code=exc.status_code,
+                content={"error": "Limit exceeded", "detail": exc.message},
             )
         
         # Ensure user-specific uploads directory exists

@@ -1,0 +1,141 @@
+# DataKru targeting rules — for scoring and automation
+# Use with: spreadsheet IMPORT or a small Python script; not loaded by app at runtime (yet).
+# See roadmap/marketing/04-targeting-and-automation.md
+
+version: "2026-06-23"
+
+personas:
+  practitioner:
+    description: PLG — free signup, content, activation
+    title_keywords:
+      weight: 10
+      any_of:
+        - data engineer
+        - analytics engineer
+        - data analyst
+        - ml engineer
+        - machine learning engineer
+        - bi developer
+        - founder
+    company_size:
+      weight: 8
+      sweet_spot_employees: [5, 200]
+    negative_title_keywords:
+      weight: -15
+      any_of:
+        - student
+        - intern
+        - recruiter
+        - sales development
+    intent_signals:
+      weight: 5
+      any_of:
+        - dbt
+        - airbyte
+        - pandas
+        - excel
+        - etl
+        - mlflow
+        - lineage
+    automated_action: plg_nurture
+
+  data_lead:
+    description: Enterprise — architecture sprint
+    title_keywords:
+      weight: 15
+      any_of:
+        - head of data
+        - director of data
+        - director of analytics
+        - vp data
+        - chief data
+        - cto
+        - head of engineering
+    company_size:
+      weight: 10
+      sweet_spot_employees: [20, 2000]
+    negative_signals:
+      weight: -20
+      any_of:
+        - enterprise data platform already standardized on databricks only
+        - rfp commodity staff aug only
+    intent_signals:
+      weight: 8
+      any_of:
+        - data architecture
+        - data governance
+        - migration
+        - post-merger
+        - legacy etl
+    automated_action: enterprise_outreach_queue
+
+score_thresholds:
+  ignore_max: 39
+  plg_min: 40
+  enterprise_outreach_min: 60
+  enterprise_priority_min: 80
+
+channels:
+  linkedin:
+    utm_source: linkedin
+    utm_medium: social
+  x:
+    utm_source: x
+    utm_medium: social
+    notes: threads and replies; ML/data tech scene
+  reddit:
+    utm_source: reddit
+    utm_medium: social
+    priority_subreddits:
+      - dataengineering
+      - mlops
+      - datascience
+      - analytics
+      - selfhosted
+    mode_default: comment_first
+    mode_post_max_per_month: 2
+  email_outbound:
+    utm_source: email
+    utm_medium: outbound
+  blog:
+    utm_source: blog
+    utm_medium: organic
+
+campaigns:
+  architecture_sprint:
+    utm_campaign: architecture-sprint
+    cta_email: aditya.padhi@datakru.com
+    cta_subject: Architecture sprint
+  pro_waitlist:
+    utm_campaign: pro-waitlist
+    cta_email: aditya.padhi@datakru.com
+    cta_subject: Pro waitlist
+  free_signup:
+    utm_campaign: free-beta
+    landing_path: /auth/register
+
+content_pillars:
+  - id: yaml-pipelines
+    audience: practitioner
+    blog_slug: yaml-pipelines-without-a-lakehouse
+  - id: mlflow-small-team
+    audience: practitioner
+    blog_slug: mlflow-small-team-without-sagemaker
+  - id: lineage-small-teams
+    audience: data_lead
+    blog_slug: lineage-for-small-teams
+
+automation_allowed:
+  - utm_link_generation
+  - social_post_scheduling
+  - signup_slack_notification
+  - welcome_email_template
+  - icp_score_from_csv
+
+automation_forbidden:
+  - bulk_linkedin_dm
+  - bulk_cold_email_without_personalization
+  - auto_send_architecture_sow
+  - ai_social_without_human_edit
+  - cross_post_same_promo_to_multiple_subreddits
+  - reddit_link_drop_without_thread_context

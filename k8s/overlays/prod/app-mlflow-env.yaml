@@ -1,0 +1,16 @@
+# MLflow + app ML env for production (cluster-internal tracking URI)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+spec:
+  template:
+    spec:
+      containers:
+        - name: datakru-app
+          env:
+            - name: MLFLOW_TRACKING_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_TRACKING_URI

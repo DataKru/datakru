@@ -1,66 +1,275 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pricing - DataKru</title>
-    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        :root { --primary-blue: #2563eb; --accent-blue: #3b82f6; --text-dark: #1f2937; --text-light: #6b7280; }
-        body { font-family: 'Inter', -apple-system, sans-serif; color: var(--text-dark); }
-        .navbar { background: rgba(255,255,255,0.98); border-bottom: 1px solid rgba(37,99,235,0.1); }
-        .navbar-brand { font-weight: 800; color: var(--primary-blue) !important; }
-        .btn-primary { background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue)); border: none; border-radius: 12px; padding: 0.8rem 2rem; font-weight: 700; }
-        .hero-section { padding: 5rem 0 4rem; background: linear-gradient(135deg, #f8fafc 0%, #fff 100%); }
-        .pricing-card { background: white; border: 2px solid var(--primary-blue); border-radius: 16px; padding: 2.5rem; text-align: center; }
-        .pricing-card.highlight { box-shadow: 0 10px 40px rgba(37,99,235,0.2); }
-        .footer { background: #1f2937; color: white; padding: 2rem 0; }
-    </style>
+  <title>Pricing — DataKru</title>
+  {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--dk-space-6);
+      margin-top: var(--dk-space-8);
+      max-width: 1080px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .dk-pricing-grid { grid-template-columns: 1fr; max-width: 420px; }
+    }
+    .dk-pricing-card {
+      padding: var(--dk-space-8);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-4);
+      min-height: 100%;
+    }
+    .dk-pricing-card h2 { margin: 0; font-size: var(--dk-text-lg); color: var(--dk-fg); }
+    .dk-pricing-price {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-xl);
+      margin: 0;
+      color: var(--dk-fg);
+    }
+    .dk-pricing-card .dk-card-desc { margin: 0; color: var(--dk-fg-muted); font-size: var(--dk-text-sm); line-height: var(--dk-leading-body); }
+    .dk-pricing-card ul {
+      margin: 0;
+      padding-left: 1.25rem;
+      color: var(--dk-fg-muted);
+      font-size: var(--dk-text-sm);
+      flex: 1 1 auto;
+    }
+    .dk-pricing-card li { margin-bottom: var(--dk-space-2); }
+    .dk-pricing-card-footer {
+      margin-top: auto;
+      padding-top: var(--dk-space-4);
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-3);
+    }
+    .dk-pricing-card-footer .dk-btn { width: 100%; box-sizing: border-box; text-align: center; }
+    .dk-pricing-card-footer .dk-btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-3);
+      width: 100%;
+    }
+    .dk-badge-soon {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-xs);
+      color: var(--dk-fg-muted);
+      text-transform: lowercase;
+      font-weight: 400;
+    }
+    .dk-btn-secondary {
+      border: 0.5px solid var(--dk-border-strong);
+      color: var(--dk-fg);
+      background: transparent;
+    }
+    .dk-btn-secondary:hover { background: var(--dk-ash-soft); opacity: 1; }
+    .dk-pricing-section {
+      margin-top: var(--dk-space-16);
+      max-width: 1080px;
+    }
+    .dk-pricing-section h2 {
+      margin: 0 0 var(--dk-space-4);
+      font-size: var(--dk-text-h3);
+      color: var(--dk-fg);
+    }
+    .dk-fair-use-limits {
+      padding: var(--dk-space-8);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+    }
+    .dk-fair-use-limits h2 { margin-top: 0; }
+    .dk-fair-use-limits ul { margin: var(--dk-space-4) 0; }
+    .dk-consulting-form-wrap {
+      margin-top: var(--dk-space-10);
+      max-width: 560px;
+      padding: var(--dk-space-8);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+    }
+    .dk-consulting-form-wrap h2 { margin: 0 0 var(--dk-space-2); font-size: var(--dk-text-h3); color: var(--dk-fg); }
+    .dk-consulting-form-wrap .dk-form-lede { margin: 0 0 var(--dk-space-6); color: var(--dk-fg-muted); font-size: var(--dk-text-sm); }
+    .dk-field { margin-bottom: var(--dk-space-5); }
+    .dk-field label { display: block; font-size: var(--dk-text-sm); margin-bottom: var(--dk-space-2); color: var(--dk-fg); }
+    .dk-field input, .dk-field textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: var(--dk-space-3) var(--dk-space-4);
+      border: 0.5px solid var(--dk-border-strong);
+      border-radius: var(--dk-radius-md);
+      background: var(--dk-bg);
+      color: var(--dk-fg);
+      font-family: inherit;
+      font-size: var(--dk-text-base);
+    }
+    .dk-field textarea { min-height: 120px; resize: vertical; }
+    .dk-form-status { font-size: var(--dk-text-sm); margin-top: var(--dk-space-4); min-height: 1.25rem; }
+    .dk-form-status.is-ok { color: var(--dk-fg); }
+    .dk-form-status.is-err { color: #c0392b; }
+    .dk-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .dk-consulting-form-wrap .dk-btn-primary { width: auto; min-width: 10rem; }
+  </style>
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="/"><img src="/static/logo/logo.png" alt="DataKru" height="50"></a>
-            <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="/platform">Platform</a>
-                <a class="nav-link" href="/about">About</a>
-                <a class="nav-link" href="/security">Security</a>
-                <a class="nav-link btn btn-outline-primary me-2" href="/auth/login">Login</a>
-                <a class="nav-link btn btn-primary" href="/auth/register">Get Started</a>
-            </div>
-        </div>
-    </nav>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main">
+    <h1>Pricing</h1>
+    <p>Core tools are free during beta. Premium self-serve plans are coming soon. Enterprise engagements start with a fixed architecture sprint.</p>
 
-    <section class="hero-section" style="margin-top: 76px;">
-        <div class="container">
-            <h1 class="display-4 fw-bold mb-3 text-center">Pricing</h1>
-            <p class="lead text-muted text-center mb-5">Simple, transparent pricing. Start free, scale when you're ready.</p>
-            
-            <div class="row justify-content-center">
-                <div class="col-lg-6">
-                    <div class="pricing-card highlight">
-                        <span class="badge bg-warning text-dark mb-3">Free Beta</span>
-                        <h3 class="fw-bold mb-2">Early Adopter</h3>
-                        <p class="text-muted mb-4">Full access to all features during beta. Help us improve and lock in early-adopter benefits.</p>
-                        <ul class="list-unstyled text-start mb-4">
-                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>All ingestion, quality, EDA & lineage features</li>
-                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Unlimited pipelines & transformations</li>
-                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Direct feedback to shape the product</li>
-                            <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Lifetime discounts on future paid plans</li>
-                        </ul>
-                        <a href="/auth/register" class="btn btn-primary btn-lg w-100">Get Beta Access — Free</a>
-                        <p class="small text-muted mt-3 mb-0">Paid plans coming later. Join the early adopter list to be notified.</p>
-                    </div>
-                </div>
-            </div>
+    <div class="dk-pricing-grid">
+      <div class="dk-pricing-card">
+        <p class="dk-overline" style="margin:0;">Free</p>
+        <h2>Beta</h2>
+        <p class="dk-pricing-price">$0</p>
+        <p class="dk-card-desc">Full access to ingestion through ML Studio. Fair-use limits apply. No card required.</p>
+        <ul>
+          <li>Ingestion, quality, standardization, mapping, transform, EDA, lineage</li>
+          <li>Jobs and testing platform</li>
+          <li>ML Studio (MLflow-backed)</li>
+        </ul>
+        <p class="dk-card-desc" style="font-family:var(--dk-font-mono); font-size:var(--dk-text-xs);">
+          {{ fair_use_limits().upload_mb }} MB upload · {{ fair_use_limits().storage_gb }} GB · {{ fair_use_limits().max_concurrent_jobs }} jobs · {{ fair_use_limits().max_jobs_per_day }}/day
+        </p>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-primary" href="/auth/register">Create account</a>
         </div>
-    </section>
+      </div>
 
-    <footer class="footer text-center">
-        <div class="container"><p class="mb-0">&copy; 2025 DataKru. All rights reserved.</p></div>
-    </footer>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+      <div class="dk-pricing-card">
+        <p class="dk-overline" style="margin:0;">Pro</p>
+        <h2>Team <span class="dk-badge-soon">coming soon</span></h2>
+        <p class="dk-pricing-price">Talk to us</p>
+        <p class="dk-card-desc">Higher limits, schedules, and team features. We’ll announce pricing after beta—we’re deciding between individual and team plans.</p>
+        <ul>
+          <li>More storage and concurrent jobs</li>
+          <li>Scheduled pipelines and tests (as they ship)</li>
+          <li>Priority email support</li>
+        </ul>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Pro%20waitlist">Join the waitlist</a>
+        </div>
+      </div>
+
+      <div class="dk-pricing-card">
+        <p class="dk-overline" style="margin:0;">Enterprise</p>
+        <h2>Consulting</h2>
+        <p class="dk-pricing-price">From $2,000</p>
+        <p class="dk-card-desc">Architecture review and restructure sprint, then optional hands-on build on the DataKru base layer.</p>
+        <ul>
+          <li>Current-state and target architecture</li>
+          <li>90-day prioritized backlog</li>
+          <li>Security and tenancy guidance</li>
+          <li>Implementation SOW available after the sprint</li>
+        </ul>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-primary" href="#consulting-form">Book architecture sprint</a>
+          <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Architecture%20sprint">Email instead</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="dk-pricing-section">
+      {% include "partials/fair_use_limits.html" %}
+    </div>
+
+    <div class="dk-pricing-section">
+      <div class="dk-consulting-form-wrap" id="consulting-form">
+      <h2>Architecture sprint inquiry</h2>
+      <p class="dk-form-lede">
+        Tell us about your stack and timeline. We reply within one business day.
+        Prefer email? <a href="mailto:aditya.padhi@datakru.com?subject=Architecture%20sprint">aditya.padhi@datakru.com</a>.
+      </p>
+      <form id="consulting-inquiry-form" novalidate>
+        <div class="dk-hp" aria-hidden="true">
+          <label for="consulting-website">Website</label>
+          <input type="text" id="consulting-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="dk-field">
+          <label for="consulting-name">Name</label>
+          <input type="text" id="consulting-name" name="name" required maxlength="120" autocomplete="name">
+        </div>
+        <div class="dk-field">
+          <label for="consulting-email">Work email</label>
+          <input type="email" id="consulting-email" name="email" required maxlength="200" autocomplete="email">
+        </div>
+        <div class="dk-field">
+          <label for="consulting-company">Company <span style="color:var(--dk-fg-muted); font-weight:400;">(optional)</span></label>
+          <input type="text" id="consulting-company" name="company" maxlength="200" autocomplete="organization">
+        </div>
+        <div class="dk-field">
+          <label for="consulting-message">What are you trying to solve?</label>
+          <textarea id="consulting-message" name="message" required minlength="10" maxlength="4000" placeholder="Brief context: data sources, team size, timeline…"></textarea>
+        </div>
+        <button type="submit" class="dk-btn dk-btn-primary" id="consulting-submit">Send inquiry</button>
+        <p class="dk-form-status" id="consulting-form-status" role="status"></p>
+      </form>
+      </div>
+    </div>
+
+    <p style="margin-top:var(--dk-space-10); color:var(--dk-fg-muted); font-size:var(--dk-text-sm);">
+      Questions? <a href="mailto:hello@datakru.com" style="color:var(--dk-fg);">hello@datakru.com</a>
+    </p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+  <script>
+    (function () {
+      var form = document.getElementById("consulting-inquiry-form");
+      if (!form) return;
+      var statusEl = document.getElementById("consulting-form-status");
+      var submitBtn = document.getElementById("consulting-submit");
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        statusEl.textContent = "";
+        statusEl.className = "dk-form-status";
+        var payload = {
+          name: document.getElementById("consulting-name").value.trim(),
+          email: document.getElementById("consulting-email").value.trim(),
+          company: document.getElementById("consulting-company").value.trim() || null,
+          message: document.getElementById("consulting-message").value.trim(),
+          website: document.getElementById("consulting-website").value.trim() || null,
+          inquiry_type: "architecture_sprint"
+        };
+        if (!payload.name || !payload.email || payload.message.length < 10) {
+          statusEl.textContent = "Please fill in name, email, and a short message (10+ characters).";
+          statusEl.className = "dk-form-status is-err";
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending…";
+        fetch("/api/consulting-inquiry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              if (!res.ok) throw new Error(data.detail || "Request failed");
+              return data;
+            });
+          })
+          .then(function (data) {
+            statusEl.textContent = data.message || "Thanks — we'll be in touch soon.";
+            statusEl.className = "dk-form-status is-ok";
+            form.reset();
+          })
+          .catch(function (err) {
+            statusEl.textContent = err.message || "Something went wrong. Email aditya.padhi@datakru.com instead.";
+            statusEl.className = "dk-form-status is-err";
+          })
+          .finally(function () {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Send inquiry";
+          });
+      });
+    })();
+  </script>
 </body>
 </html>

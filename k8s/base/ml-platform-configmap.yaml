@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ml-platform-config
+  labels:
+    app: datakru-app
+data:
+  MLFLOW_TRACKING_URI: "http://mlflow-service:5000"
+  MLFLOW_EXPERIMENT_NAME: "datakru_tabular"
+  MLFLOW_UI_URL: "https://mlflow.datakru.com"
+  MLFLOW_UI_EXPERIMENTS_URL: "https://mlflow.datakru.com/#/experiments"
+  # Same MySQL server as the app; separate schema (not dataengineering_db)
+  MLFLOW_MYSQL_HOST: "mysql-0.mysql-service"
+  MLFLOW_MYSQL_DATABASE: "mlflow"
+  # Set after first registered model, e.g. models:/sklearn_classifier/Production
+  MLFLOW_PREDICT_MODEL_URI: ""
+  MLFLOW_STARTUP_TIMEOUT_SECONDS: "5"
+  MLFLOW_HTTP_REQUEST_TIMEOUT: "30"

@@ -1,182 +1,70 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Data Engineering Portal</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        body {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-        }
-        .login-container {
-            background: white;
-            border: 3px solid #e0e7ff;
-            border-radius: 20px;
-            box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
-            overflow: hidden;
-        }
-        .login-header {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-            color: white;
-            padding: 2.5rem;
-            text-align: center;
-        }
-        .login-form {
-            padding: 2.5rem;
-            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
-        }
-        .form-control {
-            border-radius: 12px;
-            border: 2px solid #e0e7ff;
-            padding: 0.875rem 1.25rem;
-            background: white;
-            color: #1e3a8a;
-            font-weight: 500;
-        }
-        .form-control:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
-            background: white;
-        }
-        .btn-login {
-            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-            border: none;
-            border-radius: 12px;
-            padding: 0.875rem 2.5rem;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-            color: white;
-        }
-        .btn-login:hover {
-            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-            transform: translateY(-3px);
-            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4);
-        }
-        .input-group-text {
-            background: linear-gradient(135deg, #f0f8ff 0%, #e0e7ff 100%);
-            border: 2px solid #e0e7ff;
-            border-right: none;
-            color: #1e40af;
-        }
-        .alert {
-            border-radius: 12px;
-            border: none;
-        }
-        .alert-danger {
-            background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
-            color: #dc2626;
-        }
-        .btn-outline-primary {
-            border: 2px solid #3b82f6;
-            color: #3b82f6;
-            background: transparent;
-            border-radius: 12px;
-            padding: 0.875rem 2rem;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-        .btn-outline-primary:hover {
-            background: #3b82f6;
-            color: white;
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in — DataKru</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+  <link rel="stylesheet" href="/static/brand/tokens.css">
+  <link rel="stylesheet" href="/static/css/dk_public.css">
 </head>
-<body>
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-6 col-lg-5">
-                <div class="login-container">
-                    <div class="login-header">
-                        <h2><i class="fas fa-user-circle me-2"></i>Login</h2>
-                        <p class="mb-0">Access your Data Engineering Portal</p>
-                    </div>
-                    <div class="login-form">
-                        {% if error %}
-                        <div class="alert alert-danger" role="alert">
-                            <i class="fas fa-exclamation-triangle me-2"></i>{{ error }}
-                        </div>
-                        {% endif %}
-                        
-                        {% if request.query_params.get('message') %}
-                        <div class="alert alert-success" role="alert">
-                            <i class="fas fa-check-circle me-2"></i>{{ request.query_params.get('message') }}
-                        </div>
-                        {% endif %}
+<body class="dk-auth-body">
+  <div class="dk-auth-shell">
+    <div class="dk-auth-main">
+      <a href="/" class="dk-auth-brand">datakru<span>.</span></a>
+      <h1 class="dk-auth-card-title">Sign in</h1>
+      <p class="dk-auth-card-sub">Access your workspace.</p>
 
-                        <!-- Home Button for All Login Pages -->
-                        <div class="text-center mb-4">
-                            <a href="/" class="btn btn-outline-primary btn-lg">
-                                <i class="fas fa-home me-2"></i>Go to Homepage
-                            </a>
-                        </div>
+      {% if error %}
+      <div class="dk-alert dk-alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+      {% if request.query_params.get('message') %}
+      <div class="dk-alert dk-alert-success" role="alert">{{ request.query_params.get('message') }}</div>
+      {% endif %}
 
-                        <form method="post" action="/auth/login">
-                            <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">
-                                        <i class="fas fa-user"></i>
-                                    </span>
-                                    <input type="text" class="form-control" id="username" name="username" required>
-                                </div>
-                            </div>
-                            
-                            <div class="mb-4">
-                                <label for="password" class="form-label">Password</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">
-                                        <i class="fas fa-lock"></i>
-                                    </span>
-                                    <input type="password" class="form-control" id="password" name="password" required>
-                                </div>
-                            </div>
-                            
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary btn-login">
-                                    <i class="fas fa-sign-in-alt me-2"></i>Login
-                                </button>
-                            </div>
-                        </form>
-                        
-                        <div class="text-center mt-4">
-                            <p class="mb-0">Don't have an account? 
-                                <a href="/auth/register" class="text-decoration-none">Register here</a>
-                            </p>
-                        </div>
-                        
-                        <div class="text-center mt-2">
-                            <a href="/" class="text-muted text-decoration-none">
-                                <i class="fas fa-arrow-left me-1"></i>Back to Home
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+      <p style="margin:0 0 var(--dk-space-6);">
+        <a class="dk-btn dk-btn-ghost dk-btn-block" href="/">← Back to home</a>
+      </p>
+
+      <form method="post" action="/auth/login">
+        <div class="dk-field">
+          <label class="dk-label" for="username">Username</label>
+          <input class="dk-input" type="text" id="username" name="username" required autocomplete="username">
         </div>
+        <div class="dk-field">
+          <label class="dk-label" for="password">Password</label>
+          <input class="dk-input" type="password" id="password" name="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="dk-btn dk-btn-primary dk-btn-block">Sign in</button>
+      </form>
+
+      <div class="dk-auth-links">
+        No account yet? <a href="/auth/register">Create one</a>
+      </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <!-- Google Analytics 4 -->
-    {% if ga_measurement_id %}
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', '{{ ga_measurement_id }}');
-    </script>
-    {% endif %}
-    
-    <!-- Enhanced Analytics Tracking -->
-    <script src="/static/js/analytics.js"></script>
+    <aside class="dk-auth-aside" aria-hidden="true">
+      <div class="dk-aside-overline">Why DataKru</div>
+      <p class="dk-aside-copy">Composable tools on one surface — ingest through explore — without the usual enterprise overhead.</p>
+      <div class="dk-aside-panel">
+        <svg viewBox="0 0 320 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+          <rect x="108" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+          <rect x="196" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
+          <path d="M56 52 L56 80 M144 52 L144 80 M232 52 L232 80" stroke="var(--dk-fg)" stroke-width="1"/>
+          <path d="M56 80 L232 80 L232 92" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
+          <rect x="100" y="92" width="120" height="56" rx="2" stroke="var(--dk-fg)" stroke-width="1.25" fill="none"/>
+          <text x="160" y="124" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-display)" font-size="12" font-weight="500">One surface</text>
+          <path d="M120 168 L120 176 M140 160 L140 176 M160 164 L160 176 M180 158 L180 176 M200 162 L200 176" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
+          <line x1="110" y1="176" x2="210" y2="176" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
+        </svg>
+      </div>
+    </aside>
+  </div>
+  {% include "analytics/ga4_snippet.html" %}
+  <script src="/static/js/analytics.js"></script>
 </body>
-</html> 
+</html>
