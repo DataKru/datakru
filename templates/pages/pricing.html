@@ -6,10 +6,14 @@
   <style>
     .dk-pricing-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--dk-space-6);
       margin-top: var(--dk-space-8);
-      max-width: 960px;
+      max-width: 1080px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .dk-pricing-grid { grid-template-columns: 1fr; max-width: 420px; }
     }
     .dk-pricing-card {
       padding: var(--dk-space-8);
@@ -19,30 +23,79 @@
       display: flex;
       flex-direction: column;
       gap: var(--dk-space-4);
+      min-height: 100%;
     }
-    .dk-pricing-card h2 { margin: 0; font-size: var(--dk-text-lg); }
-    .dk-pricing-price { font-family: var(--dk-font-mono); font-size: var(--dk-text-xl); margin: 0; }
-    .dk-pricing-card ul { margin: 0; padding-left: 1.25rem; color: var(--dk-fg-muted); }
-    .dk-pricing-card .dk-btn { margin-top: auto; align-self: flex-start; }
+    .dk-pricing-card h2 { margin: 0; font-size: var(--dk-text-lg); color: var(--dk-fg); }
+    .dk-pricing-price {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-xl);
+      margin: 0;
+      color: var(--dk-fg);
+    }
+    .dk-pricing-card .dk-card-desc { margin: 0; color: var(--dk-fg-muted); font-size: var(--dk-text-sm); line-height: var(--dk-leading-body); }
+    .dk-pricing-card ul {
+      margin: 0;
+      padding-left: 1.25rem;
+      color: var(--dk-fg-muted);
+      font-size: var(--dk-text-sm);
+      flex: 1 1 auto;
+    }
+    .dk-pricing-card li { margin-bottom: var(--dk-space-2); }
+    .dk-pricing-card-footer {
+      margin-top: auto;
+      padding-top: var(--dk-space-4);
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-3);
+    }
+    .dk-pricing-card-footer .dk-btn { width: 100%; box-sizing: border-box; text-align: center; }
+    .dk-pricing-card-footer .dk-btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-3);
+      width: 100%;
+    }
     .dk-badge-soon {
       font-family: var(--dk-font-mono);
       font-size: var(--dk-text-xs);
       color: var(--dk-fg-muted);
       text-transform: lowercase;
+      font-weight: 400;
     }
-    .dk-btn-secondary { border-color: var(--dk-border-strong); color: var(--dk-fg); background: transparent; }
-    .dk-btn-secondary:hover { background: var(--dk-ash-soft); }
-    .dk-consulting-actions { display: flex; flex-wrap: wrap; gap: var(--dk-space-3); margin-top: auto; }
-    .dk-consulting-form-wrap {
-      margin-top: var(--dk-space-12);
-      max-width: 640px;
+    .dk-btn-secondary {
+      border: 0.5px solid var(--dk-border-strong);
+      color: var(--dk-fg);
+      background: transparent;
+    }
+    .dk-btn-secondary:hover { background: var(--dk-ash-soft); opacity: 1; }
+    .dk-pricing-section {
+      margin-top: var(--dk-space-16);
+      max-width: 1080px;
+    }
+    .dk-pricing-section h2 {
+      margin: 0 0 var(--dk-space-4);
+      font-size: var(--dk-text-h3);
+      color: var(--dk-fg);
+    }
+    .dk-fair-use-limits {
       padding: var(--dk-space-8);
       border: 0.5px solid var(--dk-ash-soft);
       border-radius: var(--dk-radius-lg);
       background: var(--dk-bg-elevated);
     }
-    .dk-consulting-form-wrap h2 { margin: 0 0 var(--dk-space-2); font-size: var(--dk-text-h3); }
-    .dk-consulting-form-wrap .dk-form-lede { margin: 0 0 var(--dk-space-6); color: var(--dk-fg-muted); }
+    .dk-fair-use-limits h2 { margin-top: 0; }
+    .dk-fair-use-limits ul { margin: var(--dk-space-4) 0; }
+    .dk-consulting-form-wrap {
+      margin-top: var(--dk-space-10);
+      max-width: 560px;
+      padding: var(--dk-space-8);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+    }
+    .dk-consulting-form-wrap h2 { margin: 0 0 var(--dk-space-2); font-size: var(--dk-text-h3); color: var(--dk-fg); }
+    .dk-consulting-form-wrap .dk-form-lede { margin: 0 0 var(--dk-space-6); color: var(--dk-fg-muted); font-size: var(--dk-text-sm); }
     .dk-field { margin-bottom: var(--dk-space-5); }
     .dk-field label { display: block; font-size: var(--dk-text-sm); margin-bottom: var(--dk-space-2); color: var(--dk-fg); }
     .dk-field input, .dk-field textarea {
@@ -61,6 +114,7 @@
     .dk-form-status.is-ok { color: var(--dk-fg); }
     .dk-form-status.is-err { color: #c0392b; }
     .dk-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .dk-consulting-form-wrap .dk-btn-primary { width: auto; min-width: 10rem; }
   </style>
 </head>
 <body class="dk-page">
@@ -74,49 +128,60 @@
         <p class="dk-overline" style="margin:0;">Free</p>
         <h2>Beta</h2>
         <p class="dk-pricing-price">$0</p>
-        <p style="margin:0; color:var(--dk-fg-muted);">Full access to ingestion through ML Studio. Fair-use limits apply. No card required.</p>
+        <p class="dk-card-desc">Full access to ingestion through ML Studio. Fair-use limits apply. No card required.</p>
         <ul>
           <li>Ingestion, quality, standardization, mapping, transform, EDA, lineage</li>
           <li>Jobs and testing platform</li>
           <li>ML Studio (MLflow-backed)</li>
-          <li>{{ fair_use_limits().upload_mb }} MB max upload · {{ fair_use_limits().storage_gb }} GB storage · {{ fair_use_limits().max_concurrent_jobs }} concurrent jobs · {{ fair_use_limits().max_jobs_per_day }} jobs/day</li>
         </ul>
-        <a class="dk-btn dk-btn-primary" href="/auth/register">Create account</a>
+        <p class="dk-card-desc" style="font-family:var(--dk-font-mono); font-size:var(--dk-text-xs);">
+          {{ fair_use_limits().upload_mb }} MB upload · {{ fair_use_limits().storage_gb }} GB · {{ fair_use_limits().max_concurrent_jobs }} jobs · {{ fair_use_limits().max_jobs_per_day }}/day
+        </p>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-primary" href="/auth/register">Create account</a>
+        </div>
       </div>
 
       <div class="dk-pricing-card">
         <p class="dk-overline" style="margin:0;">Pro</p>
         <h2>Team <span class="dk-badge-soon">coming soon</span></h2>
         <p class="dk-pricing-price">Talk to us</p>
-        <p style="margin:0; color:var(--dk-fg-muted);">Higher limits, schedules, and team features. We’ll announce pricing after beta—we’re deciding between individual and team plans.</p>
+        <p class="dk-card-desc">Higher limits, schedules, and team features. We’ll announce pricing after beta—we’re deciding between individual and team plans.</p>
         <ul>
           <li>More storage and concurrent jobs</li>
           <li>Scheduled pipelines and tests (as they ship)</li>
           <li>Priority email support</li>
         </ul>
-        <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Pro%20waitlist">Join the waitlist</a>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Pro%20waitlist">Join the waitlist</a>
+        </div>
       </div>
 
       <div class="dk-pricing-card">
         <p class="dk-overline" style="margin:0;">Enterprise</p>
         <h2>Consulting</h2>
         <p class="dk-pricing-price">From $2,000</p>
-        <p style="margin:0; color:var(--dk-fg-muted);">Architecture review and restructure sprint, then optional hands-on build on the DataKru base layer.</p>
+        <p class="dk-card-desc">Architecture review and restructure sprint, then optional hands-on build on the DataKru base layer.</p>
         <ul>
           <li>Current-state and target architecture</li>
           <li>90-day prioritized backlog</li>
           <li>Security and tenancy guidance</li>
           <li>Implementation SOW available after the sprint</li>
         </ul>
-        <div class="dk-consulting-actions">
-          <a class="dk-btn dk-btn-primary" href="#consulting-form">Quick form</a>
-          <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Architecture%20sprint">Email Aditya</a>
+        <div class="dk-pricing-card-footer">
+          <a class="dk-btn dk-btn-primary" href="#consulting-form">Book architecture sprint</a>
+          <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Architecture%20sprint">Email instead</a>
         </div>
       </div>
     </div>
 
-    <div class="dk-consulting-form-wrap" id="consulting-form">
-      <h2>Book an architecture sprint</h2>
+    <div class="dk-pricing-section">
+      {% include "partials/fair_use_limits.html" %}
+    </div>
+
+    <div class="dk-pricing-section">
+      <div class="dk-consulting-form-wrap" id="consulting-form">
+      <h2>Architecture sprint inquiry</h2>
       <p class="dk-form-lede">
         Tell us about your stack and timeline. We reply within one business day.
         Prefer email? <a href="mailto:aditya.padhi@datakru.com?subject=Architecture%20sprint">aditya.padhi@datakru.com</a>.
@@ -145,9 +210,8 @@
         <button type="submit" class="dk-btn dk-btn-primary" id="consulting-submit">Send inquiry</button>
         <p class="dk-form-status" id="consulting-form-status" role="status"></p>
       </form>
+      </div>
     </div>
-
-    {% include "partials/fair_use_limits.html" %}
 
     <p style="margin-top:var(--dk-space-10); color:var(--dk-fg-muted); font-size:var(--dk-text-sm);">
       Questions? <a href="mailto:hello@datakru.com" style="color:var(--dk-fg);">hello@datakru.com</a>
