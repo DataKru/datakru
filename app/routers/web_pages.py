@@ -270,6 +270,7 @@ async def visualization_redirect(request: Request, db: Session = Depends(get_db)
     # No Metabase cookie — the user logged in before we added the sync,
     # or the cookie expired. Try to get a fresh session via admin API.
     from app.services.metabase_auth_service import metabase_auth
+    from app.utils.runtime_security import metabase_session_cookie_params
     user = user_or_redirect
     session_token = metabase_auth.get_user_session(user.email, "")
     if not session_token:
@@ -282,10 +283,6 @@ async def visualization_redirect(request: Request, db: Session = Depends(get_db)
     response.set_cookie(
         key="metabase.SESSION",
         value=session_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=86400 * 14,
-        domain=".datakru.com",
+        **metabase_session_cookie_params(),
     )
     return response

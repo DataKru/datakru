@@ -38,8 +38,6 @@ spec:
                 secretKeyRef:
                   name: mysql-secret
                   key: database
-            - name: DATABASE_URL
-              value: "mysql+pymysql://$(MYSQL_USER):$(MYSQL_PASSWORD)@mysql-service:3306/$(MYSQL_DATABASE)"
             - name: SECRET_KEY
               valueFrom:
                 secretKeyRef:

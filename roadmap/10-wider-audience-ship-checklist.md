@@ -35,10 +35,10 @@
 
 ### Security & secrets (prod)
 
-- [ ] `SECRET_KEY` and DB credentials **only** from k8s secrets (verify no default in prod pod env)
-- [ ] MLflow, Marquez, Metabase admin URLs **not** in public posts or marketing
-- [ ] Ingress TLS valid; session cookies `Secure` / `HttpOnly` in prod
-- [ ] CORS reviewed (tighten if only same-origin needed)
+- [x] `SECRET_KEY` and DB credentials **only** from k8s secrets — enforced in [`k8s/base/app-deployment.yaml`](../k8s/base/app-deployment.yaml); startup fail if default secret in prod ([`app/utils/runtime_security.py`](../app/utils/runtime_security.py)); verify: [`scripts/verify_prod_security.sh`](../scripts/verify_prod_security.sh)
+- [x] MLflow, Marquez, Metabase admin URLs **not** in public posts or marketing — verified in verify script (`blogs/`, `marketing_home.html`); tools use env URLs for logged-in users only
+- [x] Ingress TLS + session cookies `Secure` / `HttpOnly` in prod — [`app/routers/auth.py`](../app/routers/auth.py) + [`k8s/overlays/prod/app-security-env.yaml`](../k8s/overlays/prod/app-security-env.yaml); manual cookie/TLS check in [docs/PROD_SECURITY_VERIFICATION.md](../docs/PROD_SECURITY_VERIFICATION.md)
+- [x] CORS reviewed — prod defaults to `https://datakru.com,https://www.datakru.com` ([`app/main.py`](../app/main.py), `CORS_ALLOW_ORIGINS`)
 
 ### Reliability minimum
 
@@ -149,7 +149,7 @@ Not required for first wider PLG; **required** before heavy spend or team market
 From current repo state—refresh when you check boxes:
 
 - [x] Beta/limits visible on site  
-- [ ] Prod secrets verified  
+- [ ] Prod secrets verified — run `scripts/verify_prod_security.sh` on VM + sign [docs/PROD_SECURITY_VERIFICATION.md](../docs/PROD_SECURITY_VERIFICATION.md)
 - [ ] MySQL backup + restore tested  
 - [ ] Health monitored  
 - [ ] Staging before prod  

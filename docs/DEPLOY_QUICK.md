@@ -16,18 +16,23 @@ cd /path/to/dataengineeringapp
 git status
 git add -p && git commit -m "your message" && git push
 
-# 2) Tag from git
+# 2) App release version (human-friendly) + optional git SHA tag
+# Bump deploy/RELEASE_VERSION (e.g. 1.01 → 1.02) when you ship to prod.
 export REGISTRY=iamaditya010
-export TAG=release-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
-echo "TAG=$TAG"
+export APP_VERSION=v$(cat deploy/RELEASE_VERSION | tr -d '[:space:]')
+export TAG=${APP_VERSION}
+export GIT_TAG=release-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+echo "APP_VERSION=${APP_VERSION}  GIT_TAG=${GIT_TAG}"
 
 # 3) Build & push (amd64 for Hetzner)
 # Python/base image: see platform/toolchain.yaml (PYTHON_IMAGE / platform_bundle)
 docker build --platform linux/amd64 -f Dockerfile.prod \
   --build-arg PYTHON_IMAGE=python:3.11-slim-bookworm \
   --build-arg PLATFORM_BUNDLE=2026.06.2 \
-  -t ${REGISTRY}/datakru-app:${TAG} .
+  -t ${REGISTRY}/datakru-app:${TAG} \
+  -t ${REGISTRY}/datakru-app:${GIT_TAG} .
 docker push ${REGISTRY}/datakru-app:${TAG}
+docker push ${REGISTRY}/datakru-app:${GIT_TAG}
 ```
 
 MLflow server image (when `docker/mlflow` or `k8s/base/mlflow.yaml` changes):

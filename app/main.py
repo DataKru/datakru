@@ -79,6 +79,14 @@ async def lifespan(app: FastAPI):
     from app.database import Base, engine
 
     try:
+        from app.utils.runtime_security import validate_production_config
+
+        validate_production_config()
+    except RuntimeError as exc:
+        logger.error("Production security check failed: %s", exc)
+        raise
+
+    try:
         await asyncio.to_thread(Base.metadata.create_all, bind=engine)
     except Exception as exc:
         logger.warning("Database create_all on startup failed: %s", exc)
@@ -93,12 +101,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS
+from app.utils.runtime_security import cors_allow_origins
+
+# Configure CORS (tight on production via CORS_ALLOW_ORIGINS or defaults)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_allow_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 

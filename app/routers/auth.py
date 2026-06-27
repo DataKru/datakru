@@ -18,6 +18,7 @@ from app.services.auth import (
 )
 from app.models.user import User as UserModel
 from app.services.metabase_auth_service import metabase_auth
+from app.utils.runtime_security import metabase_session_cookie_params, session_cookie_params
 from app.utils.templates import templates  # Use shared templates with GA4 support
 
 logger = logging.getLogger(__name__)
@@ -142,10 +143,7 @@ async def login(
     response.set_cookie(
         key="session_token",
         value=access_token,
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        httponly=True,
-        secure=True,
-        samesite="lax"
+        **session_cookie_params(max_age_seconds=ACCESS_TOKEN_EXPIRE_MINUTES * 60),
     )
     
     # Sync user to Metabase and set session cookie (best-effort, non-blocking)
@@ -154,11 +152,7 @@ async def login(
         response.set_cookie(
             key="metabase.SESSION",
             value=mb_result["session_token"],
-            httponly=True,
-            secure=True,
-            samesite="lax",
-            max_age=86400 * 14,
-            domain=".datakru.com",
+            **metabase_session_cookie_params(),
         )
     
     return response
