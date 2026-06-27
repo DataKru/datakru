@@ -28,7 +28,7 @@ Checks:
 
 ## Manual (once per release)
 
-1. **TLS:** `curl -fsSI https://datakru.com/ | head -5` — valid cert, no errors.
+1. **TLS:** `curl -fsS https://datakru.com/health` and `curl -fsS -o /dev/null -w '%{http_code}\n' https://datakru.com/` — expect 200 (use GET; `HEAD /` may return 405).
 2. **Login cookie:** Browser DevTools → Application → Cookies → `session_token` → **HttpOnly**, **Secure** on HTTPS.
 3. **Social / posts:** Do not link `mlflow.datakru.com`, `marquez.datakru.com`, `metabase.datakru.com` in public posts; product copy may say “MLflow-backed” without admin URLs ([marketing/distribution/01-per-publish-checklist.md](../roadmap/marketing/distribution/01-per-publish-checklist.md)).
 4. **Apply k8s patch** (if not only `set image`):

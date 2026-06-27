@@ -8,6 +8,8 @@ resources:
   - mysql-service.yaml
   - mysql-server-config.yaml
   - mysql-statefulset.yaml
+  - mysql-backup-pvc.yaml
+  - mysql-backup-cronjob.yaml
   - app-pvc.yaml
   - app-service.yaml
   - app-deployment.yaml

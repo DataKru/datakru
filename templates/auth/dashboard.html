@@ -371,11 +371,20 @@
             <div class="dk-dash-avatar" aria-hidden="true">{{ ((user.full_name or user.username)|trim)|first|upper }}</div>
         </section>
 
+        <section class="dk-dash-panel" aria-labelledby="onboard-heading" style="border-color: var(--dk-accent);">
+            <h2 id="onboard-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-3);">First pipeline?</h2>
+            <p class="dk-dash-panel-lede" style="margin-bottom:var(--dk-space-5);">
+              Upload a CSV → run a pipeline job → check <a href="/tools/jobs">Jobs</a>.
+              <a href="/docs#get-started">15-minute guide</a> · <a href="/support">Support</a>
+            </p>
+            <a class="dk-btn dk-btn-primary" href="/tools/ingestion">Upload data</a>
+        </section>
+
         <section class="dk-dash-panel" aria-labelledby="voice-heading">
             <div class="dk-dash-panel-head">
                 <div>
                     <h2 id="voice-heading" class="dk-dash-panel-title">Assistant</h2>
-                    <p class="dk-dash-panel-lede">Type or dictate a command, review the transcript, and confirm any side-effect actions before they run.</p>
+                    <p class="dk-dash-panel-lede">Type or dictate a command, review the transcript, and confirm before side effects run. Rules-based assistant today; voice/ASR may be unavailable in some browsers.</p>
                 </div>
                 <div class="dk-dash-lang">
                     <label class="dk-dash-label" for="voice-language">Language</label>

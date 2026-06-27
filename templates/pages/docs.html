@@ -3,19 +3,25 @@
 <head>
   <title>Documentation — DataKru</title>
   {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-stranger-guide ol { padding-left: 1.25rem; }
+    .dk-stranger-guide li { margin-bottom: var(--dk-space-3); }
+    .dk-stranger-guide {
+      padding: var(--dk-space-8);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+      margin: var(--dk-space-10) 0;
+    }
+  </style>
 </head>
 <body class="dk-page">
   {% include "partials/dk_site_header.html" %}
   <main class="dk-page-main">
     <h1>Documentation</h1>
-    <p>Start here. Deeper technical specs live in the open repository; this page links the paths that matter for operators and builders.</p>
+    <p>Start here if you are new. API reference for developers lives at <a href="/api/reference">/api/reference</a>.</p>
 
-    <h2>Get started</h2>
-    <ul>
-      <li><a href="/auth/register">Create a free account</a></li>
-      <li><a href="/tools/ingestion">Upload data</a> → <a href="/tools/pipeline">run a pipeline</a> → <a href="/tools/jobs">jobs</a> → <a href="/tools/lineage">lineage</a></li>
-      <li><a href="/tools/ml">ML Studio</a> for train and predict (MLflow)</li>
-    </ul>
+    {% include "partials/stranger_getting_started.html" %}
 
     <h2>Product and roadmap</h2>
     <ul>

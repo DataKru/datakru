@@ -212,7 +212,9 @@ async function handleFileUpload(file) {
         } else {
             try {
                 const error = JSON.parse(responseText);
-                showAlert(`Upload failed: ${error.detail || error.error || 'Unknown error'}`, 'danger');
+                const msg = error.detail || error.error || error.message || 'Unknown error';
+                const label = (response.status === 413 || response.status === 429) ? 'Limit reached' : 'Upload failed';
+                showAlert(`${label}: ${msg}`, response.status === 413 || response.status === 429 ? 'warning' : 'danger');
             } catch (jsonError) {
                 console.error('Error response text:', responseText);
                 showAlert(`Upload failed: Server error (${response.status})`, 'danger');

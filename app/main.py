@@ -99,6 +99,9 @@ app = FastAPI(
     description="A modern data engineering platform for data ingestion, quality checks, standardization, mapping, transformation, and automated EDA with user authentication",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url="/api/reference",
+    redoc_url=None,
+    openapi_url="/api/openapi.json",
 )
 
 from app.utils.runtime_security import cors_allow_origins

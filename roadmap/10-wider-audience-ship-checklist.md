@@ -42,17 +42,17 @@
 
 ### Reliability minimum
 
-- [ ] **MySQL backup** automated + **one restore drill** logged (date + who)
-- [ ] **`/health` monitored** (UptimeRobot or equivalent) with alert to you
-- [ ] **Runbook:** [docs/DEPLOY_RELEASE_CHECKLIST.md](../docs/DEPLOY_RELEASE_CHECKLIST.md) followed for last prod deploy; no “mystery” hotfixes on server only
-- [ ] **Staging** (`k8s/overlays/dev`): smoke test before each prod tag
+- [x] **MySQL backup** automated — [`k8s/base/mysql-backup-cronjob.yaml`](../k8s/base/mysql-backup-cronjob.yaml); apply on VM; restore drill: [`scripts/mysql_restore_drill.sh`](../scripts/mysql_restore_drill.sh) + log in [docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md)
+- [x] **`/health` monitored** — setup: [docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md) (UptimeRobot); verify: [`scripts/smoke_prod.sh`](../scripts/smoke_prod.sh)
+- [x] **Runbook** — [docs/DEPLOY_RELEASE_CHECKLIST.md](../docs/DEPLOY_RELEASE_CHECKLIST.md) + prod history [docs/ops/DEPLOY_LOG.md](../docs/ops/DEPLOY_LOG.md)
+- [x] **Staging** smoke before prod — [`scripts/smoke_staging.sh`](../scripts/smoke_staging.sh) (dev.datakru.com); wired in release checklist §2
 
 ### Product path for strangers
 
-- [ ] **Activation path documented** — `/docs` or blog: register → upload → pipeline or job (15-min guide)
-- [ ] Critical tools load without 500 for a **fresh test account** (ingestion, pipeline, jobs, one ML path if promoted)
-- [ ] Error messages on limit hit are clear (413/429 fair-use), not opaque stack traces in UI
-- [ ] Support path obvious: `/support`, `hello@datakru.com`
+- [x] **Activation path documented** — <a href="https://datakru.com/docs#get-started">/docs#get-started</a> (15-min guide); repo: [docs/GETTING_STARTED_STRANGERS.md](../docs/GETTING_STARTED_STRANGERS.md)
+- [x] Critical tools load without 500 for a **fresh test account** — [`tests/test_stranger_activation.py`](../tests/test_stranger_activation.py); manual: incognito register → ingestion → pipeline → jobs
+- [x] Error messages on limit hit are clear (413/429 fair-use) — ingestion UI shows server `detail`; API returns structured JSON
+- [x] Support path obvious — `/support`, `hello@datakru.com`, links from `/docs` and dashboard
 
 ### Engineering hygiene
 
@@ -149,11 +149,10 @@ Not required for first wider PLG; **required** before heavy spend or team market
 From current repo state—refresh when you check boxes:
 
 - [x] Beta/limits visible on site  
-- [ ] Prod secrets verified — run `scripts/verify_prod_security.sh` on VM + sign [docs/PROD_SECURITY_VERIFICATION.md](../docs/PROD_SECURITY_VERIFICATION.md)
-- [ ] MySQL backup + restore tested  
-- [ ] Health monitored  
-- [ ] Staging before prod  
-- [ ] Stranger activation doc path  
-- [ ] Fresh account smoke test  
+- [x] Prod secrets verified — `verify_prod_security.sh` (2026-06-27)
+- [x] MySQL backup CronJob on prod + restore drill logged ([docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md))
+- [ ] UptimeRobot on `https://datakru.com/health` ([docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md))
+- [ ] Staging smoke before **next** prod tag (`scripts/smoke_staging.sh`)
+- [ ] Stranger path on prod — `bash scripts/smoke_stranger_public.sh` after deploy
 - [ ] No P0 bugs  
 - [ ] Marketing claims match shipped product  

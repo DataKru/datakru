@@ -1,0 +1,15 @@
+# Production deploy log
+
+Record each prod rollout here (no mystery server-only hotfixes). Follow [DEPLOY_RELEASE_CHECKLIST.md](../DEPLOY_RELEASE_CHECKLIST.md).
+
+| Date (UTC) | App image tag | Git SHA (short) | Who | Staging smoke? | Prod smoke? | Notes |
+|------------|---------------|-----------------|-----|----------------|-------------|-------|
+| 2026-06-27 | v1.02 | 892d555+ | founder | | yes | Trust/pricing v1.01; security env + verify_prod_security |
+| 2026-06-27 | release-20260627-5b5e681 | 5b5e681 | founder | | yes | Wider audience trust, consulting form |
+
+**Last prod image (update after each deploy):**
+
+```bash
+kubectl -n datakru-prod get deployment datakru-app \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+```
