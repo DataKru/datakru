@@ -10,8 +10,8 @@
 Scripts (repo root):
 
 ```bash
-bash scripts/smoke_staging.sh    # before prod
 bash scripts/smoke_prod.sh
+bash scripts/smoke_stranger_public.sh
 bash scripts/verify_reliability.sh
 bash scripts/mysql_restore_drill.sh datakru-prod
 ```

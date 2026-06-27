@@ -52,5 +52,5 @@ echo "🚀 Next steps:"
 echo "   1. Make your changes"
 echo "   2. Commit: git add . && git commit -m 'Your message'"
 echo "   3. Push: git push origin dev"
-echo "   4. Deploy: bash deploy-to-dev.sh"
+echo "   4. Deploy prod: see docs/DEPLOY_RELEASE_CHECKLIST.md"
 

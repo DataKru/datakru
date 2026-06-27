@@ -1,6 +1,8 @@
 # DataKru – Kubernetes deployment (base + overlays)
 
-**Canonical deployment** for Hetzner is **base + overlays** (this layout). The flat YAMLs in `k8s/*.yaml` (e.g. `namespace.yaml`, `mysql-deployment.yaml`) are **legacy** (DigitalOcean single-namespace) and are not used for new deploys. Use `kubectl apply -k k8s/overlays/dev` or `k8s/overlays/prod` only.
+**Canonical deployment** for Hetzner is **prod overlay** (`kubectl apply -k k8s/overlays/prod`). The flat YAMLs in `k8s/*.yaml` are **legacy** and not used for new deploys.
+
+**Dev/staging (`dev.datakru.com`)** is **not** used in the solo-founder release path. The `overlays/dev` tree is kept for a future team — see [../docs/ops/DEV_ENVIRONMENT_DEFERRED.md](../docs/ops/DEV_ENVIRONMENT_DEFERRED.md).
 
 **If datakru-app is stuck Pending or ContainerCreating** (often due to `app-uploads-pvc` / local-path), use the **no-PVC overlay** so the app runs without that volume:  
 `kubectl apply -k k8s/overlays/prod-no-pvc` (see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
@@ -8,7 +10,7 @@
 Layout:
 
 - **`base/`** – Shared manifests (MySQL StatefulSet, app Deployment, Services, Ingress). No namespace; overlays set it.
-- **`overlays/dev`** – Namespace `datakru-dev`, ingress host `dev.datakru.com`.
+- **`overlays/dev`** – *(deferred)* Namespace `datakru-dev` — not deployed in current ops.
 - **`overlays/prod`** – Namespace `datakru-prod`, ingress host `datakru.com` (from base).
 
 ## Domain / DNS requirements (Observability)
@@ -18,14 +20,12 @@ Create these DNS records to point at your ingress/load-balancer public IP:
 - `metabase.datakru.com` -> `<INGRESS_IP>`
 - `marquez.datakru.com` -> `<INGRESS_IP>`
 - `api.marquez.datakru.com` -> `<INGRESS_IP>`
-- `metabase.dev.datakru.com` -> `<INGRESS_IP>`
-- `marquez.dev.datakru.com` -> `<INGRESS_IP>`
-- `api.marquez.dev.datakru.com` -> `<INGRESS_IP>`
 
-For the app itself:
+For the app:
 
 - `datakru.com` / `www.datakru.com` -> `<INGRESS_IP>` (prod)
-- `dev.datakru.com` -> `<INGRESS_IP>` (dev)
+
+*(Optional)* Remove unused DNS for `dev.datakru.com` and `*.dev.datakru.com` if you are not running dev — see [DEV_ENVIRONMENT_DEFERRED.md](../docs/ops/DEV_ENVIRONMENT_DEFERRED.md).
 
 After DNS resolves, cert-manager issues TLS certs from the Ingress hosts automatically.
 

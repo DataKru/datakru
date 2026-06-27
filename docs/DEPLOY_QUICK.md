@@ -13,8 +13,9 @@ Use this when you change the app (API, templates, jobs, migrations).
 cd /path/to/dataengineeringapp
 
 # 1) Commit & push (so the image matches git)
+# Canonical remote: https://github.com/DataKru/datakru.git — see docs/GIT_AND_GITHUB.md
 git status
-git add -p && git commit -m "your message" && git push
+git push origin HEAD
 
 # 2) App release version (human-friendly) + optional git SHA tag
 # Bump deploy/RELEASE_VERSION (e.g. 1.01 → 1.02) when you ship to prod.

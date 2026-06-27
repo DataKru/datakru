@@ -19,13 +19,16 @@ export TAG=jobs-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
 echo "TAG=$TAG"
 ```
 
-## 2. Staging gate (before prod tag)
+## 2. Pre-ship checks (prod-first — no dev host)
+
+No separate staging website. Verify locally and/or manually on prod after rollout.
 
 ```bash
-bash scripts/smoke_staging.sh
+# Optional quick unit tests
+.venv/bin/python -m unittest tests.test_stranger_activation -q
 ```
 
-Uses `https://dev.datakru.com` by default (`STAGING_URL` to override). If dev is down, fix or deploy dev first — do not skip for wider-audience launches.
+See [ops/DEV_ENVIRONMENT_DEFERRED.md](ops/DEV_ENVIRONMENT_DEFERRED.md) if you later add `datakru-dev` / a team staging URL.
 
 ## 3. Build and push (Apple Silicon → amd64 nodes)
 
@@ -86,6 +89,7 @@ kubectl -n datakru-prod run job-migrate-$(date +%s) \
 
 ```bash
 bash scripts/smoke_prod.sh
+bash scripts/smoke_stranger_public.sh
 ```
 
 Or manually:
@@ -123,9 +127,11 @@ kubectl -n datakru-prod rollout status deployment/datakru-app
 ## Related docs
 
 - [DEPLOY_WORKFLOW.md](DEPLOY_WORKFLOW.md) — full local → Git → Docker → cluster flow  
+- [GIT_AND_GITHUB.md](GIT_AND_GITHUB.md) — **DataKru/datakru** only; do not use `iamadityapadhi/datakru`  
 - [APP-IMAGE-AND-SECRETS.md](APP-IMAGE-AND-SECRETS.md) — ghcr.io and secrets  
 - [k8s/TROUBLESHOOTING.md](../k8s/TROUBLESHOOTING.md) — Pending, ImagePullBackOff  
 - [ops/MYSQL_BACKUP_RESTORE.md](ops/MYSQL_BACKUP_RESTORE.md) — backups + restore drill log  
 - [ops/UPTIME_MONITORING.md](ops/UPTIME_MONITORING.md) — `/health` monitor  
 - [ops/DEPLOY_LOG.md](ops/DEPLOY_LOG.md) — prod rollout history  
+- [ops/DEV_ENVIRONMENT_DEFERRED.md](ops/DEV_ENVIRONMENT_DEFERRED.md) — no dev.datakru.com in release path  
 - [DATA_AGENT_ROADMAP.md](DATA_AGENT_ROADMAP.md) — jobs feature scope  

@@ -90,7 +90,7 @@ if __name__ == "__main__":
         print()
         print("=" * 60)
         print("✅ User created! You can now login at:")
-        print("   http://dev.datakru.com/auth/login")
+        print("   https://datakru.com/auth/login")
         print("=" * 60)
     else:
         sys.exit(1)

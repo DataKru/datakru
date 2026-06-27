@@ -1,7 +1,7 @@
 #!/bin/bash
-# DataKru Kubernetes deployment (Hetzner: base + overlays)
-# Usage: ./deploy/deploy-to-k8s.sh [dev|prod]
-# Uses Hetzner kubeconfig so kubectl never talks to GKE/DO.
+# DataKru Kubernetes deployment (Hetzner: prod overlay)
+# Usage: ./deploy/deploy-to-k8s.sh [prod]
+# Dev overlay (dev.datakru.com) is deferred — see docs/ops/DEV_ENVIRONMENT_DEFERRED.md
 
 set -e
 
@@ -13,8 +13,13 @@ else
 fi
 
 ENV="${1:-prod}"
-if [[ "$ENV" != "dev" && "$ENV" != "prod" ]]; then
-  echo "Usage: $0 [dev|prod]"
+if [[ "$ENV" == "dev" ]]; then
+  echo "Dev/staging is not used in the current release path."
+  echo "Deploy prod only, or see docs/ops/DEV_ENVIRONMENT_DEFERRED.md to revive k8s/overlays/dev later."
+  exit 1
+fi
+if [[ "$ENV" != "prod" ]]; then
+  echo "Usage: $0 [prod]"
   exit 1
 fi
 
@@ -34,9 +39,5 @@ echo ""
 echo "Ingress:"
 kubectl get ingress -n "datakru-$ENV"
 echo ""
-if [[ "$ENV" == "prod" ]]; then
-  echo "Prod: https://datakru.com"
-else
-  echo "Dev:  https://dev.datakru.com"
-fi
+echo "Prod: https://datakru.com"
 echo "Done."

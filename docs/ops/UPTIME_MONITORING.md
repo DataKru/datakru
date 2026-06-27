@@ -20,7 +20,7 @@ External monitor so you get email/SMS when prod is down.
 |-----|-----|
 | `https://datakru.com/health` | App liveness (Tier 1 gate) |
 
-Optional later: `https://dev.datakru.com/health` (staging), voice `/health` if exposed.
+Optional later: voice `/health` if exposed publicly. Dev/staging host is deferred — see [DEV_ENVIRONMENT_DEFERRED.md](DEV_ENVIRONMENT_DEFERRED.md).
 
 ## Verify locally
 

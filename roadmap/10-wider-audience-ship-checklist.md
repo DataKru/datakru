@@ -45,7 +45,7 @@
 - [x] **MySQL backup** automated — [`k8s/base/mysql-backup-cronjob.yaml`](../k8s/base/mysql-backup-cronjob.yaml); apply on VM; restore drill: [`scripts/mysql_restore_drill.sh`](../scripts/mysql_restore_drill.sh) + log in [docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md)
 - [x] **`/health` monitored** — setup: [docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md) (UptimeRobot); verify: [`scripts/smoke_prod.sh`](../scripts/smoke_prod.sh)
 - [x] **Runbook** — [docs/DEPLOY_RELEASE_CHECKLIST.md](../docs/DEPLOY_RELEASE_CHECKLIST.md) + prod history [docs/ops/DEPLOY_LOG.md](../docs/ops/DEPLOY_LOG.md)
-- [x] **Staging** smoke before prod — [`scripts/smoke_staging.sh`](../scripts/smoke_staging.sh) (dev.datakru.com); wired in release checklist §2
+- [x] **Pre/post prod verification** — manual testing + [`scripts/smoke_prod.sh`](../scripts/smoke_prod.sh) + [`scripts/smoke_stranger_public.sh`](../scripts/smoke_stranger_public.sh) after deploy ([DEV_ENVIRONMENT_DEFERRED.md](../docs/ops/DEV_ENVIRONMENT_DEFERRED.md) — no `dev.datakru.com`)
 
 ### Product path for strangers
 
@@ -152,7 +152,6 @@ From current repo state—refresh when you check boxes:
 - [x] Prod secrets verified — `verify_prod_security.sh` (2026-06-27)
 - [x] MySQL backup CronJob on prod + restore drill logged ([docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md))
 - [ ] UptimeRobot on `https://datakru.com/health` ([docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md))
-- [ ] Staging smoke before **next** prod tag (`scripts/smoke_staging.sh`)
 - [ ] Stranger path on prod — `bash scripts/smoke_stranger_public.sh` after deploy
 - [ ] No P0 bugs  
 - [ ] Marketing claims match shipped product  
