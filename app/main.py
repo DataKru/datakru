@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, HTTPException, Form
@@ -20,6 +21,10 @@ except ImportError:
     # python-dotenv not installed, using system environment variables
     pass
 
+from app.services.mlflow_config import apply_local_defaults
+
+apply_local_defaults()
+
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -36,12 +41,56 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo, jobs, ml, platform, leads
+import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
+from app.services.mlflow_config import ensure_tracking_experiment
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    import asyncio
+
+    startup_cap = float(os.getenv("MLFLOW_STARTUP_TIMEOUT_SECONDS", "8")) + 5.0
+    try:
+        health = await asyncio.wait_for(
+            asyncio.to_thread(ensure_tracking_experiment),
+            timeout=startup_cap,
+        )
+    except asyncio.TimeoutError:
+        health = {
+            "ok": False,
+            "error": f"MLflow startup check exceeded {startup_cap}s",
+            "tracking_uri": os.getenv("MLFLOW_TRACKING_URI", ""),
+        }
+    if health.get("ok"):
+        logger.info(
+            "MLflow ready: %s experiment=%s (%s)",
+            health.get("tracking_uri"),
+            health.get("experiment_name"),
+            health.get("experiments_url"),
+        )
+    else:
+        logger.warning(
+            "MLflow not ready at %s: %s — runs will fail until the server is up (bash scripts/run_mlflow_ui.sh)",
+            health.get("tracking_uri"),
+            health.get("error"),
+        )
+
+    from app.database import Base, engine
+
+    try:
+        await asyncio.to_thread(Base.metadata.create_all, bind=engine)
+    except Exception as exc:
+        logger.warning("Database create_all on startup failed: %s", exc)
+
+    yield
+
 
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
     description="A modern data engineering platform for data ingestion, quality checks, standardization, mapping, transformation, and automated EDA with user authentication",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Configure CORS
@@ -130,6 +179,7 @@ app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication API"])
 app.include_router(web_pages.router, prefix="/tools", tags=["Web Tools"])
 app.include_router(coming_soon.router, tags=["Coming Soon Pages"])
+app.include_router(leads.router, tags=["Leads"])
 app.include_router(dashboards.router, prefix="/api/dashboards", tags=["Dashboards API"])
 app.include_router(ingestion.router, prefix="/api/ingestion", tags=["Data Ingestion API"])
 app.include_router(eda.router, prefix="/api/eda", tags=["Exploratory Data Analysis"])
@@ -139,6 +189,9 @@ app.include_router(standardization.router, prefix="/api/standardization", tags=[
 app.include_router(mapping.router, prefix="/api/mapping", tags=["Data Mapping API"])
 app.include_router(transformation.router, prefix="/api/transformation", tags=["Data Transformation API"])
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
+app.include_router(jobs.router, prefix="/api/jobs", tags=["Jobs API"])
+app.include_router(ml.router, prefix="/api/ml", tags=["ML API"])
+app.include_router(platform.router, prefix="/api/platform", tags=["Platform"])
 app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platform API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
 app.include_router(seo.router, tags=["SEO"])
@@ -147,6 +200,10 @@ app.include_router(blogs.router, tags=["Blog"])
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("static/reports", exist_ok=True)
+os.makedirs("models", exist_ok=True)
+os.makedirs("mlruns", exist_ok=True)
+os.makedirs("mlartifacts", exist_ok=True)
+os.makedirs("output", exist_ok=True)
 os.makedirs("config", exist_ok=True)
 BETA_SIGNUPS_FILE = "data/beta_signups.json"
 

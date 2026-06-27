@@ -233,6 +233,23 @@
 }
 .dk-cs-actions { display: flex; flex-wrap: wrap; gap: var(--dk-space-3); }
 
+.dk-page-footer {
+  max-width: var(--dk-content-max);
+  margin: var(--dk-space-16) auto 0;
+  padding: var(--dk-space-10) var(--dk-space-8);
+  border-top: 0.5px solid var(--dk-ash-soft);
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  text-align: center;
+}
+.dk-page-footer a {
+  color: var(--dk-fg-muted);
+  text-decoration: none;
+}
+.dk-page-footer a:hover {
+  color: var(--dk-fg);
+}
+
 @media (prefers-color-scheme: dark) {
   .dk-btn-primary { background: var(--dk-bone); color: var(--dk-ink); }
   .dk-btn-primary:hover { opacity: 0.92; }

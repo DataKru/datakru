@@ -1,0 +1,19 @@
+{# Requires fair_use_limits() global from app.utils.templates #}
+{% set limits = fair_use_limits() %}
+<section class="dk-fair-use-limits" aria-labelledby="fair-use-heading">
+  <h2 id="fair-use-heading">Free beta — fair-use limits</h2>
+  <p>
+    Core tools are free during beta. These caps prevent abuse and keep the shared platform stable.
+    Limits may change with notice; see also <a href="/terms">Terms</a>.
+  </p>
+  <ul>
+    <li><strong>Max upload size:</strong> {{ limits.upload_mb }} MB per file</li>
+    <li><strong>Storage per account:</strong> {{ limits.storage_gb }} GB total (uploads)</li>
+    <li><strong>Concurrent jobs:</strong> {{ limits.max_concurrent_jobs }} running at a time</li>
+    <li><strong>Jobs per day:</strong> {{ limits.max_jobs_per_day }} created per 24 hours</li>
+  </ul>
+  <p style="font-size:var(--dk-text-sm);">
+    Need higher limits? <a href="/support">Contact support</a> or email
+    <a href="mailto:hello@datakru.com">hello@datakru.com</a>.
+  </p>
+</section>

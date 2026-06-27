@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Documentation — DataKru</title>
+  {% include "partials/dk_site_head.html" %}
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main">
+    <h1>Documentation</h1>
+    <p>Start here. Deeper technical specs live in the open repository; this page links the paths that matter for operators and builders.</p>
+
+    <h2>Get started</h2>
+    <ul>
+      <li><a href="/auth/register">Create a free account</a></li>
+      <li><a href="/tools/ingestion">Upload data</a> → <a href="/tools/pipeline">run a pipeline</a> → <a href="/tools/jobs">jobs</a> → <a href="/tools/lineage">lineage</a></li>
+      <li><a href="/tools/ml">ML Studio</a> for train and predict (MLflow)</li>
+    </ul>
+
+    <h2>Product and roadmap</h2>
+    <ul>
+      <li>GTM and 1-year plan (in repo): <code>roadmap/README.md</code></li>
+      <li>Data &amp; ops spec: <code>docs/DATA_AND_OPS_SPEC.md</code></li>
+      <li>Agent roadmap: <code>docs/DATA_AGENT_ROADMAP.md</code></li>
+      <li>ML OSS stack: <code>docs/ML_OPENSOURCE_STACK.md</code></li>
+    </ul>
+
+    <h2>Deploy and run</h2>
+    <ul>
+      <li><code>docs/DEPLOY_QUICK.md</code> · <code>docs/DEPLOY_WORKFLOW.md</code></li>
+      <li><code>docs/DEPLOY_RELEASE_CHECKLIST.md</code></li>
+      <li><code>k8s/README.md</code></li>
+    </ul>
+
+    {% include "partials/fair_use_limits.html" %}
+
+    <h2>Support</h2>
+    <p><a href="/support">Support</a> · <a href="mailto:hello@datakru.com">hello@datakru.com</a></p>
+    <p>Enterprise architecture sprint: <a href="/pricing">pricing</a> · <a href="mailto:aditya.padhi@datakru.com">aditya.padhi@datakru.com</a></p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+</body>
+</html>

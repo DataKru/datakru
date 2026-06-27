@@ -13,7 +13,7 @@
     })();
   </script>
   <title>DataKru — Data and AI, democratized</title>
-  <meta name="description" content="The agentic data platform built for every business that has data but doesn't have a data team.">
+  <meta name="description" content="DataKru — give every builder the power to ship with data. Six composable tools on one surface for teams who want practical workflows and clear ownership.">
 
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -28,7 +28,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="DataKru — Data and AI, democratized">
-  <meta property="og:description" content="Your data, without the enterprise tax.">
+  <meta property="og:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
   <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
 
@@ -72,7 +72,30 @@
     }
     .dk-hero-copy .dk-eyebrow { margin-bottom: var(--dk-space-8); }
     .dk-eyebrow { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs); color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px; border-radius: var(--dk-radius-pill); }
-    .dk-hero-title { font-family: var(--dk-font-display); font-size: var(--dk-text-display-md); font-weight: 500; letter-spacing: var(--dk-tracking-display); line-height: var(--dk-leading-display); max-width: 640px; margin: 0 0 var(--dk-space-6); color: var(--dk-fg); }
+    .dk-hero-title-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-5);
+      max-width: 680px;
+      margin: 0 0 var(--dk-space-6);
+    }
+    .dk-hero-brand-line {
+      font-family: var(--dk-font-display);
+      font-size: clamp(1.25rem, 2.8vw, 1.75rem);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--dk-fg);
+    }
+    .dk-hero-title-core {
+      font-family: var(--dk-font-display);
+      font-size: var(--dk-text-display-md);
+      font-weight: 500;
+      letter-spacing: var(--dk-tracking-display);
+      line-height: var(--dk-leading-display);
+      margin: 0;
+      color: var(--dk-fg);
+    }
     .dk-hero-sub { font-size: var(--dk-text-lg); color: var(--dk-fg-muted); line-height: 1.55; max-width: 520px; margin: 0 0 var(--dk-space-10); }
     .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; }
     .dk-btn { display: inline-flex; align-items: center; gap: var(--dk-space-2); padding: 13px 22px; border-radius: var(--dk-radius-md); font-size: var(--dk-text-sm); font-weight: 500; text-decoration: none; transition: opacity var(--dk-duration-fast) var(--dk-ease); border: 0.5px solid transparent; cursor: pointer; }
@@ -222,8 +245,11 @@
             <span class="dk-signal-dot"></span>
             <span>Now in beta — six tools, free forever</span>
           </div>
-          <h1 id="hero-heading" class="dk-hero-title">Your data, without the enterprise tax.</h1>
-          <p class="dk-hero-sub">Ingest, standardize, and explore your data with six composable tools. No enterprise lock-in. No months of onboarding. No PhD required.</p>
+          <h1 id="hero-heading" class="dk-hero-title-stack">
+            <span class="dk-hero-brand-line">datakru<span class="dk-nav-brand-dot">.</span></span>
+            <span class="dk-hero-title-core">Give every builder the power to ship with data.</span>
+          </h1>
+          <p class="dk-hero-sub">Ingest, standardize, and explore with six composable tools on one surface — for developers and businesses who want practical workflows, fast iteration, and clear ownership of the pipeline.</p>
           <div class="dk-actions">
             <a href="/auth/register" class="dk-btn dk-btn-primary">Start free →</a>
             <a href="/blogs" class="dk-btn dk-btn-secondary">Read the blog</a>
@@ -375,7 +401,12 @@
 
     <section class="dk-pricing" aria-labelledby="pricing-heading">
       <h2 id="pricing-heading" class="visually-hidden">Pricing</h2>
-      <p>Free forever for the core tools. Premium features coming Q3.</p>
+      <p>
+        Free beta for core tools — fair-use limits apply
+        ({{ fair_use_limits().upload_mb }} MB uploads, {{ fair_use_limits().storage_gb }} GB storage,
+        {{ fair_use_limits().max_concurrent_jobs }} concurrent jobs, {{ fair_use_limits().max_jobs_per_day }} jobs/day).
+        <a href="/pricing">See pricing &amp; limits</a>.
+      </p>
     </section>
 
     <footer class="dk-footer">
@@ -393,7 +424,7 @@
           <ul>
             <li><a href="/blogs">Blog</a></li>
             <li><a href="/careers">Careers</a></li>
-            <li><a href="/support">Contact</a></li>
+            <li><a href="/support">Support</a></li>
           </ul>
         </div>
         <div class="dk-footer-col">

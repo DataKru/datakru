@@ -10,6 +10,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.database import Base, DATABASE_URL
 from app.models.user import User
+import app.models.consulting_inquiry  # noqa: F401
 from app.services.auth import create_user
 
 def init_database():

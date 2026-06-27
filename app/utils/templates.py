@@ -68,6 +68,15 @@ class _LazyGA4:
 templates.env.globals["ga_measurement_id"] = _LazyGA4()
 
 
+def _fair_use_limits_for_template() -> dict[str, int | float]:
+    from app.utils.fair_use import site_display_limits
+
+    return site_display_limits()
+
+
+templates.env.globals["fair_use_limits"] = _fair_use_limits_for_template
+
+
 # ── Starlette TemplateResponse compatibility shim ───────────────
 # Newer Starlette expects: TemplateResponse(request, name, context, ...)
 # This codebase still uses the classic style in many routes:
