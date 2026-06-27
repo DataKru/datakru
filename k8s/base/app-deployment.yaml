@@ -53,12 +53,40 @@ spec:
               value: "https://marquez.datakru.com"
             - name: MARQUEZ_API_URL
               value: "https://api.marquez.datakru.com"
+            - name: MLFLOW_TRACKING_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_TRACKING_URI
+            - name: MLFLOW_EXPERIMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_EXPERIMENT_NAME
+            - name: MLFLOW_PREDICT_MODEL_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_PREDICT_MODEL_URI
+            - name: MLFLOW_UI_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_UI_URL
+            - name: MLFLOW_UI_EXPERIMENTS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_UI_EXPERIMENTS_URL
           ports:
             - containerPort: 8000
               name: http
           volumeMounts:
             - name: uploads-storage
               mountPath: /app/uploads
+            - name: uploads-storage
+              mountPath: /app/mlartifacts
+              subPath: mlartifacts
           livenessProbe:
             httpGet:
               path: /health

@@ -1,0 +1,307 @@
+"""Unified job execution for pipeline, quality, and ML job types."""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any, Dict
+
+from app.database import SessionLocal
+from app.services.job_service import JobService
+from app.services.mlflow_config import get_experiments_url, get_tracking_uri, normalize_experiment_name
+from app.services.ml_recipes import get_recipe, list_recipe_names
+from app.services.ml_split_executor import execute_ml_split_for_user
+from app.services.ml_train_executor import execute_ml_experiment_for_user, execute_ml_train_for_user
+from app.services.pipeline_executor import execute_pipeline_for_user
+from app.services.quality_executor import execute_quality_for_user
+
+logger = logging.getLogger(__name__)
+
+SUPPORTED_JOB_TYPES = frozenset(
+    {"pipeline", "quality", "ml_split", "ml_train", "ml_experiment"}
+)
+
+
+def _optional_experiment_name(parameters: Dict[str, Any]) -> None:
+    raw = parameters.get("experiment_name")
+    if raw is None or raw == "":
+        return
+    if not isinstance(raw, str):
+        raise ValueError("parameters.experiment_name must be a string")
+    parameters["experiment_name"] = normalize_experiment_name(raw)
+
+
+def _require_file_path(parameters: Dict[str, Any]) -> str:
+    file_path = parameters.get("file_path")
+    if not file_path or not isinstance(file_path, str):
+        raise ValueError("parameters.file_path is required")
+    return file_path
+
+
+def validate_job_parameters(job_type: str, parameters: Dict[str, Any]) -> None:
+    if job_type not in SUPPORTED_JOB_TYPES:
+        raise ValueError(f"Unsupported job_type: {job_type}")
+
+    if job_type in ("pipeline", "quality"):
+        _require_file_path(parameters)
+        return
+
+    target = parameters.get("target_column")
+    if not target or not isinstance(target, str):
+        raise ValueError("parameters.target_column is required")
+
+    if job_type == "ml_split":
+        path = _require_file_path(parameters)
+        if not os.path.exists(path):
+            raise ValueError(f"File not found: {path}")
+        return
+
+    if job_type == "ml_train":
+        recipe = parameters.get("recipe")
+        if not recipe or not isinstance(recipe, str):
+            raise ValueError("parameters.recipe is required")
+        get_recipe(recipe)
+        train_path = parameters.get("train_path")
+        test_path = parameters.get("test_path")
+        file_path = parameters.get("file_path")
+        if train_path and test_path:
+            if not os.path.exists(train_path) or not os.path.exists(test_path):
+                raise ValueError("train_path or test_path not found")
+        elif file_path:
+            if not os.path.exists(file_path):
+                raise ValueError(f"File not found: {file_path}")
+        else:
+            raise ValueError("Provide file_path or both train_path and test_path")
+        _optional_experiment_name(parameters)
+        return
+
+    if job_type == "ml_experiment":
+        recipes = parameters.get("recipes")
+        if recipes is None:
+            recipes = list_recipe_names()
+        if not isinstance(recipes, list) or not recipes:
+            raise ValueError("parameters.recipes must be a non-empty list")
+        for name in recipes:
+            get_recipe(name)
+        train_path = parameters.get("train_path")
+        test_path = parameters.get("test_path")
+        file_path = parameters.get("file_path")
+        if train_path and test_path:
+            if not os.path.exists(train_path) or not os.path.exists(test_path):
+                raise ValueError("train_path or test_path not found")
+        elif file_path:
+            if not os.path.exists(file_path):
+                raise ValueError(f"File not found: {file_path}")
+        else:
+            raise ValueError("Provide file_path or both train_path and test_path")
+        _optional_experiment_name(parameters)
+
+
+def run_job_by_id(job_id: str) -> None:
+    db = SessionLocal()
+    service = JobService(db)
+    try:
+        from app.models.job import Job
+
+        job = db.query(Job).filter(Job.job_id == job_id).first()
+        if not job:
+            logger.error("Job not found: %s", job_id)
+            return
+        if job.status not in ("pending",):
+            logger.info("Skipping job %s in status %s", job_id, job.status)
+            return
+
+        validate_job_parameters(job.job_type, job.parameters or {})
+        service.mark_running(job_id)
+
+        params = job.parameters or {}
+        file_path = params.get("file_path")
+
+        if job.job_type == "pipeline":
+            service.set_progress(job_id, "Running pipeline")
+            payload = execute_pipeline_for_user(
+                job.user_id,
+                file_path,
+                pipeline_config=params.get("pipeline_config"),
+            )
+            service.add_artifact(
+                job_id,
+                name="pipeline_results",
+                kind="results_json",
+                uri=payload["results_file"],
+                media_type="application/json",
+            )
+            service.add_artifact(
+                job_id,
+                name="pipeline_output",
+                kind="output_file",
+                uri=payload["output_file"],
+            )
+            summary = {
+                "output_file": payload["output_file"],
+                "results_file": payload["results_file"],
+                "step_count": len(payload["pipeline_results"].get("steps", [])),
+            }
+            service.mark_succeeded(job_id, summary)
+
+        elif job.job_type == "quality":
+            service.set_progress(job_id, "Running quality checks")
+            payload = execute_quality_for_user(
+                job.user_id,
+                file_path,
+                checks=params.get("checks"),
+            )
+            service.add_artifact(
+                job_id,
+                name="quality_results",
+                kind="results_json",
+                uri=payload["results_file"],
+                media_type="application/json",
+            )
+            service.add_artifact(
+                job_id,
+                name="quality_cleaned",
+                kind="output_file",
+                uri=payload["cleaned_data_path"],
+            )
+            summary = {
+                "results_file": payload["results_file"],
+                "cleaned_data_path": payload["cleaned_data_path"],
+                "original_rows": payload["original_rows"],
+                "cleaned_rows": payload["cleaned_rows"],
+            }
+            service.mark_succeeded(job_id, summary)
+
+        elif job.job_type == "ml_split":
+            service.set_progress(job_id, "Splitting train/test")
+            payload = execute_ml_split_for_user(
+                job.user_id,
+                file_path,
+                target_column=params["target_column"],
+                test_size=float(params.get("test_size", 0.2)),
+                random_state=int(params.get("random_state", 42)),
+                stratify=bool(params.get("stratify", True)),
+                job_id=job_id,
+            )
+            service.add_artifact(job_id, name="train_split", kind="output_file", uri=payload["train_path"])
+            service.add_artifact(job_id, name="test_split", kind="output_file", uri=payload["test_path"])
+            service.mark_succeeded(job_id, payload)
+
+        elif job.job_type == "ml_train":
+            service.set_progress(job_id, "Training model")
+            max_rows = params.get("max_rows")
+            if max_rows is not None:
+                max_rows = int(max_rows)
+            logger.info(
+                "ml_train job %s tracking_uri=%s file=%s target=%s",
+                job_id,
+                get_tracking_uri(),
+                params.get("file_path"),
+                params.get("target_column"),
+            )
+            payload = execute_ml_train_for_user(
+                job.user_id,
+                target_column=params["target_column"],
+                recipe=params["recipe"],
+                file_path=params.get("file_path"),
+                train_path=params.get("train_path"),
+                test_path=params.get("test_path"),
+                test_size=float(params.get("test_size", 0.2)),
+                random_state=int(params.get("random_state", 42)),
+                max_rows=max_rows,
+                experiment_name=params.get("experiment_name"),
+            )
+            service.add_artifact(
+                job_id,
+                name="metrics",
+                kind="results_json",
+                uri=payload["metrics_file"],
+                media_type="application/json",
+            )
+            service.add_artifact(
+                job_id,
+                name="mlflow_model",
+                kind="mlflow_model_uri",
+                uri=payload["model_uri"],
+            )
+            summary = {
+                "recipe": payload["recipe"],
+                "mlflow_run_id": payload["mlflow_run_id"],
+                "mlflow_experiment_id": payload.get("mlflow_experiment_id"),
+                "model_uri": payload["model_uri"],
+                "mlflow_ui_run_url": payload.get("mlflow_ui_run_url"),
+                "mlflow_ui_experiments_url": payload.get("mlflow_ui_experiments_url"),
+                "metrics": payload["metrics"],
+                "target_column": payload["target_column"],
+                "feature_columns": payload.get("feature_columns"),
+                "mlflow_experiment_name": payload.get("mlflow_experiment_name"),
+                "mlflow_experiment_id": payload.get("mlflow_experiment_id"),
+            }
+            service.mark_succeeded(job_id, summary)
+
+        elif job.job_type == "ml_experiment":
+            service.set_progress(job_id, "Running experiment")
+            recipes = params.get("recipes") or list_recipe_names()
+            max_rows = params.get("max_rows")
+            if max_rows is not None:
+                max_rows = int(max_rows)
+            payload = execute_ml_experiment_for_user(
+                job.user_id,
+                target_column=params["target_column"],
+                recipes=recipes,
+                file_path=params.get("file_path"),
+                train_path=params.get("train_path"),
+                test_path=params.get("test_path"),
+                test_size=float(params.get("test_size", 0.2)),
+                random_state=int(params.get("random_state", 42)),
+                max_rows=max_rows,
+                experiment_name=params.get("experiment_name"),
+            )
+            service.add_artifact(
+                job_id,
+                name="leaderboard",
+                kind="results_json",
+                uri=payload["leaderboard_file"],
+                media_type="application/json",
+            )
+            service.add_artifact(
+                job_id,
+                name="best_model",
+                kind="mlflow_model_uri",
+                uri=payload["best_model_uri"],
+            )
+            best_row = next(
+                (r for r in payload.get("leaderboard", []) if r.get("mlflow_run_id") == payload["best_mlflow_run_id"]),
+                {},
+            )
+            summary = {
+                "best_recipe": payload["best_recipe"],
+                "best_mlflow_run_id": payload["best_mlflow_run_id"],
+                "best_model_uri": payload["best_model_uri"],
+                "model_uri": payload["best_model_uri"],
+                "mlflow_ui_run_url": best_row.get("mlflow_ui_run_url"),
+                "mlflow_ui_experiments_url": payload.get("mlflow_ui_experiments_url") or get_experiments_url(),
+                "mlflow_experiment_name": payload.get("mlflow_experiment_name"),
+                "mlflow_experiment_id": payload.get("mlflow_experiment_id"),
+                "best_metrics": payload["best_metrics"],
+                "recipe_count": len(recipes),
+                "leaderboard_preview": [
+                    {
+                        "recipe": row.get("recipe"),
+                        "metrics": row.get("metrics"),
+                        "mlflow_run_id": row.get("mlflow_run_id"),
+                        "mlflow_ui_run_url": row.get("mlflow_ui_run_url"),
+                    }
+                    for row in payload.get("leaderboard", [])
+                ],
+            }
+            service.mark_succeeded(job_id, summary)
+
+    except Exception as exc:
+        logger.exception("Job %s failed", job_id)
+        try:
+            service.mark_failed(job_id, str(exc))
+        except Exception:
+            logger.exception("Could not mark job %s as failed", job_id)
+    finally:
+        db.close()

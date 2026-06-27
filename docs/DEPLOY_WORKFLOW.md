@@ -40,10 +40,10 @@ kubectl -n datakru-prod set image deployment/datakru-app datakru-app=${REGISTRY}
 kubectl -n datakru-prod rollout status deployment/datakru-app
 ```
 
-Verify the new HTML (should include `enterprise tax` / `dk-hero`, not `AI-Powered Platform`):
+Verify the new HTML (should include the current hero line / `dk-hero`, not `AI-Powered Platform`):
 
 ```bash
-curl -fsS https://datakru.com/ | grep -E 'enterprise tax|AI-Powered' | head
+curl -fsS https://datakru.com/ | grep -E 'Give every builder|AI-Powered' | head
 ```
 
 ## 3. Build the Docker images (reproducible)

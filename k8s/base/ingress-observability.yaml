@@ -12,12 +12,14 @@ metadata:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
 spec:
   tls:
     - hosts:
         - metabase.datakru.com
         - marquez.datakru.com
         - api.marquez.datakru.com
+        - mlflow.datakru.com
       secretName: observability-tls
   rules:
     - host: metabase.datakru.com
@@ -48,5 +50,15 @@ spec:
             backend:
               service:
                 name: marquez
+                port:
+                  number: 5000
+    - host: mlflow.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow-service
                 port:
                   number: 5000

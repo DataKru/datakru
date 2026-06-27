@@ -1,0 +1,156 @@
+{% extends "tools/base.html" %}
+
+{% block title %}ML Studio{% endblock %}
+{% block page_title %}ML Studio{% endblock %}
+{% block page_description %}
+Train tabular models on your workspace files, track runs in MLflow, and score new rows with batch predict.
+{% endblock %}
+
+{% block page_actions %}
+<a href="/tools/mlflow" id="mlflow-experiments-link" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
+    <i class="fas fa-external-link-alt me-1"></i>MLflow experiments
+</a>
+<a href="/tools/jobs" class="btn btn-outline-secondary btn-sm"><i class="fas fa-tasks me-1"></i>Job runs</a>
+<a href="/tools/ingestion" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i>Ingestion</a>
+{% endblock %}
+
+{% block content %}
+<div id="mlflow-ui-banner" class="alert alert-info border small mb-4" role="status">
+    <strong>MLflow UI</strong> is not inside DataKru — it runs as a separate app. Loading…
+</div>
+
+<div class="alert alert-light border small mb-4">
+    <strong>Workflow:</strong>
+    <a href="/tools/ingestion">Upload data</a> →
+    optional <a href="/tools/quality">quality</a> →
+    <strong>Train</strong> below →
+    copy <code>model_uri</code> from <a href="/tools/jobs">Job runs</a> →
+    <strong>Predict</strong>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-flask text-primary me-2"></i>Train</h5>
+                <p class="text-muted small mb-3">Runs in the background. Metrics and <code>model_uri</code> appear in Job runs when finished.</p>
+
+                <div class="mb-2">
+                    <label for="ml-train-file-select" class="form-label">Data file</label>
+                    <select id="ml-train-file-select" class="form-select form-select-sm">
+                        <option value="">Loading files…</option>
+                    </select>
+                    <input type="text" id="ml-train-file" class="form-control form-control-sm mt-2 font-monospace" placeholder="uploads/user_1/data.csv">
+                </div>
+                <div class="mb-2">
+                    <label for="ml-train-experiment" class="form-label">MLflow experiment name</label>
+                    <input type="text" id="ml-train-experiment" class="form-control form-control-sm font-monospace"
+                           list="ml-train-experiment-list" placeholder="datakru_tabular" autocomplete="off">
+                    <datalist id="ml-train-experiment-list"></datalist>
+                    <p id="ml-train-experiment-hint" class="form-text small mb-0">
+                        New names are created in MLflow on first train. Default comes from <code>MLFLOW_EXPERIMENT_NAME</code> in <code>.env</code>.
+                    </p>
+                </div>
+                <div class="mb-2">
+                    <label for="ml-train-target" class="form-label">Target column</label>
+                    <input type="text" id="ml-train-target" class="form-control form-control-sm" list="ml-train-target-columns" placeholder="Pick from your file’s columns" autocomplete="off">
+                    <datalist id="ml-train-target-columns"></datalist>
+                    <p id="ml-train-columns-hint" class="form-text small mb-0">Select a file to load column names (must match the CSV header exactly).</p>
+                </div>
+                <div class="mb-2">
+                    <label for="ml-train-mode" class="form-label">Job type</label>
+                    <select id="ml-train-mode" class="form-select form-select-sm">
+                        <option value="ml_train">Train — single recipe</option>
+                        <option value="ml_experiment">Experiment — compare recipes</option>
+                        <option value="ml_split">Split — train/test CSVs only</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="ml-train-recipe-row">
+                    <label for="ml-train-recipe" class="form-label">Recipe</label>
+                    <select id="ml-train-recipe" class="form-select form-select-sm"></select>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <button type="button" id="ml-quick-test-btn" class="btn btn-outline-info btn-sm" title="Tiny built-in CSV — fast end-to-end check">
+                        <i class="fas fa-vial me-1"></i>Quick test (sample CSV)
+                    </button>
+                    <button type="button" id="ml-train-btn" class="btn btn-primary">
+                        <i class="fas fa-rocket me-2"></i>Start training job
+                    </button>
+                    <a href="/tools/mlflow" id="mlflow-experiments-link-train" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+                        MLflow experiments
+                    </a>
+                </div>
+                <p class="form-text small mb-0 mt-2">
+                    Start <code>bash scripts/run_mlflow_ui.sh</code> in another terminal if the experiments page does not load.
+                </p>
+                <pre id="ml-train-output" class="border rounded p-2 small mt-3 mb-0 text-body-secondary bg-body-tertiary" style="white-space: pre-wrap; min-height: 4rem;">Ready. Use Quick test or pick your file, target column, and recipe — then Start training job.</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-bolt text-primary me-2"></i>Predict</h5>
+                <p class="text-muted small">
+                    Batch scoring via MLflow pyfunc. Use <strong>Use last trained model</strong> after a successful train job, or set
+                    <code>MLFLOW_PREDICT_MODEL_URI</code> in server env.
+                </p>
+                <div id="ml-status-line" class="small mb-2 text-muted">Checking MLflow config…</div>
+                <div id="ml-last-model-line" class="small mb-3"></div>
+
+                <div class="mb-2 d-flex flex-wrap gap-2">
+                    <button type="button" id="ml-use-last-model-btn" class="btn btn-outline-primary btn-sm">
+                        Use last trained model
+                    </button>
+                </div>
+
+                <div class="mb-3">
+                    <label for="ml-model-uri" class="form-label">Model URI</label>
+                    <input type="text" id="ml-model-uri" class="form-control form-control-sm font-monospace"
+                           placeholder="runs:/…/model">
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <label for="ml-instances" class="form-label mb-0">Instances (JSON array of feature rows)</label>
+                        <button type="button" id="ml-fill-predict-json-btn" class="btn btn-outline-secondary btn-sm">
+                            Fill from train file
+                        </button>
+                    </div>
+                    <p class="form-text small">Use feature columns only (no <code>USER_ID</code>, no target). Train first, then fill or use last model.</p>
+                    <textarea id="ml-instances" class="form-control font-monospace" rows="6" spellcheck="false">[]</textarea>
+                </div>
+
+                <button type="button" id="ml-predict-btn" class="btn btn-primary">
+                    <i class="fas fa-play me-2"></i>Run predict
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card tool-card">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="card-title mb-0"><i class="fas fa-code text-secondary me-2"></i>Predict response</h5>
+                </div>
+                <pre id="ml-predict-output" class="border rounded p-3 small mb-0 text-body-secondary bg-body-tertiary" style="min-height: 8rem; white-space: pre-wrap;">Run predict to see results (predictions array + model_uri).</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card tool-card border-0 bg-transparent">
+            <div class="card-body px-0 pt-0">
+                <h6 class="text-muted small text-uppercase">Recipes (from config)</h6>
+                <p class="small text-muted mb-0" id="ml-recipes-list">Loading…</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/ml_studio_ui.js"></script>
+{% endblock %}

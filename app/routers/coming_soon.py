@@ -59,11 +59,8 @@ async def contact_page(request: Request):
 
 @router.get("/docs")
 async def docs_page(request: Request):
-    """Documentation - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Documentation"
-    })
+    """Documentation hub"""
+    return templates.TemplateResponse("pages/docs.html", {"request": request})
 
 @router.get("/guides")
 async def guides_page(request: Request):
@@ -96,19 +93,13 @@ async def support_page(request: Request):
 
 @router.get("/privacy")
 async def privacy_page(request: Request):
-    """Privacy Policy - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Privacy Policy"
-    })
+    """Privacy Policy"""
+    return templates.TemplateResponse("pages/privacy.html", {"request": request})
 
 @router.get("/terms")
 async def terms_page(request: Request):
-    """Terms of Service - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Terms of Service"
-    })
+    """Terms of Service"""
+    return templates.TemplateResponse("pages/terms.html", {"request": request})
 
 @router.get("/cookies")
 async def cookies_page(request: Request):

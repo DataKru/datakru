@@ -64,6 +64,8 @@ logs/
 # Uploads (for development)
 uploads/
 output/
+mlruns/
+mlartifacts/
 
 # Beta signups (user emails - do not commit)
 data/
@@ -74,4 +76,5 @@ data/
 # Decap CMS admin is source-controlled at /admin
 
 # OAuth proxy (npm install locally only; image uses Dockerfile)
-oauth-proxy/node_modules/
+oauth-proxy/node_modules/tests/*.sqlite
+static/reports/

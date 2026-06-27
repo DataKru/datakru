@@ -1,0 +1,125 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Job runs{% endblock %}
+{% block page_title %}Job runs{% endblock %}
+{% block page_description %}
+Start pipeline, quality, or ML jobs; track status and artifacts in one place.
+{% endblock %}
+
+{% block page_actions %}
+<a href="/tools/mlflow" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm" id="jobs-mlflow-link">
+    <i class="fas fa-external-link-alt me-1"></i>MLflow experiments
+</a>
+<a href="/tools/ml" class="btn btn-outline-secondary btn-sm">ML Studio</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-play-circle text-primary me-2"></i>Start a job
+                </h5>
+                <p class="text-muted small mb-3">Jobs run in the background. You can keep working while they finish.</p>
+
+                <div class="mb-3">
+                    <label for="jobs-file-select" class="form-label">Data file</label>
+                    <select id="jobs-file-select" class="form-select">
+                        <option value="">Loading files…</option>
+                    </select>
+                    <div class="form-text">Or paste a path (e.g. uploads/myfile.csv)</div>
+                    <input type="text" id="jobs-file-path" class="form-control form-control-sm mt-2" placeholder="uploads/example.csv">
+                </div>
+
+                <div class="mb-3">
+                    <label for="jobs-type-select" class="form-label">Job type</label>
+                    <select id="jobs-type-select" class="form-select">
+                        <option value="quality">Data quality</option>
+                        <option value="pipeline">Full pipeline</option>
+                        <option value="ml_split">ML train/test split</option>
+                        <option value="ml_train">ML train (single recipe)</option>
+                        <option value="ml_experiment">ML experiment (compare recipes)</option>
+                    </select>
+                </div>
+
+                <div id="jobs-ml-fields" class="border rounded p-3 mb-3 bg-light" style="display: none;">
+                    <div class="mb-2">
+                        <label for="jobs-target-column" class="form-label">Target column</label>
+                        <input type="text" id="jobs-target-column" class="form-control form-control-sm" placeholder="label">
+                    </div>
+                    <div class="mb-2" id="jobs-recipe-row">
+                        <label for="jobs-recipe-select" class="form-label">Recipe</label>
+                        <select id="jobs-recipe-select" class="form-select form-select-sm">
+                            <option value="">Loading recipes…</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" id="jobs-start-btn" class="btn btn-primary">
+                    <i class="fas fa-rocket me-2"></i>Start job
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list-ul text-secondary me-2"></i>Recent runs
+                    </h5>
+                    <button type="button" id="jobs-refresh-btn" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-sync-alt me-1"></i>Refresh
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="jobs-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Started</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobs-table-body">
+                            <tr><td colspan="4" class="text-muted text-center py-4">Loading…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card tool-card" id="jobs-detail-card" style="display: none;">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h5 class="card-title mb-1">Run details</h5>
+                        <p class="text-muted small mb-0 font-monospace" id="jobs-detail-id"></p>
+                    </div>
+                    <span id="jobs-detail-status-badge" class="badge bg-secondary">—</span>
+                </div>
+                <p id="jobs-detail-progress" class="small text-muted mb-2"></p>
+                <div id="jobs-detail-mlflow" class="mb-3" style="display: none;"></div>
+                <p id="jobs-detail-error" class="small text-danger mb-3" style="display: none;"></p>
+
+                <h6 class="text-muted small text-uppercase">Logs</h6>
+                <pre id="jobs-detail-logs" class="bg-light border rounded p-3 small mb-3" style="max-height: 160px; overflow: auto;">—</pre>
+
+                <h6 class="text-muted small text-uppercase">Artifacts</h6>
+                <ul id="jobs-detail-artifacts" class="list-unstyled small mb-0"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/jobs_ui.js"></script>
+{% endblock %}

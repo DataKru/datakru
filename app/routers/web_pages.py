@@ -207,6 +207,48 @@ async def testing_page(request: Request, db: Session = Depends(get_db)):
         {"request": request, "user": user_or_redirect, "title": "Testing Platform"}
     )
 
+@router.get("/jobs", response_class=HTMLResponse)
+@router.head("/jobs")
+async def jobs_page(request: Request, db: Session = Depends(get_db)):
+    """Unified job runs UI (pipeline / quality via /api/jobs)."""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+
+    return templates.TemplateResponse(
+        "tools/jobs.html",
+        {"request": request, "user": user_or_redirect, "title": "Job runs"},
+    )
+
+
+@router.get("/ml", response_class=HTMLResponse)
+@router.head("/ml")
+async def ml_page(request: Request, db: Session = Depends(get_db)):
+    """ML Studio — train, predict, links to MLflow Tracking UI."""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+
+    return templates.TemplateResponse(
+        "tools/ml.html",
+        {"request": request, "user": user_or_redirect, "title": "ML Studio"},
+    )
+
+
+@router.get("/mlflow")
+async def mlflow_ui_redirect():
+    """Same MLflow experiments view as the Tracking UI (local default)."""
+    from app.services.mlflow_config import get_experiments_url
+
+    return RedirectResponse(url=get_experiments_url(), status_code=302)
+
+
 @router.get("/visualization")
 async def visualization_redirect(request: Request, db: Session = Depends(get_db)):
     """Redirect to Metabase using the existing cookie-based session.

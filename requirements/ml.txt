@@ -1,0 +1,4 @@
+# MLOps — floors match platform/toolchain.yaml
+scikit-learn>=1.3.0
+# Pin to MLflow tracking server image (docker/mlflow + k8s datakru-mlflow tag).
+mlflow==3.2.0

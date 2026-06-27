@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-server-config
+  labels:
+    app: mysql
+data:
+  bind.cnf: |
+    [mysqld]
+    bind-address=0.0.0.0

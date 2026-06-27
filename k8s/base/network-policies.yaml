@@ -1,0 +1,50 @@
+# Egress NetworkPolicies for the ML stack.
+#
+# The cluster enforces a namespace-wide `default-deny-egress` (podSelector: {}),
+# so every pod can only egress where an explicit allow policy permits it.
+# DNS is already allowed for all pods via `allow-dns-egress`, and the app can
+# already reach MySQL via `allow-datakru-internal-db`. These two policies open
+# the remaining required paths for MLflow:
+#   1. MLflow (app=mlflow) -> MySQL (app=mysql):3306  (backend store)
+#   2. App   (app=datakru-app) -> MLflow (app=mlflow):5000 (tracking server)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mlflow-db
+  labels:
+    app: mlflow
+spec:
+  podSelector:
+    matchLabels:
+      app: mlflow
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mysql
+      ports:
+        - port: 3306
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-mlflow
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mlflow
+      ports:
+        - port: 5000
+          protocol: TCP
