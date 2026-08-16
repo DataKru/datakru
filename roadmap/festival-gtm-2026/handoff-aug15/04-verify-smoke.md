@@ -9,7 +9,9 @@ curl -fsS https://datakru.com/voice-api/status; echo
 Browser:
 - https://datakru.com/tools — six tools, not Platform copy
 - https://datakru.com/docs — no `roadmap/*.md` paths
-- https://datakru.com/auth/dashboard — Disha panel + greeting
+- https://datakru.com/auth/dashboard — Welcome → **Disha** (Text/Voice) → First 15 minutes
+- Click **Voice** or **Play greeting** → hear static WAV (no Sarvam bill)
+- `curl -fsS -o /dev/null -w "%{http_code}\n" https://datakru.com/static/voice/disha/hello_en.wav` → 200
 - Register throwaway → welcome mail from **DataKru Team**
 
 Test welcome from server:

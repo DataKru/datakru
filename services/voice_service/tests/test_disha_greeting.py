@@ -17,7 +17,7 @@ class DishaGreetingTests(unittest.TestCase):
 
     def test_tts_not_configured_without_key(self):
         status = get_tts_status()
-        self.assertIn(status["status"], ("not_configured", "disabled", "sarvam"))
+        self.assertIn(status["status"], ("not_configured", "disabled", "sarvam", "static"))
 
 
 if __name__ == "__main__":

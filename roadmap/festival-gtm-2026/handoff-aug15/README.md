@@ -45,11 +45,19 @@ Professional welcome email (**DataKru Team** + logo + Cursor-style HTML) was wri
 ## Deferred / fix later
 
 ### Product / eng
-- [ ] Optional Sarvam STT (mic) — ASR still fail-soft / off
+- [ ] Optional Sarvam STT (mic) — ASR may still be off
 - [ ] Turnstile captcha (rate limits ship without it)
 - [ ] Confirm CSP / Metabase embeds after headers tighten
 - [ ] Authenticate `datakru.com` in Brevo (stop `*.brevosend.com` From)
+- [ ] Regenerate static Disha pack with Sarvam (`python scripts/generate_disha_voice_pack.py`) if macOS-say pack sounds too synthetic
+- [ ] MySQL `voice_events` analytics table (after hybrid UI ships)
 - [ ] Post–Aug 15: festival demand forecast E2E for Ganesh (out of Aug 15 scope)
+
+### Hybrid voice (implemented in code — redeploy app + voice)
+- Static pack: `static/voice/disha/`
+- Disk cache: `VOICE_CACHE_DIR` / `data/voice_cache`
+- Dashboard: Welcome → Disha (Text/Voice) → First 15 minutes
+- No vector DB yet — see `docs/ops/SARVAM_VOICE.md`
 
 ### Founder ops (from `02-you-vs-me.md` “You”)
 - [ ] UptimeRobot on `https://datakru.com/health`

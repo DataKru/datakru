@@ -1,3 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: voice-cache-pvc
+  labels:
+    app: datakru-voice-service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: local-path
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,7 +48,9 @@ spec:
             - name: SARVAM_TTS_MODEL
               value: "bulbul:v3"
             - name: SARVAM_TTS_SPEAKER
-              value: "shubh"
+              value: "ritu"
+            - name: VOICE_CACHE_DIR
+              value: "/app/data/voice_cache"
             - name: SARVAM_STT_MODEL
               value: "saaras:v3"
             - name: SARVAM_API_KEY
@@ -51,6 +67,9 @@ spec:
           ports:
             - containerPort: 8001
               name: http
+          volumeMounts:
+            - name: voice-cache
+              mountPath: /app/data/voice_cache
           livenessProbe:
             httpGet:
               path: /health
@@ -74,6 +93,10 @@ spec:
             limits:
               memory: "1Gi"
               cpu: "1000m"
+      volumes:
+        - name: voice-cache
+          persistentVolumeClaim:
+            claimName: voice-cache-pvc
 ---
 apiVersion: v1
 kind: Service

@@ -13,4 +13,5 @@
 - [x] Prod deploy app + voice (`release-20260814-3685ebd`)
 - [x] Sarvam secret + SMTP secret on cluster
 - [x] Welcome email sends (`SENT` verified)
-- [ ] Redeploy app with **professional HTML welcome** (logo + DataKru Team) — code ready, verify inbox after next build
+- [ ] Redeploy app with **professional HTML welcome** + **hybrid Disha UI** + `static/voice/disha/` pack
+- [ ] Redeploy voice service with cache/static greeting API changes

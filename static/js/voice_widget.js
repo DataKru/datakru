@@ -6,6 +6,7 @@
         return document.getElementById(id);
     }
 
+    const shell = $("dk-disha");
     const stateEl = $("voice-status-text");
     const transcriptEl = $("voice-transcript");
     const responseEl = $("voice-response");
@@ -13,9 +14,14 @@
     const startBtn = $("voice-start-btn");
     const stopBtn = $("voice-stop-btn");
     const confirmBtn = $("voice-confirm-btn");
+    const playGreetingBtn = $("voice-play-greeting-btn");
     const languageEl = $("voice-language");
+    const speakerEl = $("voice-speaker");
+    const modeTextBtn = $("disha-mode-text");
+    const modeVoiceBtn = $("disha-mode-voice");
+    const statusPill = $("disha-status-pill");
 
-    if (!stateEl || !transcriptEl || !responseEl || !sendBtn) {
+    if (!stateEl || !transcriptEl || !responseEl || !sendBtn || !shell) {
         return;
     }
 
@@ -25,35 +31,80 @@
     let ttsEnabled = false;
     let asrEnabled = false;
     let currentAudio = null;
+    let mode = "text";
+    let greetingPayload = null;
+    let staticVoiceBase = "/static/voice/disha";
 
     function setState(message, variant) {
         stateEl.textContent = message;
-        stateEl.className = "small mb-0 " + (variant || "text-muted");
+        stateEl.className = "dk-disha-hint" + (variant ? " " + variant : "");
+    }
+
+    function setPill(label, live) {
+        if (!statusPill) return;
+        statusPill.textContent = label;
+        statusPill.className = "dk-disha-status-pill" + (live ? " is-live" : "");
     }
 
     function stopAudio() {
         if (currentAudio) {
             try {
                 currentAudio.pause();
+                if (currentAudio.src && currentAudio.src.indexOf("blob:") === 0) {
+                    URL.revokeObjectURL(currentAudio.src);
+                }
             } catch (e) {}
             currentAudio = null;
         }
     }
 
-    function playBase64Audio(b64, contentType) {
-        if (!b64) return;
+    function playUrl(url) {
+        if (!url || mode !== "voice") return Promise.resolve(false);
         stopAudio();
-        try {
-            const mime = contentType || "audio/wav";
-            currentAudio = new Audio("data:" + mime + ";base64," + b64);
-            currentAudio.play().catch(function () {
-                /* autoplay blocked — text still shown */
+        currentAudio = new Audio(url);
+        setPill("Speaking", true);
+        return currentAudio
+            .play()
+            .then(function () {
+                currentAudio.onended = function () {
+                    setPill("Voice", true);
+                };
+                return true;
+            })
+            .catch(function () {
+                setState("Audio blocked — tap Play greeting again, or stay in Text mode.", "text-warning");
+                setPill("Voice", true);
+                return false;
             });
-        } catch (e) {}
+    }
+
+    function playBase64Audio(b64, contentType) {
+        if (!b64 || mode !== "voice") return Promise.resolve(false);
+        const mime = contentType || "audio/wav";
+        return playUrl("data:" + mime + ";base64," + b64);
+    }
+
+    function appendMessage(role, html) {
+        const div = document.createElement("div");
+        div.className = "dk-disha-msg " + (role === "user" ? "is-user" : "is-agent");
+        div.innerHTML = html;
+        responseEl.appendChild(div);
+        responseEl.scrollTop = responseEl.scrollHeight;
+    }
+
+    function clearChat() {
+        responseEl.innerHTML = "";
+    }
+
+    function helloUrlForLang() {
+        const lang = (languageEl.value || "en").toLowerCase();
+        const language = lang.indexOf("hi") === 0 ? "hi" : "en";
+        const speaker = speakerEl ? speakerEl.value || "ritu" : "ritu";
+        return staticVoiceBase + "/hello_" + language + "_" + speaker + ".wav";
     }
 
     async function speakText(text) {
-        if (!ttsEnabled || !text) return;
+        if (mode !== "voice" || !text) return;
         try {
             const response = await fetch(voiceServiceBaseUrl + "/tts", {
                 method: "POST",
@@ -61,55 +112,68 @@
                 credentials: "include",
                 body: JSON.stringify({
                     text: text,
-                    language_hint: languageEl.value || null
+                    language_hint: languageEl.value || null,
+                    speaker: speakerEl ? speakerEl.value || "ritu" : "ritu"
                 })
             });
             if (!response.ok) return;
             const blob = await response.blob();
-            stopAudio();
-            currentAudio = new Audio(URL.createObjectURL(blob));
-            currentAudio.play().catch(function () {});
+            const url = URL.createObjectURL(blob);
+            await playUrl(url);
         } catch (e) {
-            /* fail soft — text UI remains */
+            /* fail soft */
         }
     }
 
-    function renderResult(result) {
+    function renderResult(result, userText) {
+        if (userText) {
+            appendMessage("user", escapeHtml(userText));
+        }
         pendingTranscript = result.transcript || transcriptEl.value.trim();
-        const lines = [];
-        lines.push("<strong>" + (result.intent || "disha") + "</strong>: " + result.message);
+        let body = "<strong>" + escapeHtml(result.intent || "disha") + "</strong>: " + escapeHtml(result.message || "");
+        if (result.data) {
+            if (result.data.results_file) {
+                body += "<br>Results: <code>" + escapeHtml(result.data.results_file) + "</code>";
+            }
+            if (result.data.output_file) {
+                body += "<br>Output: <code>" + escapeHtml(result.data.output_file) + "</code>";
+            }
+            if (result.data.download_path) {
+                body += "<br>Download: <code>" + escapeHtml(result.data.download_path) + "</code>";
+            }
+            if (result.data.embed_url) {
+                body +=
+                    '<br><a href="' +
+                    escapeAttr(result.data.embed_url) +
+                    '" target="_blank" rel="noopener">Open dashboard</a>';
+            }
+            if (result.data.examples) {
+                body += "<br>Examples: " + escapeHtml(result.data.examples.join(" | "));
+            }
+        }
+        appendMessage("agent", body);
+
         if (result.requires_confirmation) {
             confirmBtn.classList.remove("d-none");
         } else {
             confirmBtn.classList.add("d-none");
         }
 
-        if (result.data) {
-            if (result.data.results_file) {
-                lines.push("Results file: <code>" + result.data.results_file + "</code>");
-            }
-            if (result.data.output_file) {
-                lines.push("Output file: <code>" + result.data.output_file + "</code>");
-            }
-            if (result.data.download_path) {
-                lines.push("Download path: <code>" + result.data.download_path + "</code>");
-            }
-            if (result.data.embed_url) {
-                lines.push('<a href="' + result.data.embed_url + '" target="_blank" rel="noopener">Open dashboard</a>');
-            }
-            if (result.data.examples) {
-                lines.push("Examples: " + result.data.examples.join(" | "));
-            }
-        }
-
-        responseEl.innerHTML = lines.map(function (line) {
-            return '<div class="mb-1">' + line + "</div>";
-        }).join("");
-        responseEl.classList.remove("d-none");
-
-        if (result.message) {
+        if (mode === "voice" && result.message) {
             speakText(result.message);
         }
+    }
+
+    function escapeHtml(s) {
+        return String(s || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(s) {
+        return escapeHtml(s).replace(/'/g, "&#39;");
     }
 
     async function sendTranscript(confirm) {
@@ -119,7 +183,7 @@
             return;
         }
 
-        setState("Sending command...", "text-primary");
+        setState("Sending…", "text-primary");
         sendBtn.disabled = true;
         confirmBtn.disabled = true;
 
@@ -138,8 +202,9 @@
             if (!response.ok) {
                 throw new Error(payload.detail || payload.message || "Voice request failed");
             }
-            setState("Command processed.", payload.ok ? "text-success" : "text-warning");
-            renderResult(payload);
+            setState(payload.ok ? "Done." : "Needs attention.", payload.ok ? "text-success" : "text-warning");
+            renderResult(payload, confirm ? null : text);
+            if (!confirm) transcriptEl.value = "";
         } catch (error) {
             setState(error.message, "text-danger");
         } finally {
@@ -149,7 +214,8 @@
     }
 
     async function sendAudio(blob) {
-        setState("Uploading audio...", "text-primary");
+        setState("Uploading audio…", "text-primary");
+        setPill("Listening", true);
         const formData = new FormData();
         formData.append("file", blob, "voice-input.webm");
         if (languageEl.value) {
@@ -167,20 +233,26 @@
                 throw new Error(payload.detail || payload.message || "Audio request failed");
             }
             transcriptEl.value = payload.transcript || transcriptEl.value;
-            setState("Audio transcribed and processed.", payload.ok ? "text-success" : "text-warning");
-            renderResult(payload);
+            setState("Heard you.", payload.ok ? "text-success" : "text-warning");
+            renderResult(payload, payload.transcript || "");
+            transcriptEl.value = "";
         } catch (error) {
-            setState(error.message + " You can still type a command.", "text-danger");
+            setState(error.message + " You can still type.", "text-danger");
+        } finally {
+            setPill("Voice", true);
         }
     }
 
     async function startRecording() {
+        if (mode !== "voice") {
+            setMode("voice");
+        }
         if (!asrEnabled) {
-            setState("Microphone transcription is off right now. Type a command for Disha instead.", "text-warning");
+            setState("Mic transcription is off. Type a command, or use Play greeting for voice.", "text-warning");
             return;
         }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            setState("Browser recording is not supported here. Use the text command box instead.", "text-danger");
+            setState("Recording not supported here. Use text.", "text-danger");
             return;
         }
 
@@ -189,9 +261,7 @@
             recorder = new MediaRecorder(stream);
             chunks = [];
             recorder.ondataavailable = function (event) {
-                if (event.data.size > 0) {
-                    chunks.push(event.data);
-                }
+                if (event.data.size > 0) chunks.push(event.data);
             };
             recorder.onstop = async function () {
                 const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
@@ -203,7 +273,8 @@
             recorder.start();
             startBtn.disabled = true;
             stopBtn.disabled = false;
-            setState("Listening...", "text-primary");
+            setState("Listening…", "text-primary");
+            setPill("Listening", true);
         } catch (error) {
             setState("Microphone access failed: " + error.message, "text-danger");
         }
@@ -214,23 +285,76 @@
             recorder.stop();
             startBtn.disabled = false;
             stopBtn.disabled = true;
-            setState("Transcribing audio...", "text-primary");
+            setState("Transcribing…", "text-primary");
         }
     }
 
-    async function greetOnLoad() {
+    async function playGreeting() {
+        if (mode !== "voice") setMode("voice");
+        const url =
+            (greetingPayload && greetingPayload.audio_url) ||
+            helloUrlForLang();
+        if (greetingPayload && greetingPayload.audio_base64) {
+            await playBase64Audio(greetingPayload.audio_base64, greetingPayload.audio_content_type);
+            return;
+        }
+        const ok = await playUrl(url);
+        if (ok) setState("Playing greeting (static pack — free).", "text-muted");
+    }
+
+    function setMode(next) {
+        mode = next === "voice" ? "voice" : "text";
+        shell.setAttribute("data-mode", mode);
+        if (modeTextBtn) modeTextBtn.classList.toggle("is-active", mode === "text");
+        if (modeVoiceBtn) modeVoiceBtn.classList.toggle("is-active", mode === "voice");
+        try {
+            sessionStorage.setItem("dk-disha-mode", mode);
+        } catch (e) {}
+
+        if (mode === "text") {
+            stopAudio();
+            setPill("Text", false);
+            setState("Text mode — type anytime. Switch to Voice to hear Disha.");
+        } else {
+            setPill("Voice", true);
+            setState(
+                asrEnabled
+                    ? "Voice on — Play greeting or use the mic. Side effects still need Confirm."
+                    : "Voice on — Play greeting to hear Disha. Mic STT may be off; typing still works."
+            );
+            // Gesture chain: switching to Voice can unlock playback
+            playGreeting();
+        }
+    }
+
+    async function loadGreeting() {
         try {
             const statusRes = await fetch(voiceServiceBaseUrl + "/status", { credentials: "include" });
             if (statusRes.ok) {
                 const status = await statusRes.json();
-                ttsEnabled = !!(status.tts_detail && status.tts_detail.enabled) || status.tts === "sarvam";
+                ttsEnabled =
+                    !!(status.tts_detail && status.tts_detail.enabled) ||
+                    status.tts === "sarvam" ||
+                    status.tts === "static";
                 asrEnabled = !!(status.asr && status.asr.enabled);
-                if (startBtn && !asrEnabled) {
-                    startBtn.title = "Speech-to-text is not enabled. Type a command instead.";
+                if (status.static_pack && status.static_pack.base_url) {
+                    staticVoiceBase = status.static_pack.base_url;
+                }
+                if (speakerEl && status.voice_options && status.voice_options.length) {
+                    const current = speakerEl.value;
+                    speakerEl.innerHTML = "";
+                    status.voice_options.forEach(function (voice) {
+                        const option = document.createElement("option");
+                        option.value = voice.id;
+                        option.textContent =
+                            voice.label + (voice.description ? " · " + voice.description : "");
+                        speakerEl.appendChild(option);
+                    });
+                    speakerEl.value = current || status.default_voice || "ritu";
                 }
             }
         } catch (e) {
-            /* status optional */
+            /* optional */
         }
 
         try {
@@ -241,21 +365,23 @@
                 body: JSON.stringify({
                     name: userDisplayName,
                     language_hint: languageEl.value || "en",
-                    speak: true
+                    speaker: speakerEl ? speakerEl.value || "ritu" : "ritu",
+                    speak: false
                 })
             });
-            if (!response.ok) return;
-            const data = await response.json();
-            if (data.message) {
-                responseEl.innerHTML = '<div class="mb-1"><strong>Disha</strong>: ' + data.message + "</div>";
-                responseEl.classList.remove("d-none");
-                setState(ttsEnabled && data.tts ? "Disha is ready (voice on)." : "Disha is ready (text).", "text-muted");
-            }
-            if (data.tts && data.audio_base64) {
-                playBase64Audio(data.audio_base64, data.audio_content_type);
+            if (!response.ok) throw new Error("greeting failed");
+            greetingPayload = await response.json();
+            clearChat();
+            if (greetingPayload.message) {
+                appendMessage("agent", "<strong>Disha</strong>: " + escapeHtml(greetingPayload.message));
             }
         } catch (e) {
-            setState("Idle. Type a command for Disha anytime.", "text-muted");
+            clearChat();
+            appendMessage(
+                "agent",
+                "<strong>Disha</strong>: Hello. I'm Disha — DataKru's data agent. Tell me what you need."
+            );
+            setState("Idle. Type a command anytime.", "text-muted");
         }
     }
 
@@ -267,6 +393,48 @@
     });
     if (startBtn) startBtn.addEventListener("click", startRecording);
     if (stopBtn) stopBtn.addEventListener("click", stopRecording);
+    if (playGreetingBtn) playGreetingBtn.addEventListener("click", playGreeting);
+    if (speakerEl) {
+        speakerEl.addEventListener("change", function () {
+            greetingPayload = null;
+            if (mode === "voice") {
+                setState("Voice changed to " + speakerEl.options[speakerEl.selectedIndex].text + ".");
+                playGreeting();
+            }
+        });
+    }
+    if (languageEl) {
+        languageEl.addEventListener("change", function () {
+            greetingPayload = null;
+            loadGreeting().then(function () {
+                if (mode === "voice") playGreeting();
+            });
+        });
+    }
+    if (modeTextBtn) {
+        modeTextBtn.addEventListener("click", function () {
+            setMode("text");
+        });
+    }
+    if (modeVoiceBtn) {
+        modeVoiceBtn.addEventListener("click", function () {
+            setMode("voice");
+        });
+    }
 
-    greetOnLoad();
+    transcriptEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendTranscript(false);
+        }
+    });
+
+    loadGreeting().then(function () {
+        let saved = null;
+        try {
+            saved = sessionStorage.getItem("dk-disha-mode");
+        } catch (e) {}
+        // Default text — do not autoplay
+        setMode(saved === "voice" ? "text" : "text");
+    });
 })();

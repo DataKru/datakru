@@ -78,3 +78,29 @@ spec:
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+---
+# Disha dynamic TTS / STT via Sarvam HTTPS. Static greeting playback does not
+# need this, but cache misses and microphone transcription do.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-voice-sarvam-egress
+  labels:
+    app: datakru-voice-service
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-voice-service
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - port: 443
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16

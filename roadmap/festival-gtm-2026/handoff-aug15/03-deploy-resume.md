@@ -39,6 +39,9 @@ kubectl -n datakru-prod rollout status deployment/datakru-app --timeout=300s
 ```bash
 # Mac: build/push datakru-voice-service with same GIT_TAG
 # Server:
+# First apply updated manifests (voice-cache-pvc + Sarvam HTTPS egress):
+kubectl apply -k k8s/overlays/prod
+
 kubectl -n datakru-prod set image deployment/datakru-voice-service \
   datakru-voice-service=iamaditya010/datakru-voice-service:${TAG}
 

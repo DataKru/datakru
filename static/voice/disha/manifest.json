@@ -1,0 +1,202 @@
+{
+  "default_speaker": "ritu",
+  "speakers": [
+    "ritu",
+    "priya",
+    "shubh"
+  ],
+  "files": {
+    "hello_en_ritu": {
+      "file": "hello_en_ritu.wav",
+      "speaker": "ritu",
+      "lang": "en",
+      "text": "Hello. I'm Disha \u2014 DataKru's data agent. Tell me what you need \u2014 quality checks, pipelines, or lineage \u2014 and I'll guide you.",
+      "source": "sarvam",
+      "bytes": 342496
+    },
+    "hello_hi_ritu": {
+      "file": "hello_hi_ritu.wav",
+      "speaker": "ritu",
+      "lang": "hi",
+      "text": "Namaste. Main Disha hoon \u2014 DataKru ki data agent. Batao kya chahiye \u2014 quality checks, pipelines, ya lineage \u2014 main guide karungi.",
+      "source": "sarvam",
+      "bytes": 459154
+    },
+    "help_en_ritu": {
+      "file": "help_en_ritu.wav",
+      "speaker": "ritu",
+      "lang": "en",
+      "text": "You can ask me to run data quality, run a pipeline, summarize EDA, look up lineage, or list dashboards. Use a path like uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 474208
+    },
+    "help_hi_ritu": {
+      "file": "help_hi_ritu.wav",
+      "speaker": "ritu",
+      "lang": "hi",
+      "text": "Aap mujhse data quality, pipeline, EDA summary, lineage, ya dashboards maang sakte ho. Path aise do: uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 410232
+    },
+    "confirm_en_ritu": {
+      "file": "confirm_en_ritu.wav",
+      "speaker": "ritu",
+      "lang": "en",
+      "text": "I am ready to continue. Review the transcript and confirm to run this action.",
+      "source": "sarvam",
+      "bytes": 199494
+    },
+    "confirm_hi_ritu": {
+      "file": "confirm_hi_ritu.wav",
+      "speaker": "ritu",
+      "lang": "hi",
+      "text": "Main ready hoon. Transcript check karke Confirm dabao \u2014 tabhi action chalega.",
+      "source": "sarvam",
+      "bytes": 229600
+    },
+    "success_en_ritu": {
+      "file": "success_en_ritu.wav",
+      "speaker": "ritu",
+      "lang": "en",
+      "text": "Done. The action completed successfully.",
+      "source": "sarvam",
+      "bytes": 109176
+    },
+    "success_hi_ritu": {
+      "file": "success_hi_ritu.wav",
+      "speaker": "ritu",
+      "lang": "hi",
+      "text": "Ho gaya. Action successfully complete ho gaya.",
+      "source": "sarvam",
+      "bytes": 139282
+    },
+    "hello_en_priya": {
+      "file": "hello_en_priya.wav",
+      "speaker": "priya",
+      "lang": "en",
+      "text": "Hello. I'm Disha \u2014 DataKru's data agent. Tell me what you need \u2014 quality checks, pipelines, or lineage \u2014 and I'll guide you.",
+      "source": "sarvam",
+      "bytes": 538182
+    },
+    "hello_hi_priya": {
+      "file": "hello_hi_priya.wav",
+      "speaker": "priya",
+      "lang": "hi",
+      "text": "Namaste. Main Disha hoon \u2014 DataKru ki data agent. Batao kya chahiye \u2014 quality checks, pipelines, ya lineage \u2014 main guide karungi.",
+      "source": "sarvam",
+      "bytes": 526892
+    },
+    "help_en_priya": {
+      "file": "help_en_priya.wav",
+      "speaker": "priya",
+      "lang": "en",
+      "text": "You can ask me to run data quality, run a pipeline, summarize EDA, look up lineage, or list dashboards. Use a path like uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 538182
+    },
+    "help_hi_priya": {
+      "file": "help_hi_priya.wav",
+      "speaker": "priya",
+      "lang": "hi",
+      "text": "Aap mujhse data quality, pipeline, EDA summary, lineage, ya dashboards maang sakte ho. Path aise do: uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 496786
+    },
+    "confirm_en_priya": {
+      "file": "confirm_en_priya.wav",
+      "speaker": "priya",
+      "lang": "en",
+      "text": "I am ready to continue. Review the transcript and confirm to run this action.",
+      "source": "sarvam",
+      "bytes": 274758
+    },
+    "confirm_hi_priya": {
+      "file": "confirm_hi_priya.wav",
+      "speaker": "priya",
+      "lang": "hi",
+      "text": "Main ready hoon. Transcript check karke Confirm dabao \u2014 tabhi action chalega.",
+      "source": "sarvam",
+      "bytes": 214546
+    },
+    "success_en_priya": {
+      "file": "success_en_priya.wav",
+      "speaker": "priya",
+      "lang": "en",
+      "text": "Done. The action completed successfully.",
+      "source": "sarvam",
+      "bytes": 154336
+    },
+    "success_hi_priya": {
+      "file": "success_hi_priya.wav",
+      "speaker": "priya",
+      "lang": "hi",
+      "text": "Ho gaya. Action successfully complete ho gaya.",
+      "source": "sarvam",
+      "bytes": 158098
+    },
+    "hello_en_shubh": {
+      "file": "hello_en_shubh.wav",
+      "speaker": "shubh",
+      "lang": "en",
+      "text": "Hello. I'm Disha \u2014 DataKru's data agent. Tell me what you need \u2014 quality checks, pipelines, or lineage \u2014 and I'll guide you.",
+      "source": "sarvam",
+      "bytes": 380128
+    },
+    "hello_hi_shubh": {
+      "file": "hello_hi_shubh.wav",
+      "speaker": "shubh",
+      "lang": "hi",
+      "text": "Namaste. Main Disha hoon \u2014 DataKru ki data agent. Batao kya chahiye \u2014 quality checks, pipelines, ya lineage \u2014 main guide karungi.",
+      "source": "sarvam",
+      "bytes": 425286
+    },
+    "help_en_shubh": {
+      "file": "help_en_shubh.wav",
+      "speaker": "shubh",
+      "lang": "en",
+      "text": "You can ask me to run data quality, run a pipeline, summarize EDA, look up lineage, or list dashboards. Use a path like uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 372600
+    },
+    "help_hi_shubh": {
+      "file": "help_hi_shubh.wav",
+      "speaker": "shubh",
+      "lang": "hi",
+      "text": "Aap mujhse data quality, pipeline, EDA summary, lineage, ya dashboards maang sakte ho. Path aise do: uploads/sample.csv.",
+      "source": "sarvam",
+      "bytes": 444102
+    },
+    "confirm_en_shubh": {
+      "file": "confirm_en_shubh.wav",
+      "speaker": "shubh",
+      "lang": "en",
+      "text": "I am ready to continue. Review the transcript and confirm to run this action.",
+      "source": "sarvam",
+      "bytes": 169388
+    },
+    "confirm_hi_shubh": {
+      "file": "confirm_hi_shubh.wav",
+      "speaker": "shubh",
+      "lang": "hi",
+      "text": "Main ready hoon. Transcript check karke Confirm dabao \u2014 tabhi action chalega.",
+      "source": "sarvam",
+      "bytes": 199494
+    },
+    "success_en_shubh": {
+      "file": "success_en_shubh.wav",
+      "speaker": "shubh",
+      "lang": "en",
+      "text": "Done. The action completed successfully.",
+      "source": "sarvam",
+      "bytes": 120466
+    },
+    "success_hi_shubh": {
+      "file": "success_hi_shubh.wav",
+      "speaker": "shubh",
+      "lang": "hi",
+      "text": "Ho gaya. Action successfully complete ho gaya.",
+      "source": "sarvam",
+      "bytes": 131756
+    }
+  }
+}

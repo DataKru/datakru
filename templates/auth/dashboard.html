@@ -218,6 +218,171 @@
             font-size: var(--dk-text-sm);
             color: var(--dk-fg-muted);
         }
+        /* Disha agent shell */
+        .dk-disha {
+            padding: 0;
+            overflow: hidden;
+            border-color: var(--dk-border-strong);
+        }
+        .dk-disha-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: var(--dk-space-6);
+            flex-wrap: wrap;
+            padding: var(--dk-space-8);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+            background: linear-gradient(180deg, var(--dk-bg-elevated) 0%, var(--dk-bg) 100%);
+        }
+        .dk-disha-identity {
+            display: flex;
+            gap: var(--dk-space-5);
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .dk-disha-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+            display: grid;
+            place-items: center;
+            font-family: var(--dk-font-display);
+            font-weight: 600;
+            font-size: 18px;
+            letter-spacing: -0.03em;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .dk-disha-avatar::after {
+            content: "";
+            position: absolute;
+            right: -2px;
+            bottom: -2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--dk-accent);
+            border: 2px solid var(--dk-bg-elevated);
+        }
+        .dk-disha-title {
+            margin: 0 0 4px;
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h3);
+            font-weight: 500;
+            letter-spacing: var(--dk-tracking-heading);
+        }
+        .dk-disha-sub {
+            margin: 0;
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
+            line-height: 1.5;
+            max-width: 42rem;
+        }
+        .dk-disha-controls {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: var(--dk-space-3);
+        }
+        .dk-disha-mode {
+            display: inline-flex;
+            padding: 3px;
+            border: 0.5px solid var(--dk-border-strong);
+            border-radius: var(--dk-radius-pill);
+            background: var(--dk-bg);
+            gap: 2px;
+        }
+        .dk-disha-mode button {
+            border: 0;
+            background: transparent;
+            color: var(--dk-fg-muted);
+            font-size: var(--dk-text-xs);
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: var(--dk-radius-pill);
+            cursor: pointer;
+            font-family: var(--dk-font-body);
+        }
+        .dk-disha-mode button.is-active {
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+        }
+        :root[data-theme="dark"] .dk-disha-mode button.is-active {
+            background: var(--dk-bone);
+            color: var(--dk-ink);
+        }
+        .dk-disha-status-pill {
+            font-family: var(--dk-font-mono);
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            padding: 4px 10px;
+            border-radius: var(--dk-radius-pill);
+            border: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-status-pill.is-live { color: var(--dk-accent); border-color: color-mix(in srgb, var(--dk-accent) 40%, transparent); }
+        .dk-disha-chat {
+            min-height: 220px;
+            max-height: 340px;
+            overflow-y: auto;
+            padding: var(--dk-space-6) var(--dk-space-8);
+            display: flex;
+            flex-direction: column;
+            gap: var(--dk-space-4);
+            background: var(--dk-bg);
+        }
+        .dk-disha-msg {
+            max-width: min(520px, 92%);
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: var(--dk-text-sm);
+            line-height: 1.55;
+        }
+        .dk-disha-msg.is-agent {
+            align-self: flex-start;
+            background: var(--dk-bg-elevated);
+            border: 0.5px solid var(--dk-ash-soft);
+            color: var(--dk-fg);
+            border-bottom-left-radius: 4px;
+        }
+        .dk-disha-msg.is-user {
+            align-self: flex-end;
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+            border-bottom-right-radius: 4px;
+        }
+        :root[data-theme="dark"] .dk-disha-msg.is-user {
+            background: var(--dk-bone);
+            color: var(--dk-ink);
+        }
+        .dk-disha-msg strong { font-weight: 600; }
+        .dk-disha-msg code {
+            font-family: var(--dk-font-mono);
+            font-size: 12px;
+            background: color-mix(in srgb, var(--dk-fg) 8%, transparent);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        .dk-disha-composer {
+            padding: var(--dk-space-6) var(--dk-space-8) var(--dk-space-8);
+            border-top: 0.5px solid var(--dk-ash-soft);
+            background: var(--dk-bg-elevated);
+        }
+        .dk-disha-composer textarea.dk-input {
+            min-height: 72px;
+            resize: vertical;
+        }
+        .dk-disha-hint {
+            margin: var(--dk-space-4) 0 0;
+            font-size: var(--dk-text-xs);
+            color: var(--dk-fg-subtle);
+            line-height: 1.45;
+        }
+        .dk-disha-voice-only { display: none; }
+        .dk-disha[data-mode="voice"] .dk-disha-voice-only { display: inline-flex; }
         .dk-dash-grid-2 {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -366,17 +531,71 @@
                     Signed in — workspace
                 </div>
                 <h1>Welcome back, {{ user.full_name or user.username }}</h1>
-                <p>One surface for ingest, quality, and exploration. Pick a tool below or ask <strong>Disha</strong> — DataKru’s data agent — to guide you.</p>
+                <p>Your workspace is ready. Meet <strong>Disha</strong> below, then run your first 15 minutes when you want.</p>
             </div>
             <div class="dk-dash-avatar" aria-hidden="true">{{ ((user.full_name or user.username)|trim)|first|upper }}</div>
         </section>
 
+        <section class="dk-dash-panel dk-disha" id="dk-disha" aria-labelledby="voice-heading" data-mode="text">
+            <div class="dk-disha-top">
+                <div class="dk-disha-identity">
+                    <div class="dk-disha-avatar" aria-hidden="true">D</div>
+                    <div>
+                        <h2 id="voice-heading" class="dk-disha-title">DataKru’s Disha</h2>
+                        <p class="dk-disha-sub">Your data agent for quality checks, pipelines, and lineage. Rules-based today — AI festival demand analytics: Coming Ganesh Chaturthi.</p>
+                    </div>
+                </div>
+                <div class="dk-disha-controls">
+                    <div class="dk-disha-mode" role="group" aria-label="Disha mode">
+                        <button type="button" id="disha-mode-text" class="is-active" data-mode="text">Text</button>
+                        <button type="button" id="disha-mode-voice" data-mode="voice">Voice</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:var(--dk-space-3);flex-wrap:wrap;">
+                        <span id="disha-status-pill" class="dk-disha-status-pill">Text</span>
+                        <div class="dk-dash-lang">
+                            <label class="dk-dash-label" for="voice-language">Language</label>
+                            <select id="voice-language" class="dk-input">
+                                <option value="">Auto detect</option>
+                                <option value="en">English</option>
+                                <option value="hi">Hindi</option>
+                                <option value="hinglish">Hinglish</option>
+                            </select>
+                        </div>
+                        <div class="dk-dash-lang dk-disha-voice-only">
+                            <label class="dk-dash-label" for="voice-speaker">Voice</label>
+                            <select id="voice-speaker" class="dk-input">
+                                <option value="ritu">Ritu · Warm</option>
+                                <option value="priya">Priya · Clear</option>
+                                <option value="shubh">Shubh · Neutral</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="voice-response" class="dk-disha-chat" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+            <div class="dk-disha-composer">
+                <label class="dk-dash-label" for="voice-transcript">Message or command</label>
+                <textarea id="voice-transcript" class="dk-input" rows="3" placeholder="Example: help · run quality on uploads/sample.csv"></textarea>
+                <div class="dk-dash-actions">
+                    <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">Send to Disha</button>
+                    <button type="button" id="voice-play-greeting-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only">Play greeting</button>
+                    <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only">Start recording</button>
+                    <button type="button" id="voice-stop-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only" disabled>Stop</button>
+                    <button type="button" id="voice-confirm-btn" class="dk-btn dk-btn-signal d-none">Confirm action</button>
+                </div>
+                <p id="voice-status-text" class="dk-disha-hint">Text mode — type anytime. Switch to Voice to hear Disha.</p>
+            </div>
+        </section>
+
         <section class="dk-dash-panel" aria-labelledby="onboard-heading" style="border-color: var(--dk-accent);" id="dk-dash-first-pipeline">
-            <h2 id="onboard-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-3);">First pipeline?</h2>
+            <h2 id="onboard-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-3);">First 15 minutes</h2>
+            <p class="dk-dash-panel-lede" style="margin-bottom:var(--dk-space-5);">Upload a CSV, run a pipeline, confirm the job, then check lineage.</p>
             {% set guide_step = '' %}
             {% include "partials/first_pipeline_checklist.html" %}
             <p class="dk-dash-panel-lede" style="margin-top:var(--dk-space-4);margin-bottom:0;">
-              <a href="/docs#get-started">15-minute guide</a> · <a href="/support">Support</a>
+              <a href="/docs#get-started">Full 15-minute guide</a> · <a href="/support">Support</a>
             </p>
         </section>
         <script>
@@ -389,42 +608,6 @@
           } catch (e) {}
         })();
         </script>
-
-        <section class="dk-dash-panel" aria-labelledby="voice-heading">
-            <div class="dk-dash-panel-head">
-                <div>
-                    <h2 id="voice-heading" class="dk-dash-panel-title">DataKru’s Disha</h2>
-                    <p class="dk-dash-panel-lede">Your data agent for quality checks, pipelines, and lineage. Type a command (or use the mic when speech is on); confirm before side effects. Rules-based today — AI festival demand analytics: Coming Ganesh Chaturthi.</p>
-                </div>
-                <div class="dk-dash-lang">
-                    <label class="dk-dash-label" for="voice-language">Language</label>
-                    <select id="voice-language" class="dk-input">
-                        <option value="">Auto detect</option>
-                        <option value="en">English</option>
-                        <option value="hi">Hindi</option>
-                        <option value="hinglish">Hinglish</option>
-                    </select>
-                </div>
-            </div>
-            <label class="dk-dash-label" for="voice-transcript">Transcript or command</label>
-            <textarea id="voice-transcript" class="dk-input" rows="4" style="resize:vertical;min-height:100px;" placeholder="Example: run quality on uploads/sample.csv · or say help"></textarea>
-            <div class="dk-dash-actions">
-                <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">
-                    Send to Disha
-                </button>
-                <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost">
-                    Start recording
-                </button>
-                <button type="button" id="voice-stop-btn" class="dk-btn dk-btn-ghost" disabled>
-                    Stop recording
-                </button>
-                <button type="button" id="voice-confirm-btn" class="dk-btn dk-btn-signal d-none">
-                    Confirm action
-                </button>
-            </div>
-            <p id="voice-status-text" class="small text-muted mb-0" style="margin-top:var(--dk-space-5);">Idle. Disha greets you on load when voice is configured; you can type anytime.</p>
-            <div id="voice-response" class="dk-dash-voice-out d-none"></div>
-        </section>
 
         <div class="dk-dash-grid-2">
             <section class="dk-dash-panel" aria-labelledby="profile-heading">
