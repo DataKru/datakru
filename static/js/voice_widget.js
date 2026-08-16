@@ -23,6 +23,14 @@
     const orbStage = $("disha-orb-stage");
     const orbStateEl = $("disha-orb-state");
     const orbDetailEl = $("disha-orb-detail");
+    const runStateEl = $("disha-run-state");
+    const runIntentEl = $("disha-run-intent");
+    const runLatencyEl = $("disha-run-latency");
+    const runConfidenceEl = $("disha-run-confidence");
+    const runProviderEl = $("disha-run-provider");
+    const runModeEl = $("disha-run-mode");
+    const runRequestEl = $("disha-run-request");
+    const runResultEl = $("disha-run-result");
 
     if (!stateEl || !transcriptEl || !responseEl || !sendBtn || !shell) {
         return;
@@ -40,6 +48,7 @@
     let staticVoiceBase = "/static/voice/disha";
     let micAudioContext = null;
     let micAnimationFrame = null;
+    let requestStartedAt = null;
 
     function setState(message, variant) {
         stateEl.textContent = message;
@@ -61,6 +70,99 @@
         }
         if (orbStateEl) orbStateEl.textContent = label || "Ready";
         if (orbDetailEl) orbDetailEl.textContent = detail || "Voice channel standing by";
+    }
+
+    function beginRun(label) {
+        requestStartedAt = window.performance ? performance.now() : Date.now();
+        if (runStateEl) {
+            runStateEl.textContent = label || "Running";
+            runStateEl.className = "dk-disha-run-state is-live";
+        }
+        if (runLatencyEl) runLatencyEl.textContent = "Running…";
+        if (runModeEl) runModeEl.textContent = mode === "voice" ? "Voice" : "Text";
+    }
+
+    function renderRunData(data, error) {
+        if (!runResultEl) return;
+        runResultEl.innerHTML = "";
+        const payload = data && typeof data === "object" ? data : {};
+        const entries = Object.entries(payload);
+        if (error) entries.unshift(["error", error]);
+        if (!entries.length) {
+            const empty = document.createElement("p");
+            empty.className = "dk-disha-result-empty";
+            empty.textContent = "No structured data returned. The conversation contains the full response.";
+            runResultEl.appendChild(empty);
+            return;
+        }
+        entries.forEach(function (entry) {
+            const key = entry[0];
+            const value = entry[1];
+            const card = document.createElement("div");
+            card.className = "dk-disha-result-card";
+            const label = document.createElement("span");
+            label.className = "dk-disha-result-key";
+            label.textContent = key.replace(/_/g, " ");
+            card.appendChild(label);
+
+            if (typeof value === "string" && /^https?:\/\//i.test(value)) {
+                const link = document.createElement("a");
+                link.className = "dk-disha-result-link";
+                link.href = value;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = "Open result ↗";
+                card.appendChild(link);
+            } else {
+                const content = document.createElement("pre");
+                content.className = "dk-disha-result-value";
+                if (value && typeof value === "object") {
+                    const limited = Array.isArray(value) ? value.slice(0, 8) : value;
+                    content.textContent = JSON.stringify(limited, null, 2);
+                } else {
+                    content.textContent = String(value == null ? "—" : value);
+                }
+                card.appendChild(content);
+            }
+            runResultEl.appendChild(card);
+        });
+    }
+
+    function completeRun(result) {
+        const now = window.performance ? performance.now() : Date.now();
+        const elapsed = requestStartedAt == null ? null : Math.max(0, now - requestStartedAt);
+        requestStartedAt = null;
+        if (runStateEl) {
+            runStateEl.textContent = result.ok ? "Complete" : "Needs attention";
+            runStateEl.className = "dk-disha-run-state" + (result.ok ? "" : " is-live");
+        }
+        if (runIntentEl) runIntentEl.textContent = result.intent || "unknown";
+        if (runLatencyEl) runLatencyEl.textContent = elapsed == null ? "—" : Math.round(elapsed) + " ms";
+        if (runConfidenceEl) {
+            runConfidenceEl.textContent =
+                typeof result.confidence === "number"
+                    ? Math.round(result.confidence * 100) + "%"
+                    : "—";
+        }
+        const asr = result.data && result.data.asr;
+        if (runProviderEl) {
+            runProviderEl.textContent =
+                (asr && asr.provider ? asr.provider + " STT" : "Rules engine");
+        }
+        if (runModeEl) runModeEl.textContent = mode === "voice" ? "Voice" : "Text";
+        if (runRequestEl) runRequestEl.textContent = result.request_id || "—";
+        renderRunData(result.data, result.error);
+    }
+
+    function failRun(error) {
+        completeRun({
+            ok: false,
+            intent: "request_failed",
+            confidence: null,
+            request_id: null,
+            data: {},
+            error: error && error.message ? error.message : String(error || "Request failed")
+        });
     }
 
     function startMicVisualizer(stream) {
@@ -191,6 +293,7 @@
     }
 
     function renderResult(result, userText) {
+        completeRun(result);
         if (userText) {
             appendMessage("user", escapeHtml(userText));
         }
@@ -251,6 +354,7 @@
         }
 
         setState("Sending…", "text-primary");
+        beginRun(confirm ? "Confirming" : "Running");
         setOrbState("processing", "Processing", "Running the request");
         sendBtn.disabled = true;
         confirmBtn.disabled = true;
@@ -275,6 +379,7 @@
             if (!confirm) transcriptEl.value = "";
         } catch (error) {
             setState(error.message, "text-danger");
+            failRun(error);
             setOrbState("ready", "Needs attention", "Review the message and try again");
         } finally {
             sendBtn.disabled = false;
@@ -285,6 +390,7 @@
     async function sendAudio(blob) {
         setState("Uploading audio…", "text-primary");
         setPill("Listening", true);
+        beginRun("Transcribing");
         setOrbState("processing", "Transcribing", "Turning your voice into a command");
         const formData = new FormData();
         formData.append("file", blob, "voice-input.webm");
@@ -308,6 +414,7 @@
             transcriptEl.value = "";
         } catch (error) {
             setState(error.message + " You can still type.", "text-danger");
+            failRun(error);
             setOrbState("ready", "Needs attention", "You can still type your command");
         } finally {
             setPill("Voice", true);

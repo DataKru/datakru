@@ -104,3 +104,25 @@ spec:
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+---
+# Disha orchestrates authenticated actions through the main app API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-voice-to-app
+  labels:
+    app: datakru-voice-service
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-voice-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: datakru-app
+      ports:
+        - port: 8000
+          protocol: TCP
