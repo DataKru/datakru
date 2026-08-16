@@ -32,6 +32,7 @@
     let asrEnabled = false;
     let currentAudio = null;
     let mode = "text";
+    let modeChosenByUser = false;
     let greetingPayload = null;
     let staticVoiceBase = "/static/voice/disha";
 
@@ -302,11 +303,18 @@
         if (ok) setState("Playing greeting (static pack — free).", "text-muted");
     }
 
-    function setMode(next) {
+    function setMode(next, options) {
+        const autoplay = !options || options.autoplay !== false;
         mode = next === "voice" ? "voice" : "text";
         shell.setAttribute("data-mode", mode);
-        if (modeTextBtn) modeTextBtn.classList.toggle("is-active", mode === "text");
-        if (modeVoiceBtn) modeVoiceBtn.classList.toggle("is-active", mode === "voice");
+        if (modeTextBtn) {
+            modeTextBtn.classList.toggle("is-active", mode === "text");
+            modeTextBtn.setAttribute("aria-pressed", mode === "text" ? "true" : "false");
+        }
+        if (modeVoiceBtn) {
+            modeVoiceBtn.classList.toggle("is-active", mode === "voice");
+            modeVoiceBtn.setAttribute("aria-pressed", mode === "voice" ? "true" : "false");
+        }
         try {
             sessionStorage.setItem("dk-disha-mode", mode);
         } catch (e) {}
@@ -315,13 +323,16 @@
             stopAudio();
             setPill("Text", false);
             setState("Text mode — type anytime. Switch to Voice to hear Disha.");
-        } else {
-            setPill("Voice", true);
-            setState(
-                asrEnabled
-                    ? "Voice on — Play greeting or use the mic. Side effects still need Confirm."
-                    : "Voice on — Play greeting to hear Disha. Mic STT may be off; typing still works."
-            );
+            return;
+        }
+
+        setPill("Voice", true);
+        setState(
+            asrEnabled
+                ? "Voice on — Play greeting or use the mic. Side effects still need Confirm."
+                : "Voice on — Play greeting to hear Disha. Mic STT may be off; typing still works."
+        );
+        if (autoplay) {
             // Gesture chain: switching to Voice can unlock playback
             playGreeting();
         }
@@ -413,11 +424,13 @@
     }
     if (modeTextBtn) {
         modeTextBtn.addEventListener("click", function () {
+            modeChosenByUser = true;
             setMode("text");
         });
     }
     if (modeVoiceBtn) {
         modeVoiceBtn.addEventListener("click", function () {
+            modeChosenByUser = true;
             setMode("voice");
         });
     }
@@ -429,12 +442,16 @@
         }
     });
 
+    // Paint the toggle immediately so clicks never wait on the network.
+    setMode("text", { autoplay: false });
+
     loadGreeting().then(function () {
+        // A click during the greeting fetch must win over the restored default.
+        if (modeChosenByUser) return;
         let saved = null;
         try {
             saved = sessionStorage.getItem("dk-disha-mode");
         } catch (e) {}
-        // Default text — do not autoplay
-        setMode(saved === "voice" ? "text" : "text");
+        setMode(saved === "voice" ? "voice" : "text", { autoplay: false });
     });
 })();
