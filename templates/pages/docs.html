@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <title>Documentation — DataKru</title>
+  {% set seo_title = "Documentation — DataKru" %}
+  {% set seo_description = "Get started with DataKru: first-run guide, FAQ, fair-use limits, API reference, and support. Upload-first beta for builders who ship with data." %}
+  {% set seo_canonical_path = "/docs" %}
+  {% include "partials/dk_seo_meta.html" %}
   {% include "partials/dk_site_head.html" %}
   <style>
     .dk-stranger-guide ol { padding-left: 1.25rem; }
@@ -13,6 +17,7 @@
       background: var(--dk-bg-elevated);
       margin: var(--dk-space-10) 0;
     }
+    .dk-docs-links a { color: var(--dk-fg); }
   </style>
 </head>
 <body class="dk-page">
@@ -23,19 +28,20 @@
 
     {% include "partials/stranger_getting_started.html" %}
 
-    <h2>Product and roadmap</h2>
-    <ul>
-      <li>GTM and 1-year plan (in repo): <code>roadmap/README.md</code></li>
-      <li>Data &amp; ops spec: <code>docs/DATA_AND_OPS_SPEC.md</code></li>
-      <li>Agent roadmap: <code>docs/DATA_AGENT_ROADMAP.md</code></li>
-      <li>ML OSS stack: <code>docs/ML_OPENSOURCE_STACK.md</code></li>
+    {% include "partials/beta_faq.html" %}
+
+    <h2>Product guides</h2>
+    <ul class="dk-docs-links">
+      <li><a href="/platform">How DataKru works</a> — upload, quality, transform, explore</li>
+      <li><a href="/tools">Tools overview</a> — the six tools on one surface</li>
+      <li><a href="/pricing">Pricing &amp; fair-use limits</a></li>
+      <li><a href="/blogs">Blog</a> — product updates and guides</li>
     </ul>
 
-    <h2>Deploy and run</h2>
-    <ul>
-      <li><code>docs/DEPLOY_QUICK.md</code> · <code>docs/DEPLOY_WORKFLOW.md</code></li>
-      <li><code>docs/DEPLOY_RELEASE_CHECKLIST.md</code></li>
-      <li><code>k8s/README.md</code></li>
+    <h2>For developers</h2>
+    <ul class="dk-docs-links">
+      <li><a href="/api/reference">Interactive API reference</a> (OpenAPI)</li>
+      <li>Health: <a href="/health"><code>/health</code></a></li>
     </ul>
 
     {% include "partials/fair_use_limits.html" %}

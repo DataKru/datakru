@@ -1,0 +1,17 @@
+{# Per-page SEO / Open Graph / Twitter. Set before include:
+   seo_title, seo_description, seo_canonical_path (e.g. /tools), optional seo_og_image #}
+{% set _canon = "https://datakru.com" ~ (seo_canonical_path or "/") %}
+{% set _og_img = seo_og_image or "https://datakru.com/web-assets/og-image.png" %}
+<meta name="description" content="{{ seo_description }}">
+<link rel="canonical" href="{{ _canon }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ _canon }}">
+<meta property="og:title" content="{{ seo_title }}">
+<meta property="og:description" content="{{ seo_description }}">
+<meta property="og:image" content="{{ _og_img }}">
+<meta property="og:site_name" content="DataKru">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@datakruHQ">
+<meta name="twitter:title" content="{{ seo_title }}">
+<meta name="twitter:description" content="{{ seo_description }}">
+<meta name="twitter:image" content="{{ _og_img }}">

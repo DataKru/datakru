@@ -11,6 +11,7 @@ from app.models.user import User
 from app.routers.auth import get_current_user_from_cookie
 from app.schemas.job import JobArtifactResponse, JobCreate, JobListResponse, JobLogResponse, JobResponse
 from app.services.job_runner import run_job_by_id, validate_job_parameters
+from app.services.job_queue import schedule_job
 from app.services.job_service import JobService
 
 router = APIRouter()
@@ -66,7 +67,7 @@ async def create_job(
     )
 
     if body.run_async:
-        background_tasks.add_task(run_job_by_id, job.job_id)
+        schedule_job(job.job_id, background_tasks=background_tasks)
         return _job_to_response(job)
 
     run_job_by_id(job.job_id)

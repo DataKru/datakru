@@ -36,6 +36,8 @@ docker push ${REGISTRY}/datakru-app:${TAG}
 docker push ${REGISTRY}/datakru-app:${GIT_TAG}
 ```
 
+**Important:** On the server, roll out with **`GIT_TAG`** (e.g. `release-20260628-3685ebd`), not only `v1.03`. Reusing the same version tag without changing the Deployment image string often leaves the **old** image on the node (`imagePullPolicy: IfNotPresent`).
+
 MLflow server image (when `docker/mlflow` or `k8s/base/mlflow.yaml` changes):
 
 ```bash
@@ -62,12 +64,15 @@ docker push ${REGISTRY}/datakru-voice-service:${TAG}
 ssh root@95.217.134.72
 
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-export TAG=release-YYYYMMDD-abcdef   # same TAG as Mac
+export TAG=release-20260628-3685ebd   # GIT_TAG from Mac build — must match git commit with your change
 
 kubectl -n datakru-prod set image deployment/datakru-app \
   datakru-app=iamaditya010/datakru-app:${TAG}
 
 kubectl -n datakru-prod rollout status deployment/datakru-app --timeout=300s
+
+# Verify blog file is in the running pod (optional)
+kubectl -n datakru-prod exec deploy/datakru-app -- ls -la /app/blogs/
 ```
 
 Apply ML stack manifests (first time or after k8s ML changes):

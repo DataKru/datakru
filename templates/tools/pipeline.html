@@ -5,7 +5,7 @@
 {% block page_title %}Data Pipeline{% endblock %}
 {% block page_description %}Create and manage automated data processing pipelines with multiple stages and configurations.{% endblock %}
 
-{% block page_content %}
+{% block content %}
 <div class="row">
     <!-- Pipeline Configuration -->
     <div class="col-md-6 mb-4">
@@ -31,12 +31,13 @@
                     
                     <div class="mb-3">
                         <label for="schedule" class="form-label">Schedule</label>
-                        <select class="form-select" id="schedule">
-                            <option value="manual">Manual Execution</option>
-                            <option value="hourly">Every Hour</option>
-                            <option value="daily">Daily</option>
-                            <option value="weekly">Weekly</option>
+                        <select class="form-select" id="schedule" aria-describedby="scheduleHelp">
+                            <option value="manual" selected>Manual execution (beta)</option>
+                            <option value="hourly" disabled>Every hour — coming soon</option>
+                            <option value="daily" disabled>Daily — coming soon</option>
+                            <option value="weekly" disabled>Weekly — coming soon</option>
                         </select>
+                        <div id="scheduleHelp" class="form-text">Automated schedules are not live yet. Runs start when you execute the pipeline.</div>
                     </div>
                     
                     <button type="button" class="btn btn-primary" onclick="initializePipeline()">
@@ -468,6 +469,9 @@ function displayExecutionResults(result) {
                     </div>
                 `).join('')}
             ` : ''}
+            <hr>
+            <a class="btn btn-sm btn-primary" href="/tools/jobs?guide=1&amp;step=jobs">Track in Jobs</a>
+            <a class="btn btn-sm btn-outline-secondary ms-1" href="/tools/lineage?guide=1&amp;step=lineage">View lineage</a>
         </div>
     `;
     

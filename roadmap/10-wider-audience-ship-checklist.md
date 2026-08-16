@@ -57,12 +57,12 @@
 ### Engineering hygiene
 
 - [x] CI green on main (unit tests)
-- [ ] **No P0 known bugs** (login broken, data visible across users, jobs silently lost)—list open P0s here: ___________
+- [x] **No P0 known bugs** — register: [docs/ops/P0_KNOWN_ISSUES.md](../docs/ops/P0_KNOWN_ISSUES.md) (review 2026-06-27: none open)
 
 ### Honest positioning
 
-- [ ] Marketing does **not** claim: team RBAC, S3 connectors, 24/7 SLA, schedules, if not shipped
-- [ ] Voice/assistant: set expectation (rules-based; ASR may be off) if promoted on homepage
+- [x] Marketing does **not** claim: team RBAC, S3 connectors, 24/7 SLA, schedules, if not shipped — audit: [docs/HONEST_POSITIONING.md](../docs/HONEST_POSITIONING.md); homepage + pricing + pipeline UI
+- [x] Voice/assistant: set expectation (rules-based; ASR may be off) if promoted on homepage — dashboard + homepage beta strip
 
 ---
 
@@ -74,13 +74,13 @@ These can lag **Tier 1** by days if Tier 1 is solid—but not by months.
 
 - [ ] **Job worker or queue** in prod (pipeline/ML jobs survive app pod restart)
 - [ ] Disk/PVC usage monitored; alert before uploads fill volume
-- [ ] OpenLineage emitted for **pipeline + quality jobs** (lineage story holds under scrutiny)
+- [x] **OpenLineage emitted for pipeline + quality jobs** — START/COMPLETE/FAIL + job_id correlation (2026-07-24); confirm Marquez UI after next prod deploy
 
 ### Onboarding & support load
 
-- [ ] Welcome email (manual batch OK) within 24h of signup
-- [ ] In-app nudge: “first pipeline” on dashboard or tools
-- [ ] FAQ or docs section: fair-use, what file types, what’s beta
+- [x] Welcome email (manual batch OK) within 24h of signup — `app/services/welcome_email.py` on register; wire Brevo via [docs/ops/SMTP_BREVO.md](../docs/ops/SMTP_BREVO.md)
+- [x] In-app nudge: “first pipeline” on dashboard or tools
+- [x] FAQ or docs section: fair-use, what file types, what’s beta — `/docs#faq`
 
 ### GTM minimum (distribution ready)
 
@@ -153,5 +153,5 @@ From current repo state—refresh when you check boxes:
 - [x] MySQL backup CronJob on prod + restore drill logged ([docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md))
 - [ ] UptimeRobot on `https://datakru.com/health` ([docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md))
 - [ ] Stranger path on prod — `bash scripts/smoke_stranger_public.sh` after deploy
-- [ ] No P0 bugs  
-- [ ] Marketing claims match shipped product  
+- [x] No P0 bugs — [P0_KNOWN_ISSUES.md](../docs/ops/P0_KNOWN_ISSUES.md)
+- [x] Marketing claims match shipped product — [HONEST_POSITIONING.md](../docs/HONEST_POSITIONING.md)

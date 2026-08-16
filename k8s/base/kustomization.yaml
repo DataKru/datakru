@@ -13,9 +13,12 @@ resources:
   - app-pvc.yaml
   - app-service.yaml
   - app-deployment.yaml
+  - redis.yaml
+  - worker-deployment.yaml
   - ml-platform-configmap.yaml
   - mlflow.yaml
   - network-policies.yaml
+  - job-queue-network-policies.yaml
   - voice-service.yaml
   # - app-hpa.yaml  # disabled: single-node Hetzner doesn't need autoscaling
   - ingress.yaml

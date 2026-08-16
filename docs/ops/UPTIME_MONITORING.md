@@ -19,6 +19,7 @@ External monitor so you get email/SMS when prod is down.
 | URL | Why |
 |-----|-----|
 | `https://datakru.com/health` | App liveness (Tier 1 gate) |
+| `https://datakru.com/health/db` | Optional deep check (DB). Add after health-router deploy |
 
 Optional later: voice `/health` if exposed publicly. Dev/staging host is deferred — see [DEV_ENVIRONMENT_DEFERRED.md](DEV_ENVIRONMENT_DEFERRED.md).
 
@@ -27,12 +28,17 @@ Optional later: voice `/health` if exposed publicly. Dev/staging host is deferre
 ```bash
 curl -fsS https://datakru.com/health
 # {"status":"healthy"}
+curl -fsS https://datakru.com/health/db
+# {"status":"healthy","database":"connected",...}
 ```
 
 Script: `bash scripts/smoke_prod.sh`
+
+Founder steps: [P0_FOUNDER_CHECKLIST.md](P0_FOUNDER_CHECKLIST.md).
 
 ## Sign-off
 
 | Monitor | Created | Alert contact | Date verified |
 |---------|---------|---------------|---------------|
 | UptimeRobot → `/health` | | | |
+| UptimeRobot → `/health/db` (optional) | | | |

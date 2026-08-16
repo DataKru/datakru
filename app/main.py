@@ -41,7 +41,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo, jobs, ml, platform, leads
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo, jobs, ml, platform, leads, health
 import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
 from app.services.mlflow_config import ensure_tracking_experiment
 
@@ -105,6 +105,8 @@ app = FastAPI(
 )
 
 from app.utils.runtime_security import cors_allow_origins
+from app.utils.security_headers import SecurityHeadersMiddleware
+from app.utils.rate_limit import enforce_rate_limit
 
 # Configure CORS (tight on production via CORS_ALLOW_ORIGINS or defaults)
 app.add_middleware(
@@ -114,6 +116,16 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    try:
+        enforce_rate_limit(request)
+    except HTTPException as exc:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    return await call_next(request)
 
 # Global exception handler
 @app.exception_handler(Exception)
@@ -187,7 +199,8 @@ from app.utils.templates import templates
 # Google Analytics 4 Measurement ID (from environment variable)
 from app.utils.analytics import get_ga4_context, GA_MEASUREMENT_ID
 
-# Include routers - add auth router first, then web pages, then API routers
+# Include routers - health first (probes), then auth, web pages, APIs
+app.include_router(health.router, tags=["Health"])
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication API"])
 app.include_router(web_pages.router, prefix="/tools", tags=["Web Tools"])
@@ -226,9 +239,9 @@ config_loader = ConfigLoader()
 config_loader.create_default_configs()
 
 @app.get("/tools")
-async def tools_nav_redirect():
-    """Landing nav & footer point here; there is no separate tools index yet."""
-    return RedirectResponse(url="/platform", status_code=302)
+async def tools_page(request: Request):
+    """Public Tools index — six tools (not a redirect to /platform)."""
+    return templates.TemplateResponse("pages/tools.html", {"request": request})
 
 
 @app.get("/platform")
@@ -237,13 +250,23 @@ async def platform_page(request: Request):
     return templates.TemplateResponse("pages/how_it_works.html", {"request": request})
 
 
+def _wants_json(request: Request) -> bool:
+    accept = (request.headers.get("accept") or "").lower()
+    xrw = (request.headers.get("x-requested-with") or "").lower()
+    return "application/json" in accept or xrw == "xmlhttprequest"
+
+
 @app.post("/api/beta-signup")
-async def beta_signup(email: str = Form(...)):
-    """Capture email for beta/early adopter list"""
+async def beta_signup(request: Request, email: str = Form(...)):
+    """Capture email for beta/early adopter list. JSON for AJAX; redirect for plain form POST."""
     import re
+    from datetime import datetime
+
     email = email.strip().lower()
     if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
-        raise HTTPException(status_code=400, detail="Invalid email address")
+        if _wants_json(request):
+            raise HTTPException(status_code=400, detail="Invalid email address")
+        return RedirectResponse(url="/blogs?signup=invalid", status_code=303)
     os.makedirs(os.path.dirname(BETA_SIGNUPS_FILE) or ".", exist_ok=True)
     signups = []
     if os.path.exists(BETA_SIGNUPS_FILE):
@@ -252,12 +275,13 @@ async def beta_signup(email: str = Form(...)):
                 signups = json.load(f)
         except (json.JSONDecodeError, IOError):
             signups = []
-    from datetime import datetime
     if not any(s.get("email") == email for s in signups):
         signups.append({"email": email, "created_at": datetime.utcnow().isoformat()})
         with open(BETA_SIGNUPS_FILE, "w") as f:
             json.dump(signups, f, indent=2)
-    return {"status": "success", "message": "Thanks! You're on the list."}
+    if _wants_json(request):
+        return {"status": "success", "message": "Thanks! You're on the list."}
+    return RedirectResponse(url="/blogs?signup=success", status_code=303)
 
 
 @app.get("/")
@@ -289,10 +313,6 @@ async def home(request: Request):
 async def dashboard_redirect():
     """Redirect /dashboard to /auth/dashboard"""
     return RedirectResponse(url="/auth/dashboard", status_code=302)
-
-@app.get("/health")
-async def health_check():
-    return {"status": "healthy"}
 
 if __name__ == "__main__":
     uvicorn.run(

@@ -29,6 +29,7 @@ spec:
     metadata:
       labels:
         app: mlflow
+        app.kubernetes.io/part-of: datakru
     spec:
       containers:
         - name: mlflow

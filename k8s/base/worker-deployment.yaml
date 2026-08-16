@@ -1,0 +1,103 @@
+# Job worker — same image as datakru-app, different command.
+# Shares uploads PVC so jobs can read user files written by the API pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-worker
+  labels:
+    app: datakru-worker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: datakru-worker
+  template:
+    metadata:
+      labels:
+        app: datakru-worker
+    spec:
+      containers:
+        - name: datakru-worker
+          image: iamaditya010/datakru-app:v1.0.4
+          command: ["/bin/sh", "-c"]
+          args:
+            - 'export DATABASE_URL=$(python3 -c "import os, urllib.parse as u; h=os.environ.get(\"MYSQL_HOST\",\"mysql-service\"); p=os.environ.get(\"MYSQL_PORT\",\"3306\"); print(\"mysql+pymysql://\"+u.quote_plus(os.environ.get(\"MYSQL_USER\",\"\"))+\":\"+u.quote_plus(os.environ.get(\"MYSQL_PASSWORD\",\"\"))+\"@\"+h+\":\"+p+\"/\"+u.quote_plus(os.environ.get(\"MYSQL_DATABASE\",\"\")))") && exec python -m app.workers.job_worker'
+          env:
+            - name: MYSQL_HOST
+              value: "mysql-service"
+            - name: MYSQL_PORT
+              value: "3306"
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: username
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: password
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: database
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: secret-key
+            - name: ENVIRONMENT
+              value: "production"
+            - name: REDIS_URL
+              value: "redis://redis:6379/0"
+            - name: JOB_QUEUE_BACKEND
+              value: "rq"
+            - name: RQ_WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MLFLOW_TRACKING_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_TRACKING_URI
+            - name: MLFLOW_EXPERIMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_EXPERIMENT_NAME
+            - name: MLFLOW_PREDICT_MODEL_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_PREDICT_MODEL_URI
+            - name: MLFLOW_UI_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_UI_URL
+            - name: MLFLOW_UI_EXPERIMENTS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ml-platform-config
+                  key: MLFLOW_UI_EXPERIMENTS_URL
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /app/uploads
+            - name: uploads-storage
+              mountPath: /app/mlartifacts
+              subPath: mlartifacts
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1536Mi"
+              cpu: "1000m"
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: app-uploads-pvc

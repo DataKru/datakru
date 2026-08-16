@@ -17,6 +17,8 @@ STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str]] = [
     ("/", "weekly", "1.0"),
     ("/blogs", "daily", "0.95"),
     ("/platform", "monthly", "0.7"),
+    ("/tools", "monthly", "0.75"),
+    ("/docs", "monthly", "0.7"),
     ("/about", "monthly", "0.65"),
     ("/pricing", "monthly", "0.65"),
     ("/tools/ingestion", "weekly", "0.55"),

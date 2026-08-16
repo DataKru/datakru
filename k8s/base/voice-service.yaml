@@ -23,10 +23,25 @@ spec:
           env:
             - name: MONOLITH_BASE_URL
               value: "http://datakru-app-service"
-            - name: VOICE_ASR_ENABLED
-              value: "false"
             - name: VOICE_ASR_PROVIDER
-              value: "faster_whisper"
+              value: "sarvam"
+            - name: VOICE_ASR_ENABLED
+              value: "true"
+            - name: VOICE_TTS_PROVIDER
+              value: "sarvam"
+            - name: VOICE_TTS_ENABLED
+              value: "true"
+            - name: SARVAM_TTS_MODEL
+              value: "bulbul:v3"
+            - name: SARVAM_TTS_SPEAKER
+              value: "shubh"
+            - name: SARVAM_STT_MODEL
+              value: "saaras:v3"
+            - name: SARVAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sarvam-secret
+                  key: api-key
             - name: VOICE_ASR_MODEL
               value: "small"
             - name: VOICE_ASR_DEVICE

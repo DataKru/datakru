@@ -95,7 +95,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health/db
               port: 8000
             initialDelaySeconds: 10
             periodSeconds: 5

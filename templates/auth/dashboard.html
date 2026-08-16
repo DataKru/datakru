@@ -366,25 +366,35 @@
                     Signed in — workspace
                 </div>
                 <h1>Welcome back, {{ user.full_name or user.username }}</h1>
-                <p>One surface for ingest, quality, and exploration. Pick a tool below or use the assistant to run a command.</p>
+                <p>One surface for ingest, quality, and exploration. Pick a tool below or ask <strong>Disha</strong> — DataKru’s data agent — to guide you.</p>
             </div>
             <div class="dk-dash-avatar" aria-hidden="true">{{ ((user.full_name or user.username)|trim)|first|upper }}</div>
         </section>
 
-        <section class="dk-dash-panel" aria-labelledby="onboard-heading" style="border-color: var(--dk-accent);">
+        <section class="dk-dash-panel" aria-labelledby="onboard-heading" style="border-color: var(--dk-accent);" id="dk-dash-first-pipeline">
             <h2 id="onboard-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-3);">First pipeline?</h2>
-            <p class="dk-dash-panel-lede" style="margin-bottom:var(--dk-space-5);">
-              Upload a CSV → run a pipeline job → check <a href="/tools/jobs">Jobs</a>.
+            {% set guide_step = '' %}
+            {% include "partials/first_pipeline_checklist.html" %}
+            <p class="dk-dash-panel-lede" style="margin-top:var(--dk-space-4);margin-bottom:0;">
               <a href="/docs#get-started">15-minute guide</a> · <a href="/support">Support</a>
             </p>
-            <a class="dk-btn dk-btn-primary" href="/tools/ingestion">Upload data</a>
         </section>
+        <script>
+        (function () {
+          try {
+            if (localStorage.getItem("dk-first-pipeline-done") === "1") {
+              var el = document.getElementById("dk-dash-first-pipeline");
+              if (el) el.style.display = "none";
+            }
+          } catch (e) {}
+        })();
+        </script>
 
         <section class="dk-dash-panel" aria-labelledby="voice-heading">
             <div class="dk-dash-panel-head">
                 <div>
-                    <h2 id="voice-heading" class="dk-dash-panel-title">Assistant</h2>
-                    <p class="dk-dash-panel-lede">Type or dictate a command, review the transcript, and confirm before side effects run. Rules-based assistant today; voice/ASR may be unavailable in some browsers.</p>
+                    <h2 id="voice-heading" class="dk-dash-panel-title">DataKru’s Disha</h2>
+                    <p class="dk-dash-panel-lede">Your data agent for quality checks, pipelines, and lineage. Type a command (or use the mic when speech is on); confirm before side effects. Rules-based today — AI festival demand analytics: Coming Ganesh Chaturthi.</p>
                 </div>
                 <div class="dk-dash-lang">
                     <label class="dk-dash-label" for="voice-language">Language</label>
@@ -397,10 +407,10 @@
                 </div>
             </div>
             <label class="dk-dash-label" for="voice-transcript">Transcript or command</label>
-            <textarea id="voice-transcript" class="dk-input" rows="4" style="resize:vertical;min-height:100px;" placeholder="Example: run quality on uploads/sample.csv"></textarea>
+            <textarea id="voice-transcript" class="dk-input" rows="4" style="resize:vertical;min-height:100px;" placeholder="Example: run quality on uploads/sample.csv · or say help"></textarea>
             <div class="dk-dash-actions">
                 <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">
-                    Send command
+                    Send to Disha
                 </button>
                 <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost">
                     Start recording
@@ -412,7 +422,7 @@
                     Confirm action
                 </button>
             </div>
-            <p id="voice-status-text" class="small text-muted mb-0" style="margin-top:var(--dk-space-5);">Idle. You can type a command now or use the microphone.</p>
+            <p id="voice-status-text" class="small text-muted mb-0" style="margin-top:var(--dk-space-5);">Idle. Disha greets you on load when voice is configured; you can type anytime.</p>
             <div id="voice-response" class="dk-dash-voice-out d-none"></div>
         </section>
 
@@ -545,6 +555,9 @@
     </script>
     {% endif %}
 
+    <script>
+      window.DISHA_USER_NAME = {{ (user.full_name or user.username)|tojson }};
+    </script>
     <script src="/static/js/analytics.js"></script>
     <script src="/static/js/voice_widget.js"></script>
 </body>

@@ -20,6 +20,7 @@ from app.models.user import User as UserModel
 from app.services.metabase_auth_service import metabase_auth
 from app.utils.runtime_security import metabase_session_cookie_params, session_cookie_params
 from app.utils.templates import templates  # Use shared templates with GA4 support
+from app.services.welcome_email import send_welcome_email
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +195,12 @@ async def register(
         user = create_user(db, username, email, password, full_name or "")
         # Pre-provision Metabase account in the background
         background_tasks.add_task(_sync_user_to_metabase, user, password)
+        background_tasks.add_task(
+            send_welcome_email,
+            user.username,
+            user.email,
+            user.full_name or "",
+        )
         return RedirectResponse(url="/auth/login?message=Registration successful", status_code=status.HTTP_302_FOUND)
     except Exception as e:
         return templates.TemplateResponse(
@@ -202,7 +209,11 @@ async def register(
         )
 
 @router.post("/api/register", response_model=User)
-async def api_register(user: UserCreate, db: Session = Depends(get_db)):
+async def api_register(
+    user: UserCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """API endpoint for user registration"""
     # Check if user already exists
     if get_user(db, user.username):
@@ -219,6 +230,12 @@ async def api_register(user: UserCreate, db: Session = Depends(get_db)):
     
     try:
         db_user = create_user(db, user.username, user.email, user.password, user.full_name)
+        background_tasks.add_task(
+            send_welcome_email,
+            db_user.username,
+            db_user.email,
+            db_user.full_name or "",
+        )
         return db_user
     except Exception as e:
         raise HTTPException(

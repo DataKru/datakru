@@ -112,6 +112,18 @@
 
                 <div id="alertContainer"></div>
 
+                {% set _guide = request.query_params.get('guide', '') %}
+                {% set _fp = namespace(step=request.query_params.get('step', '')) %}
+                {% if title == 'Data Ingestion' %}{% set _fp.step = 'ingest' %}
+                {% elif title == 'Data Pipeline' %}{% set _fp.step = 'pipeline' %}
+                {% elif title == 'Job runs' %}{% set _fp.step = 'jobs' %}
+                {% elif title == 'Data Lineage' %}{% set _fp.step = 'lineage' %}
+                {% endif %}
+                {% set guide_step = _fp.step %}
+                {% if _guide == '1' or title in ['Data Ingestion', 'Data Pipeline', 'Job runs', 'Data Lineage'] %}
+                    {% include "partials/first_pipeline_checklist.html" %}
+                {% endif %}
+
                 {% block content %}{% endblock %}
             </div>
         </div>

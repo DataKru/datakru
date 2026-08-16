@@ -60,11 +60,49 @@ FILE_NAME_PATTERN = re.compile(r"(?P<name>[\w.\-]+\.(?:csv|xlsx|xls|json|parquet
 DASHBOARD_ID_PATTERN = re.compile(r"dashboard\s+(?P<id>\d+)", re.IGNORECASE)
 
 
-def _help_message() -> str:
+def _lang_is_hi(language: str | None) -> bool:
+    if not language:
+        return False
+    return language.lower().startswith("hi")
+
+
+def _help_message(language: str | None = None) -> str:
+    if _lang_is_hi(language):
+        return (
+            "Aap mujhse data quality, pipeline, EDA summary, lineage, ya dashboards maang sakte ho. "
+            "Path aise do: uploads/sample.csv."
+        )
     return (
         "You can ask me to run data quality, run a pipeline, summarize EDA, "
         "look up lineage, or list dashboards. Use a path like uploads/sample.csv."
     )
+
+
+def _confirm_message(language: str | None = None) -> str:
+    if _lang_is_hi(language):
+        return "Main ready hoon. Transcript check karke Confirm dabao — tabhi action chalega."
+    return "I am ready to continue. Review the transcript and confirm to run this action."
+
+
+def _success_message(kind: str, language: str | None = None) -> str:
+    hi = {
+        "quality": "Data quality checks successfully complete ho gaye.",
+        "pipeline": "Pipeline successfully complete ho gayi.",
+        "eda": "EDA summary successfully complete ho gayi.",
+        "lineage_ok": "Lineage lookup complete.",
+        "lineage_fail": "Lineage lookup fail ho gaya.",
+        "dashboard": "Dashboard request successfully complete ho gayi.",
+    }
+    en = {
+        "quality": "Data quality checks completed successfully.",
+        "pipeline": "Pipeline execution completed successfully.",
+        "eda": "EDA summary completed successfully.",
+        "lineage_ok": "Lineage lookup completed.",
+        "lineage_fail": "Lineage lookup failed.",
+        "dashboard": "Dashboard request completed successfully.",
+    }
+    table = hi if _lang_is_hi(language) else en
+    return table.get(kind, en.get(kind, "Done."))
 
 
 def has_session_cookie(cookie_header: str | None) -> bool:
@@ -226,7 +264,7 @@ async def execute_parsed_command(
         return _build_result(
             parsed,
             ok=True,
-            message=_help_message(),
+            message=_help_message(language),
             request_id=request_id,
             language=language,
             data={"intent_catalog": INTENT_CATALOG},
@@ -270,7 +308,7 @@ async def execute_parsed_command(
         return _build_result(
             parsed,
             ok=True,
-            message="I am ready to continue. Review the transcript and confirm to run this action.",
+            message=_confirm_message(language),
             request_id=request_id,
             language=language,
             data={
@@ -284,26 +322,35 @@ async def execute_parsed_command(
     try:
         if parsed.intent == VoiceIntent.RUN_QUALITY:
             payload = await client.run_quality_checks(parsed.entities["file_path"], request_id)
-            return _build_result(parsed, ok=True, message="Data quality checks completed successfully.", request_id=request_id, language=language, data=payload)
+            return _build_result(parsed, ok=True, message=_success_message("quality", language), request_id=request_id, language=language, data=payload)
 
         if parsed.intent == VoiceIntent.RUN_PIPELINE:
             payload = await client.run_pipeline(parsed.entities["file_path"], request_id)
-            return _build_result(parsed, ok=True, message="Pipeline execution completed successfully.", request_id=request_id, language=language, data=payload)
+            return _build_result(parsed, ok=True, message=_success_message("pipeline", language), request_id=request_id, language=language, data=payload)
 
         if parsed.intent == VoiceIntent.LINEAGE_LOOKUP:
             payload = await client.search_lineage(parsed.entities.get("file_name") or parsed.entities["dataset_hint"], request_id)
-            return _build_result(parsed, ok="error" not in payload, message="Lineage lookup completed." if "error" not in payload else "Lineage lookup failed.", request_id=request_id, language=language, error=payload.get("error"), data=payload)
+            ok = "error" not in payload
+            return _build_result(
+                parsed,
+                ok=ok,
+                message=_success_message("lineage_ok" if ok else "lineage_fail", language),
+                request_id=request_id,
+                language=language,
+                error=payload.get("error"),
+                data=payload,
+            )
 
         if parsed.intent == VoiceIntent.EDA_SUMMARY:
             payload = await client.run_auto_eda(parsed.entities["file_path"], request_id)
-            return _build_result(parsed, ok=True, message="EDA summary completed successfully.", request_id=request_id, language=language, data=payload)
+            return _build_result(parsed, ok=True, message=_success_message("eda", language), request_id=request_id, language=language, data=payload)
 
         if parsed.intent == VoiceIntent.DASHBOARD_OPEN:
             if parsed.entities.get("dashboard_id"):
                 payload = await client.get_dashboard_embed_url(parsed.entities["dashboard_id"], request_id)
             else:
                 payload = await client.list_dashboards(request_id)
-            return _build_result(parsed, ok=True, message="Dashboard request completed successfully.", request_id=request_id, language=language, data=payload)
+            return _build_result(parsed, ok=True, message=_success_message("dashboard", language), request_id=request_id, language=language, data=payload)
     except httpx.HTTPStatusError as exc:
         detail = exc.response.text
         try:

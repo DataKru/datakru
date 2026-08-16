@@ -1,0 +1,95 @@
+{# Guided first pipeline: Ingest → Pipeline → Jobs → Lineage
+   Pass guide_step: ingest | pipeline | jobs | lineage | (empty = overview)
+   Optional: guide_variant dashboard | tools | docs
+#}
+{% set step = guide_step|default('') %}
+{% set done_key = 'dk-first-pipeline-done' %}
+<div class="dk-first-pipeline" id="dk-first-pipeline" data-step="{{ step }}" {% if step == 'lineage' %}data-finish="1"{% endif %}>
+  <div class="dk-first-pipeline-head">
+    <strong>First pipeline</strong>
+    <span class="dk-first-pipeline-sub">Upload → run → track → lineage</span>
+  </div>
+  <ol class="dk-first-pipeline-steps">
+    <li class="{% if step == 'ingest' %}is-active{% elif step in ['pipeline','jobs','lineage'] %}is-done{% endif %}">
+      <a href="/tools/ingestion?guide=1&amp;step=ingest">1. Upload</a>
+    </li>
+    <li class="{% if step == 'pipeline' %}is-active{% elif step in ['jobs','lineage'] %}is-done{% endif %}">
+      <a href="/tools/pipeline?guide=1&amp;step=pipeline">2. Pipeline</a>
+    </li>
+    <li class="{% if step == 'jobs' %}is-active{% elif step == 'lineage' %}is-done{% endif %}">
+      <a href="/tools/jobs?guide=1&amp;step=jobs">3. Jobs</a>
+    </li>
+    <li class="{% if step == 'lineage' %}is-active{% endif %}">
+      <a href="/tools/lineage?guide=1&amp;step=lineage">4. Lineage</a>
+    </li>
+  </ol>
+  {% if step == 'ingest' %}
+  <p class="dk-first-pipeline-hint">Upload a CSV you are allowed to use, then continue to Pipeline.</p>
+  <a class="btn btn-sm btn-primary" href="/tools/pipeline?guide=1&amp;step=pipeline">Next: Run pipeline</a>
+  {% elif step == 'pipeline' %}
+  <p class="dk-first-pipeline-hint">Pick your file, execute (or start a pipeline job), then track the run.</p>
+  <a class="btn btn-sm btn-primary" href="/tools/jobs?guide=1&amp;step=jobs">Next: Track in Jobs</a>
+  {% elif step == 'jobs' %}
+  <p class="dk-first-pipeline-hint">When status is <em>succeeded</em>, open Lineage — the OpenLineage run id matches the job id.</p>
+  <a class="btn btn-sm btn-primary" href="/tools/lineage?guide=1&amp;step=lineage">Next: View lineage</a>
+  {% elif step == 'lineage' %}
+  <p class="dk-first-pipeline-hint dk-first-pipeline-done-msg">First pipeline complete. Search your file above or open Marquez to confirm the run.</p>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="dk-first-pipeline-dismiss">Dismiss guide</button>
+  {% else %}
+  <p class="dk-first-pipeline-hint">One path: upload a file, run a pipeline, confirm the job, then see lineage.</p>
+  <a class="btn btn-sm btn-primary" href="/tools/ingestion?guide=1&amp;step=ingest">Start: Upload data</a>
+  {% endif %}
+</div>
+<style>
+  .dk-first-pipeline {
+    border: 1px solid var(--dk-accent, #2a6f6a);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.25rem;
+    background: color-mix(in srgb, var(--dk-accent, #2a6f6a) 8%, transparent);
+  }
+  .dk-first-pipeline-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: baseline;
+    margin-bottom: 0.5rem;
+  }
+  .dk-first-pipeline-sub { font-size: 0.85rem; opacity: 0.75; }
+  .dk-first-pipeline-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.65rem;
+    font-size: 0.9rem;
+  }
+  .dk-first-pipeline-steps a { text-decoration: none; }
+  .dk-first-pipeline-steps .is-active a { font-weight: 600; text-decoration: underline; }
+  .dk-first-pipeline-steps .is-done a { opacity: 0.7; }
+  .dk-first-pipeline-hint { margin: 0 0 0.65rem; font-size: 0.9rem; }
+</style>
+<script>
+(function () {
+  var root = document.getElementById("dk-first-pipeline");
+  if (!root) return;
+  var KEY = "dk-first-pipeline-done";
+  try {
+    if (localStorage.getItem(KEY) === "1" && !root.getAttribute("data-finish")) {
+      root.style.display = "none";
+      return;
+    }
+  } catch (e) {}
+  if (root.getAttribute("data-finish") === "1") {
+    try { localStorage.setItem(KEY, "1"); } catch (e) {}
+  }
+  var btn = document.getElementById("dk-first-pipeline-dismiss");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      try { localStorage.setItem(KEY, "1"); } catch (e) {}
+      root.style.display = "none";
+    });
+  }
+})();
+</script>

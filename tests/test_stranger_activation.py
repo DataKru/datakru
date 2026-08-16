@@ -57,6 +57,9 @@ class StrangerActivationTests(unittest.TestCase):
         self.assertIn("text/html", r.headers.get("content-type", ""))
         self.assertIn("get-started", r.text)
         self.assertIn("First 15 minutes", r.text)
+        self.assertIn('id="faq"', r.text)
+        self.assertIn("What file types work", r.text)
+        self.assertIn("What’s not shipped yet", r.text)
 
     def test_openapi_moved(self):
         r = self.client.get("/api/reference")
@@ -66,6 +69,7 @@ class StrangerActivationTests(unittest.TestCase):
         r = self.client.get("/support")
         self.assertEqual(r.status_code, 200)
         self.assertIn("/docs#get-started", r.text)
+        self.assertIn("/docs#faq", r.text)
 
     def test_tool_pages_load_for_fresh_user(self):
         paths = [

@@ -1,42 +1,44 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from sqlalchemy import text
-from app.database import get_db
+"""Liveness and readiness health endpoints."""
+
+from __future__ import annotations
+
 import time
 
-router = APIRouter()
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+
+router = APIRouter(tags=["Health"])
+
 
 @router.get("/health")
 async def health_check():
-    """
-    Simple health check endpoint for Kubernetes liveness probe
-    """
-    return {
-        "status": "healthy",
-        "timestamp": time.time(),
-        "service": "DataKru Data Engineering Application"
-    }
+    """Kubernetes liveness + UptimeRobot. Keep payload minimal and stable."""
+    return {"status": "healthy"}
+
 
 @router.get("/health/db")
 async def database_health_check(db: Session = Depends(get_db)):
     """
-    Database health check endpoint for Kubernetes readiness probe
+    Deep check for readiness / optional monitors.
+    Returns 503 when the database is unreachable.
     """
     try:
-        # Test database connection
         db.execute(text("SELECT 1"))
         return {
             "status": "healthy",
             "database": "connected",
-            "timestamp": time.time()
+            "timestamp": time.time(),
         }
-    except Exception as e:
+    except Exception as exc:
         raise HTTPException(
             status_code=503,
             detail={
                 "status": "unhealthy",
                 "database": "disconnected",
-                "error": str(e),
-                "timestamp": time.time()
-            }
-        ) 
+                "error": str(exc),
+                "timestamp": time.time(),
+            },
+        ) from exc

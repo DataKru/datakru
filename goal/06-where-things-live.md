@@ -13,6 +13,7 @@
 | [04-rubric-what-a-plus-plus-means.md](04-rubric-what-a-plus-plus-means.md) | “Can we call this A++ yet?” |
 | [05-aligned-master-checklist.md](05-aligned-master-checklist.md) | **Weekly/daily execution** — check boxes here |
 | [06-where-things-live.md](06-where-things-live.md) | Map: goal vs roadmap vs marketing |
+| [07-pending-list.md](07-pending-list.md) | What’s still open after reconciling Tier 1/2 vs master (dated) |
 
 ## Sibling folders (linked from checklist)
 
@@ -25,6 +26,7 @@
 | [../roadmap/content/](../roadmap/content/) | X post calendar, distribution log |
 | [../docs/DATA_AGENT_ROADMAP.md](../docs/DATA_AGENT_ROADMAP.md) | **How to build** agent, jobs, connectors, SLM |
 | [../docs/DATA_AND_OPS_SPEC.md](../docs/DATA_AND_OPS_SPEC.md) | Shipped vs planned product/ops detail |
+| [../docs/DEVELOPMENT_TASKS.md](../docs/DEVELOPMENT_TASKS.md) | **Engineering backlog** — P0→P3 tasks to make E2E solid |
 
 ## Rule
 

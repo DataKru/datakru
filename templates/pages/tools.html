@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Tools — DataKru</title>
+  {% set seo_title = "Tools — DataKru" %}
+  {% set seo_description = "Six composable DataKru tools on one surface: Ingestion, Quality, Standardize, Mapping, Transform, and Explore. Upload files, clean data, and ship insight." %}
+  {% set seo_canonical_path = "/tools" %}
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-tools-intro { max-width: 40rem; margin-bottom: var(--dk-space-10); }
+    .dk-tools-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0;
+      border-top: 0.5px solid var(--dk-ash-soft);
+      border-left: 0.5px solid var(--dk-ash-soft);
+      margin: var(--dk-space-8) 0 var(--dk-space-10);
+    }
+    .dk-tools-item {
+      padding: var(--dk-space-8);
+      border-right: 0.5px solid var(--dk-ash-soft);
+      border-bottom: 0.5px solid var(--dk-ash-soft);
+      background: var(--dk-bg-elevated);
+    }
+    .dk-tools-item .dk-tool-label {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-xs);
+      color: var(--dk-fg-subtle);
+      letter-spacing: 0.12em;
+      margin-bottom: var(--dk-space-3);
+    }
+    .dk-tools-item h2 {
+      margin: 0 0 var(--dk-space-3);
+      font-size: var(--dk-text-lg);
+      color: var(--dk-fg);
+    }
+    .dk-tools-item p { margin: 0 0 var(--dk-space-5); font-size: var(--dk-text-sm); }
+    .dk-tools-item a.dk-tool-link {
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg);
+      text-decoration: none;
+      border-bottom: 0.5px solid var(--dk-border-strong);
+    }
+    .dk-tools-item a.dk-tool-link:hover { border-color: var(--dk-fg); }
+    .dk-tools-note {
+      margin-top: var(--dk-space-8);
+      padding: var(--dk-space-6);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      max-width: 40rem;
+    }
+  </style>
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main">
+    <p class="dk-overline" style="margin:0 0 var(--dk-space-4);">Product</p>
+    <h1>Tools</h1>
+    <p class="dk-tools-intro">
+      Six composable tools on one surface. Upload files today; run quality, standardize, map, transform, and explore —
+      without leaving the workspace. Sign in to open any tool.
+    </p>
+
+    <div class="dk-tools-list">
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">01</div>
+        <h2>Ingestion</h2>
+        <p>Upload CSV, Excel, or JSON into your workspace. Structure detection and validation on the way in. Warehouse and API connectors are on the roadmap — not live in beta.</p>
+        <a class="dk-tool-link" href="/tools/ingestion">Open Ingestion →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">02</div>
+        <h2>Quality</h2>
+        <p>Find what’s broken before your dashboard does — nulls, type issues, and rule checks on the datasets you already uploaded.</p>
+        <a class="dk-tool-link" href="/tools/quality">Open Quality →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">03</div>
+        <h2>Standardize</h2>
+        <p>Same fields, same shape, every time. Align naming and units so every downstream step reads one truth.</p>
+        <a class="dk-tool-link" href="/tools/standardization">Open Standardize →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">04</div>
+        <h2>Mapping</h2>
+        <p>Connect schemas that were never meant to talk. Map columns across sources into a consistent model.</p>
+        <a class="dk-tool-link" href="/tools/mapping">Open Mapping →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">05</div>
+        <h2>Transform</h2>
+        <p>Shape data into whatever the next system needs — filters, joins, and derived columns before you export or explore.</p>
+        <a class="dk-tool-link" href="/tools/transformation">Open Transform →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">06</div>
+        <h2>Explore</h2>
+        <p>Ask questions and get charts. Exploratory views and Metabase-backed dashboards without writing SQL to start.</p>
+        <a class="dk-tool-link" href="/tools/eda">Open Explore →</a>
+      </article>
+    </div>
+
+    <p>
+      <a class="dk-btn dk-btn-primary" href="/auth/register">Start free →</a>
+      <a class="dk-btn dk-btn-ghost" href="/platform" style="margin-left:var(--dk-space-3);">How the platform works</a>
+    </p>
+
+    <p class="dk-tools-note">
+      Looking for the end-to-end flow (upload → quality → analyze)? See
+      <a href="/platform">Platform</a>. For limits and plans, see <a href="/pricing">Pricing</a>.
+    </p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+</body>
+</html>

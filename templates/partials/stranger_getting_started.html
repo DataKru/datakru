@@ -4,12 +4,14 @@
     Upload-only today — no warehouse connectors required. Start with a CSV you are allowed to use.
     Fair-use caps are on <a href="/pricing">pricing</a>.
   </p>
+  {% set guide_step = '' %}
+  {% include "partials/first_pipeline_checklist.html" %}
   <ol>
     <li><strong>Register</strong> — <a href="/auth/register">Create a free account</a> (no card).</li>
-    <li><strong>Upload</strong> — <a href="/tools/ingestion">Ingestion</a>: choose a <code>.csv</code> file (under {{ fair_use_limits().upload_mb }} MB).</li>
-    <li><strong>Pipeline</strong> — <a href="/tools/pipeline">Pipeline</a>: run a job on that file (quality or transform steps you need).</li>
-    <li><strong>Track jobs</strong> — <a href="/tools/jobs">Jobs</a>: confirm status <em>completed</em> and open logs if something fails.</li>
-    <li><strong>Optional</strong> — <a href="/tools/lineage">Lineage</a> for OpenLineage view · <a href="/tools/ml">ML Studio</a> after you have a labeled CSV.</li>
+    <li><strong>Upload</strong> — <a href="/tools/ingestion?guide=1&amp;step=ingest">Ingestion</a>: choose a <code>.csv</code> file (under {{ fair_use_limits().upload_mb }} MB).</li>
+    <li><strong>Pipeline</strong> — <a href="/tools/pipeline?guide=1&amp;step=pipeline">Pipeline</a>: run a job on that file.</li>
+    <li><strong>Track jobs</strong> — <a href="/tools/jobs?guide=1&amp;step=jobs">Jobs</a>: confirm status <em>succeeded</em>.</li>
+    <li><strong>Lineage</strong> — <a href="/tools/lineage?guide=1&amp;step=lineage">Lineage</a>: OpenLineage view (run id matches job id). Optional next: <a href="/tools/ml">ML Studio</a>.</li>
   </ol>
   <p>
     Stuck? <a href="/support">Support</a> · <a href="mailto:hello@datakru.com">hello@datakru.com</a>

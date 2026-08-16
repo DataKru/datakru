@@ -27,10 +27,17 @@
   <meta name="theme-color" content="#0A0E1A" media="(prefers-color-scheme: dark)">
 
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://datakru.com/">
   <meta property="og:title" content="DataKru — Data and AI, democratized">
   <meta property="og:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
   <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
+  <meta property="og:site_name" content="DataKru">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@datakruHQ">
+  <meta name="twitter:title" content="DataKru — Data and AI, democratized">
+  <meta name="twitter:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
+  <meta name="twitter:image" content="https://datakru.com/web-assets/og-image.png">
+  <link rel="canonical" href="https://datakru.com/">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -147,6 +154,17 @@
     .dk-diagram svg { width: 100%; height: auto; max-height: 220px; }
 
     .dk-coming { padding: var(--dk-space-20) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-disha { padding: var(--dk-space-20) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-disha-teaser {
+      margin-top: var(--dk-space-8);
+      padding: var(--dk-space-6) 0 0;
+      border-top: 0.5px solid var(--dk-ash-soft);
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      max-width: var(--dk-prose-max);
+      line-height: var(--dk-leading-body);
+    }
+    .dk-disha-teaser strong { color: var(--dk-fg); font-weight: 500; }
     .dk-coming-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -243,13 +261,13 @@
         <div class="dk-hero-copy">
           <div class="dk-eyebrow">
             <span class="dk-signal-dot"></span>
-            <span>Now in beta — six tools, free forever</span>
+            <span>Free beta — fair-use limits apply</span>
           </div>
           <h1 id="hero-heading" class="dk-hero-title-stack">
             <span class="dk-hero-brand-line">datakru<span class="dk-nav-brand-dot">.</span></span>
             <span class="dk-hero-title-core">Give every builder the power to ship with data.</span>
           </h1>
-          <p class="dk-hero-sub">Ingest, standardize, and explore with six composable tools on one surface — for developers and businesses who want practical workflows, fast iteration, and clear ownership of the pipeline.</p>
+          <p class="dk-hero-sub">Start with file uploads, then run quality, pipelines, and jobs on one surface. Built for solo builders and small teams in beta — one account per person today; team workspaces and connectors are on the roadmap.</p>
           <div class="dk-actions">
             <a href="/auth/register" class="dk-btn dk-btn-primary">Start free →</a>
             <a href="/blogs" class="dk-btn dk-btn-secondary">Read the blog</a>
@@ -261,10 +279,10 @@
               <!-- Sources row -->
               <rect x="24" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
               <text x="68" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">CSV</text>
-              <rect x="128" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-              <text x="172" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">DB</text>
-              <rect x="232" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-              <text x="276" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">API</text>
+              <rect x="128" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
+              <text x="172" y="63" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="8" letter-spacing="0.08em">CONNECTORS</text>
+              <rect x="232" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
+              <text x="276" y="63" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="8" letter-spacing="0.08em">LATER</text>
               <path d="M68 76 L68 108 M172 76 L172 108 M276 76 L276 108" stroke="var(--dk-fg)" stroke-width="1"/>
               <path d="M68 108 L276 108 L276 120" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
               <!-- Medium / surface -->
@@ -292,7 +310,7 @@
         <div class="dk-tool">
           <div class="dk-tool-label">01</div>
           <div class="dk-tool-name">Ingestion</div>
-          <div class="dk-tool-desc">Pipe any source in. CSV to CDC, spreadsheet to stream.</div>
+          <div class="dk-tool-desc">Upload CSV and similar files today. Connectors for warehouses and APIs are on the roadmap.</div>
         </div>
         <div class="dk-tool">
           <div class="dk-tool-label">02</div>
@@ -322,6 +340,25 @@
       </div>
     </section>
 
+    <section class="dk-disha" aria-labelledby="disha-heading">
+      <div class="dk-section-head">
+        <div class="dk-overline">Data agent</div>
+        <h2 id="disha-heading" class="dk-section-title">Meet Disha</h2>
+        <p class="dk-section-lede">
+          DataKru’s Disha greets you by name and helps with quality checks, pipelines, and lineage —
+          type a command today; voice when configured. Rules-based guidance you can confirm before anything runs.
+        </p>
+      </div>
+      <p class="dk-disha-teaser">
+        <strong>Coming Ganesh Chaturthi</strong> — AI analytics for festival demand.
+        Not live in the product yet; the platform you can use today is upload → quality → explore.
+      </p>
+      <div class="dk-actions" style="margin-top:var(--dk-space-8);">
+        <a href="/auth/register" class="dk-btn dk-btn-primary">Try the beta →</a>
+        <a href="/docs" class="dk-btn dk-btn-secondary">First-run guide</a>
+      </div>
+    </section>
+
     <section class="dk-how" aria-labelledby="how-heading">
       <div class="dk-section-head">
         <div class="dk-overline">Three steps</div>
@@ -333,8 +370,8 @@
           <div class="dk-step">
             <span class="dk-step-num">01</span>
             <div>
-              <h3 class="dk-step-title">Connect your sources</h3>
-              <p class="dk-step-desc">Pull from spreadsheets, databases, and streams into one workspace.</p>
+              <h3 class="dk-step-title">Upload your files</h3>
+              <p class="dk-step-desc">Bring CSVs and exports into your workspace. Database and cloud connectors are coming after beta.</p>
             </div>
           </div>
           <div class="dk-step">
@@ -377,6 +414,11 @@
       </div>
       <div class="dk-coming-grid">
         <article class="dk-coming-card">
+          <span class="dk-coming-pill">Coming Ganesh Chaturthi</span>
+          <h3 class="dk-coming-name">Festival demand analytics</h3>
+          <p class="dk-coming-desc">AI analytics for festival demand — teased now, shipping for Ganesh. Not live in-app on Independence Day.</p>
+        </article>
+        <article class="dk-coming-card">
           <span class="dk-coming-pill">Coming soon</span>
           <h3 class="dk-coming-name">Observability</h3>
           <p class="dk-coming-desc">Real-time monitoring and alerting for data pipelines and processes.</p>
@@ -391,12 +433,21 @@
           <h3 class="dk-coming-name">Streaming</h3>
           <p class="dk-coming-desc">Real-time data processing and streaming analytics capabilities.</p>
         </article>
-        <article class="dk-coming-card">
-          <span class="dk-coming-pill">Coming soon</span>
-          <h3 class="dk-coming-name">Data labelling</h3>
-          <p class="dk-coming-desc">Automated and manual data labeling for machine learning workflows.</p>
-        </article>
       </div>
+    </section>
+
+    <section class="dk-pricing" aria-labelledby="beta-truth-heading">
+      <h2 id="beta-truth-heading" class="visually-hidden">What beta includes</h2>
+      <p style="max-width:640px;margin:0 auto var(--dk-space-8);font-size:var(--dk-text-sm);color:var(--dk-fg-muted);line-height:1.55;">
+        <strong style="color:var(--dk-fg);font-weight:500;">Beta honesty:</strong>
+        No team RBAC yet (one login per person).
+        Upload-first — not S3 or warehouse connectors in the product today.
+        Pipelines and jobs run on demand; scheduled cron is not live.
+        Dashboard assistant is <strong style="color:var(--dk-fg);font-weight:500;">DataKru’s Disha</strong> —
+        rules-based today (type a command; voice when Sarvam is configured).
+        AI analytics for festival demand is <strong style="color:var(--dk-fg);font-weight:500;">Coming Ganesh Chaturthi</strong> — not live yet.
+        We do not offer 24/7 product SLA — enterprise work is a scoped consulting sprint.
+      </p>
     </section>
 
     <section class="dk-pricing" aria-labelledby="pricing-heading">

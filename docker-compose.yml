@@ -1,6 +1,17 @@
 version: '3.8'
 
 services:
+  # Redis — job queue for local RQ worker (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: datakru-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - datakru-network
+    restart: unless-stopped
+
   # Marquez PostgreSQL Database
   marquez-db:
     image: postgres:13

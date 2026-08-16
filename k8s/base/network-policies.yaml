@@ -1,10 +1,13 @@
 # Egress NetworkPolicies for the ML stack.
 #
-# The cluster enforces a namespace-wide `default-deny-egress` (podSelector: {}),
-# so every pod can only egress where an explicit allow policy permits it.
-# DNS is already allowed for all pods via `allow-dns-egress`, and the app can
-# already reach MySQL via `allow-datakru-internal-db`. These two policies open
-# the remaining required paths for MLflow:
+# The cluster enforces a namespace-wide `default-deny-egress` (podSelector: {}).
+# DNS is allowed via `allow-dns-egress`; app→MySQL via `allow-datakru-internal-db`.
+#
+# IMPORTANT: MLflow pods must carry labels that match allow-mlflow-db's podSelector.
+# If kustomize adds app.kubernetes.io/part-of=datakru to the selector, the MLflow
+# Deployment pod template must include that label too (see mlflow.yaml) — otherwise
+# default-deny blocks MySQL and the server never binds :5000.
+#
 #   1. MLflow (app=mlflow) -> MySQL (app=mysql):3306  (backend store)
 #   2. App   (app=datakru-app) -> MLflow (app=mlflow):5000 (tracking server)
 apiVersion: networking.k8s.io/v1
@@ -48,3 +51,30 @@ spec:
       ports:
         - port: 5000
           protocol: TCP
+---
+# Welcome / consulting email via Brevo SMTP (default-deny-egress blocks this otherwise).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-smtp-egress
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - port: 587
+          protocol: TCP
+        - port: 465
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16

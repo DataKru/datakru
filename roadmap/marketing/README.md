@@ -10,6 +10,8 @@ Plans for **how we get attention**, **how we sell**, and **what we automate** vs
 | [04-targeting-and-automation.md](04-targeting-and-automation.md) | **Who to target** + rules you can automate |
 | [targeting-rules.yaml](targeting-rules.yaml) | Machine-readable ICP filters (for tools/scripts) |
 | **[distribution/](distribution/README.md)** | **Per-publish checklists, channel SOPs, UTMs, weekly rhythm** |
+| **[commercial/](commercial/README.md)** | **2 pitch drafts, first-sprint path, case study skeleton** |
+| **[festival-gtm-2026/](../festival-gtm-2026/README.md)** | **Festival GTM 2026** — Aug 15 live + Disha; Ganesh demo; Dussehra users; Diwali peak |
 | [content/](../content/) | Post copy (e.g. X calendar) + distribution log |
 
 Parent plan: [../04-go-to-market.md](../04-go-to-market.md) · Checklist: [../goal/05-aligned-master-checklist.md](../goal/05-aligned-master-checklist.md)
