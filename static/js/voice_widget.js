@@ -85,7 +85,15 @@
     function renderRunData(data, error) {
         if (!runResultEl) return;
         runResultEl.innerHTML = "";
-        const payload = data && typeof data === "object" ? data : {};
+        const payload = data && typeof data === "object" ? { ...data } : {};
+        if (payload.asr && typeof payload.asr === "object") {
+            payload.voice_input = {
+                transcript: payload.asr.text || "",
+                language: payload.asr.language || "auto",
+                language_confidence: payload.asr.language_probability
+            };
+            delete payload.asr;
+        }
         const entries = Object.entries(payload);
         if (error) entries.unshift(["error", error]);
         if (!entries.length) {
@@ -144,10 +152,9 @@
                     ? Math.round(result.confidence * 100) + "%"
                     : "—";
         }
-        const asr = result.data && result.data.asr;
         if (runProviderEl) {
             runProviderEl.textContent =
-                (asr && asr.provider ? asr.provider + " STT" : "Rules engine");
+                result.data && result.data.asr ? "Voice input" : "DataKru agent";
         }
         if (runModeEl) runModeEl.textContent = mode === "voice" ? "Voice" : "Text";
         if (runRequestEl) runRequestEl.textContent = result.request_id || "—";

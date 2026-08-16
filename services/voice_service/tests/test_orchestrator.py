@@ -34,6 +34,17 @@ class VoiceServiceOrchestratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.requires_confirmation)
         self.assertEqual(result.data["preview_action"], "run_pipeline")
 
+    async def test_analytics_request_maps_to_auto_eda(self):
+        result = await process_transcript(
+            "give me automated analytics",
+            cookie_header="session_token=test",
+            request_id="test-analytics",
+        )
+        self.assertFalse(result.ok)
+        self.assertEqual(result.intent, VoiceIntent.EDA_SUMMARY)
+        self.assertEqual(result.error, "missing_entities")
+        self.assertIn("file_path", result.missing_entities)
+
     async def test_auth_required_without_session_cookie(self):
         result = await process_transcript(
             "show lineage for orders.csv",

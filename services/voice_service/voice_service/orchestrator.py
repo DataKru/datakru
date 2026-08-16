@@ -198,7 +198,10 @@ def parse_command(text: str) -> ParsedVoiceCommand:
             0.8,
             "I can look up lineage for a file name or dataset.",
         )
-    if "eda" in normalized or "exploratory" in normalized or "summary" in normalized:
+    if any(
+        term in normalized
+        for term in ("eda", "exploratory", "summary", "analytic", "analyze", "analyse", "profile")
+    ):
         return _build_parsed_command(
             VoiceIntent.EDA_SUMMARY,
             text,
