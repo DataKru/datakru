@@ -383,6 +383,203 @@
         }
         .dk-disha-voice-only { display: none; }
         .dk-disha[data-mode="voice"] .dk-disha-voice-only { display: inline-flex; }
+        .dk-disha-exchange {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 272px;
+            min-height: 260px;
+            background: var(--dk-bg);
+        }
+        .dk-disha-exchange .dk-disha-chat {
+            min-height: 260px;
+            border-right: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-orb-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: var(--dk-space-4);
+            padding: var(--dk-space-6);
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--dk-accent) 7%, transparent), transparent 48%),
+                linear-gradient(180deg, var(--dk-bg-elevated), var(--dk-bg));
+        }
+        .dk-disha-orb-stage {
+            --voice-level: 0;
+            width: 184px;
+            height: 184px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            isolation: isolate;
+        }
+        .dk-disha-orb {
+            width: 116px;
+            height: 116px;
+            position: relative;
+            border-radius: 50%;
+            border: 1px solid color-mix(in srgb, var(--dk-fg) 38%, transparent);
+            background:
+                radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--dk-accent) 22%, transparent), transparent 30%),
+                radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--dk-fg) 8%, transparent), transparent 68%);
+            box-shadow:
+                inset 0 0 24px color-mix(in srgb, var(--dk-fg) 8%, transparent),
+                0 0 34px color-mix(in srgb, var(--dk-accent) 10%, transparent);
+            animation: dk-orb-breathe 4.8s ease-in-out infinite;
+            transition: border-color 220ms ease, box-shadow 220ms ease, transform 120ms ease;
+        }
+        .dk-disha-orb::before,
+        .dk-disha-orb::after {
+            content: "";
+            position: absolute;
+            inset: 12px -1px;
+            border: 0.5px solid color-mix(in srgb, var(--dk-fg) 26%, transparent);
+            border-radius: 50%;
+        }
+        .dk-disha-orb::before { transform: rotate(62deg); }
+        .dk-disha-orb::after { transform: rotate(-62deg); }
+        .dk-disha-orb-latitude {
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            height: 32px;
+            top: 41px;
+            border-top: 0.5px solid color-mix(in srgb, var(--dk-fg) 24%, transparent);
+            border-bottom: 0.5px solid color-mix(in srgb, var(--dk-fg) 24%, transparent);
+            border-radius: 50%;
+        }
+        .dk-disha-orb-core {
+            position: absolute;
+            width: 19px;
+            height: 19px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) scale(calc(1 + (var(--voice-level) * 0.7)));
+            border-radius: 50%;
+            background: var(--dk-accent);
+            box-shadow: 0 0 22px color-mix(in srgb, var(--dk-accent) 70%, transparent);
+            transition: transform 60ms linear;
+        }
+        .dk-disha-wave {
+            position: absolute;
+            width: 116px;
+            height: 116px;
+            border-radius: 50%;
+            border: 1px solid transparent;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .dk-disha-wave.is-front {
+            border-color: color-mix(in srgb, var(--dk-accent) 64%, transparent);
+            box-shadow: 0 0 18px color-mix(in srgb, var(--dk-accent) 18%, transparent);
+        }
+        .dk-disha-wave.is-back {
+            border-color: color-mix(in srgb, #4b7198 55%, transparent);
+            border-style: dashed;
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-wave.is-front {
+            animation: dk-wave-out 1.55s ease-out infinite;
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-wave.is-front.is-delay {
+            animation-delay: 0.72s;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-wave.is-back {
+            animation: dk-wave-in 1.35s ease-in infinite;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-wave.is-back.is-delay {
+            animation-delay: 0.62s;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-orb {
+            animation: none;
+            transform: scale(calc(1 + (var(--voice-level) * 0.08)));
+            border-color: color-mix(in srgb, #4b7198 65%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-orb {
+            border-color: var(--dk-accent);
+            animation-duration: 1.15s;
+        }
+        .dk-disha-orb-stage[data-state="processing"] .dk-disha-orb {
+            animation-play-state: paused;
+            border-color: var(--dk-fg-subtle);
+            filter: saturate(0.45);
+        }
+        .dk-disha-compute-node {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--dk-accent);
+            opacity: 0;
+        }
+        .dk-disha-orb-stage[data-state="processing"] .dk-disha-compute-node {
+            opacity: 1;
+            animation: dk-compute-orbit 1.25s linear infinite;
+        }
+        .dk-disha-compute-node.is-two { animation-delay: -0.42s !important; }
+        .dk-disha-compute-node.is-three { animation-delay: -0.84s !important; }
+        .dk-disha-flow-label {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: var(--dk-font-mono);
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            opacity: 0.55;
+        }
+        .dk-disha-flow-label.is-disha { left: -1px; }
+        .dk-disha-flow-label.is-you { right: 8px; }
+        .dk-disha-orb-copy { text-align: center; }
+        .dk-disha-orb-state {
+            display: block;
+            font-family: var(--dk-font-mono);
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--dk-fg);
+        }
+        .dk-disha-orb-detail {
+            display: block;
+            margin-top: 4px;
+            font-size: 11px;
+            color: var(--dk-fg-subtle);
+        }
+        @keyframes dk-orb-breathe {
+            0%, 100% { transform: scale(0.98) rotate(0deg); }
+            50% { transform: scale(1.02) rotate(4deg); }
+        }
+        @keyframes dk-wave-out {
+            0% { transform: scale(0.62); opacity: 0.68; }
+            100% { transform: scale(1.48); opacity: 0; }
+        }
+        @keyframes dk-wave-in {
+            0% { transform: scale(1.48); opacity: 0; }
+            25% { opacity: 0.58; }
+            100% { transform: scale(0.62); opacity: 0; }
+        }
+        @keyframes dk-compute-orbit {
+            from { transform: rotate(0deg) translateX(72px) rotate(0deg); }
+            to { transform: rotate(360deg) translateX(72px) rotate(-360deg); }
+        }
+        @media (max-width: 800px) {
+            .dk-disha-exchange { grid-template-columns: 1fr; }
+            .dk-disha-exchange .dk-disha-chat {
+                border-right: 0;
+                border-bottom: 0.5px solid var(--dk-ash-soft);
+            }
+            .dk-disha-orb-panel {
+                min-height: 190px;
+                flex-direction: row;
+            }
+            .dk-disha-orb-stage { transform: scale(0.82); margin: -18px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .dk-disha-orb,
+            .dk-disha-wave,
+            .dk-disha-compute-node { animation: none !important; }
+        }
         .dk-dash-grid-2 {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -573,7 +770,30 @@
                 </div>
             </div>
 
-            <div id="voice-response" class="dk-disha-chat" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <div class="dk-disha-exchange">
+                <div id="voice-response" class="dk-disha-chat" role="log" aria-live="polite" aria-relevant="additions"></div>
+                <aside class="dk-disha-orb-panel" aria-label="Disha activity">
+                    <div id="disha-orb-stage" class="dk-disha-orb-stage" data-state="ready" aria-hidden="true">
+                        <span class="dk-disha-flow-label is-disha">Disha</span>
+                        <span class="dk-disha-flow-label is-you">You</span>
+                        <span class="dk-disha-wave is-front"></span>
+                        <span class="dk-disha-wave is-front is-delay"></span>
+                        <span class="dk-disha-wave is-back"></span>
+                        <span class="dk-disha-wave is-back is-delay"></span>
+                        <span class="dk-disha-orb">
+                            <span class="dk-disha-orb-latitude"></span>
+                            <span class="dk-disha-orb-core"></span>
+                        </span>
+                        <span class="dk-disha-compute-node"></span>
+                        <span class="dk-disha-compute-node is-two"></span>
+                        <span class="dk-disha-compute-node is-three"></span>
+                    </div>
+                    <div class="dk-disha-orb-copy" aria-live="polite">
+                        <span id="disha-orb-state" class="dk-disha-orb-state">Ready</span>
+                        <span id="disha-orb-detail" class="dk-disha-orb-detail">Voice channel standing by</span>
+                    </div>
+                </aside>
+            </div>
 
             <div class="dk-disha-composer">
                 <label class="dk-dash-label" for="voice-transcript">Message or command</label>

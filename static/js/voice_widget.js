@@ -20,6 +20,9 @@
     const modeTextBtn = $("disha-mode-text");
     const modeVoiceBtn = $("disha-mode-voice");
     const statusPill = $("disha-status-pill");
+    const orbStage = $("disha-orb-stage");
+    const orbStateEl = $("disha-orb-state");
+    const orbDetailEl = $("disha-orb-detail");
 
     if (!stateEl || !transcriptEl || !responseEl || !sendBtn || !shell) {
         return;
@@ -35,6 +38,8 @@
     let modeChosenByUser = false;
     let greetingPayload = null;
     let staticVoiceBase = "/static/voice/disha";
+    let micAudioContext = null;
+    let micAnimationFrame = null;
 
     function setState(message, variant) {
         stateEl.textContent = message;
@@ -45,6 +50,57 @@
         if (!statusPill) return;
         statusPill.textContent = label;
         statusPill.className = "dk-disha-status-pill" + (live ? " is-live" : "");
+    }
+
+    function setOrbState(state, label, detail) {
+        if (orbStage) {
+            orbStage.setAttribute("data-state", state || "ready");
+            if (state !== "listening") {
+                orbStage.style.setProperty("--voice-level", "0");
+            }
+        }
+        if (orbStateEl) orbStateEl.textContent = label || "Ready";
+        if (orbDetailEl) orbDetailEl.textContent = detail || "Voice channel standing by";
+    }
+
+    function startMicVisualizer(stream) {
+        if (!orbStage || !window.AudioContext) return;
+        stopMicVisualizer();
+        try {
+            micAudioContext = new AudioContext();
+            const analyser = micAudioContext.createAnalyser();
+            const source = micAudioContext.createMediaStreamSource(stream);
+            const samples = new Uint8Array(analyser.fftSize);
+            analyser.smoothingTimeConstant = 0.72;
+            source.connect(analyser);
+
+            function drawVoiceLevel() {
+                analyser.getByteTimeDomainData(samples);
+                let sum = 0;
+                for (let i = 0; i < samples.length; i += 1) {
+                    const value = (samples[i] - 128) / 128;
+                    sum += value * value;
+                }
+                const level = Math.min(1, Math.sqrt(sum / samples.length) * 5.5);
+                orbStage.style.setProperty("--voice-level", level.toFixed(3));
+                micAnimationFrame = requestAnimationFrame(drawVoiceLevel);
+            }
+            drawVoiceLevel();
+        } catch (e) {
+            /* The listening animation still works without amplitude data. */
+        }
+    }
+
+    function stopMicVisualizer() {
+        if (micAnimationFrame) {
+            cancelAnimationFrame(micAnimationFrame);
+            micAnimationFrame = null;
+        }
+        if (micAudioContext) {
+            micAudioContext.close().catch(function () {});
+            micAudioContext = null;
+        }
+        if (orbStage) orbStage.style.setProperty("--voice-level", "0");
     }
 
     function stopAudio() {
@@ -64,17 +120,20 @@
         stopAudio();
         currentAudio = new Audio(url);
         setPill("Speaking", true);
+        setOrbState("speaking", "Disha speaking", "Response propagating outward");
         return currentAudio
             .play()
             .then(function () {
                 currentAudio.onended = function () {
                     setPill("Voice", true);
+                    setOrbState("ready", "Ready", "Voice channel standing by");
                 };
                 return true;
             })
             .catch(function () {
                 setState("Audio blocked — tap Play greeting again, or stay in Text mode.", "text-warning");
                 setPill("Voice", true);
+                setOrbState("ready", "Ready", "Tap Play greeting to hear Disha");
                 return false;
             });
     }
@@ -106,6 +165,7 @@
 
     async function speakText(text) {
         if (mode !== "voice" || !text) return;
+        setOrbState("processing", "Preparing voice", "Selecting and caching the response");
         try {
             const response = await fetch(voiceServiceBaseUrl + "/tts", {
                 method: "POST",
@@ -117,12 +177,16 @@
                     speaker: speakerEl ? speakerEl.value || "ritu" : "ritu"
                 })
             });
-            if (!response.ok) return;
+            if (!response.ok) {
+                setOrbState("ready", "Ready", "Text response is available");
+                return;
+            }
             const blob = await response.blob();
             const url = URL.createObjectURL(blob);
             await playUrl(url);
         } catch (e) {
             /* fail soft */
+            setOrbState("ready", "Ready", "Text response is available");
         }
     }
 
@@ -162,6 +226,8 @@
 
         if (mode === "voice" && result.message) {
             speakText(result.message);
+        } else {
+            setOrbState("ready", "Ready", "Waiting for your next command");
         }
     }
 
@@ -185,6 +251,7 @@
         }
 
         setState("Sending…", "text-primary");
+        setOrbState("processing", "Processing", "Running the request");
         sendBtn.disabled = true;
         confirmBtn.disabled = true;
 
@@ -208,6 +275,7 @@
             if (!confirm) transcriptEl.value = "";
         } catch (error) {
             setState(error.message, "text-danger");
+            setOrbState("ready", "Needs attention", "Review the message and try again");
         } finally {
             sendBtn.disabled = false;
             confirmBtn.disabled = false;
@@ -217,6 +285,7 @@
     async function sendAudio(blob) {
         setState("Uploading audio…", "text-primary");
         setPill("Listening", true);
+        setOrbState("processing", "Transcribing", "Turning your voice into a command");
         const formData = new FormData();
         formData.append("file", blob, "voice-input.webm");
         if (languageEl.value) {
@@ -239,6 +308,7 @@
             transcriptEl.value = "";
         } catch (error) {
             setState(error.message + " You can still type.", "text-danger");
+            setOrbState("ready", "Needs attention", "You can still type your command");
         } finally {
             setPill("Voice", true);
         }
@@ -261,6 +331,7 @@
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             recorder = new MediaRecorder(stream);
             chunks = [];
+            startMicVisualizer(stream);
             recorder.ondataavailable = function (event) {
                 if (event.data.size > 0) chunks.push(event.data);
             };
@@ -276,17 +347,22 @@
             stopBtn.disabled = false;
             setState("Listening…", "text-primary");
             setPill("Listening", true);
+            setOrbState("listening", "Listening", "Your voice is flowing into Disha");
         } catch (error) {
             setState("Microphone access failed: " + error.message, "text-danger");
+            stopMicVisualizer();
+            setOrbState("ready", "Microphone unavailable", "Check browser microphone permission");
         }
     }
 
     function stopRecording() {
         if (recorder && recorder.state !== "inactive") {
             recorder.stop();
+            stopMicVisualizer();
             startBtn.disabled = false;
             stopBtn.disabled = true;
             setState("Transcribing…", "text-primary");
+            setOrbState("processing", "Processing", "Globe paused while the backend works");
         }
     }
 
@@ -321,12 +397,15 @@
 
         if (mode === "text") {
             stopAudio();
+            stopMicVisualizer();
             setPill("Text", false);
             setState("Text mode — type anytime. Switch to Voice to hear Disha.");
+            setOrbState("ready", "Text mode", "Switch to Voice for live activity");
             return;
         }
 
         setPill("Voice", true);
+        setOrbState("ready", "Voice ready", "Speak, type, or play a greeting");
         setState(
             asrEnabled
                 ? "Voice on — Play greeting or use the mic. Side effects still need Confirm."

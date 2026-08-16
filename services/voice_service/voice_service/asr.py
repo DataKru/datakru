@@ -21,6 +21,13 @@ SUPPORTED_AUDIO_TYPES = {
 }
 
 
+def normalize_audio_content_type(content_type: Optional[str]) -> Optional[str]:
+    """Return the base MIME type, ignoring browser codec parameters."""
+    if not content_type:
+        return None
+    return content_type.split(";", 1)[0].strip().lower() or None
+
+
 def get_asr_status() -> dict:
     provider = os.getenv("VOICE_ASR_PROVIDER", "faster_whisper")
     enabled = os.getenv("VOICE_ASR_ENABLED", "false").lower() == "true"
@@ -81,6 +88,7 @@ def transcribe_audio_bytes(
             "Audio transcription is disabled. Set VOICE_ASR_ENABLED=true "
             "(or configure SARVAM_API_KEY with VOICE_ASR_PROVIDER=sarvam) to enable speech-to-text."
         )
+    content_type = normalize_audio_content_type(content_type)
     if content_type and content_type not in SUPPORTED_AUDIO_TYPES:
         raise ASRUnavailableError(f"Unsupported audio format: {content_type}")
 
