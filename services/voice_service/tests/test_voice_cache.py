@@ -20,6 +20,12 @@ class VoiceCacheTests(unittest.TestCase):
         self.assertEqual(set(VOICE_OPTIONS), {"ritu", "priya", "shubh"})
         self.assertTrue(static_audio_url("hello_en_ritu") or True)
 
+    def test_static_pack_dir_does_not_raise(self):
+        from voice_service.cache import _repo_static_disha
+
+        path = _repo_static_disha()
+        self.assertTrue(str(path))
+
     def test_personalized_vs_spoken(self):
         text = greeting_text("Aditya", "en")
         spoken = greeting_audio_text("en")

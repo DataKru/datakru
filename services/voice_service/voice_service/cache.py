@@ -42,18 +42,21 @@ STATIC_LINES = {
 
 
 def _repo_static_disha() -> Path:
-    # voice_service/voice_service/cache.py → parents[3] = repo root when run from services tree
+    # Prefer explicit env, then container path, then repo-relative paths when present.
     here = Path(__file__).resolve()
-    candidates = [
-        Path(os.getenv("VOICE_STATIC_DIR", "")),
-        here.parents[3] / "static" / "voice" / "disha",  # .../dataengineeringapp
-        here.parents[2] / "static" / "voice" / "disha",
-        Path("/app/static/voice/disha"),
-    ]
+    candidates: list[Path] = []
+    env_dir = os.getenv("VOICE_STATIC_DIR", "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+    candidates.append(Path("/app/static/voice/disha"))
+    # Local/dev layouts: .../voice_service/voice_service/cache.py or .../services/...
+    for idx in (2, 3, 4):
+        if len(here.parents) > idx:
+            candidates.append(here.parents[idx] / "static" / "voice" / "disha")
     for path in candidates:
-        if path and (path / "hello_en.wav").is_file():
+        if (path / "hello_en.wav").is_file() or (path / "hello_en_ritu.wav").is_file():
             return path
-    return candidates[1] if len(here.parents) > 3 else Path("static/voice/disha")
+    return Path("/app/static/voice/disha")
 
 
 def static_pack_dir() -> Path:
