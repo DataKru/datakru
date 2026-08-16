@@ -488,7 +488,7 @@
             box-shadow: 0 0 18px color-mix(in srgb, var(--dk-accent) 18%, transparent);
         }
         .dk-disha-wave.is-back {
-            border-color: color-mix(in srgb, #4b7198 55%, transparent);
+            border-color: color-mix(in srgb, #3b82f6 68%, transparent);
             border-style: dashed;
         }
         .dk-disha-orb-stage[data-state="speaking"] .dk-disha-wave.is-front {
@@ -506,7 +506,12 @@
         .dk-disha-orb-stage[data-state="listening"] .dk-disha-orb {
             animation: none;
             transform: scale(calc(1 + (var(--voice-level) * 0.08)));
-            border-color: color-mix(in srgb, #4b7198 65%, transparent);
+            border-color: color-mix(in srgb, #3b82f6 72%, transparent);
+            box-shadow: 0 0 34px color-mix(in srgb, #3b82f6 22%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-orb-core {
+            background: #3b82f6;
+            box-shadow: 0 0 24px color-mix(in srgb, #3b82f6 76%, transparent);
         }
         .dk-disha-orb-stage[data-state="speaking"] .dk-disha-orb {
             border-color: var(--dk-accent);
@@ -516,6 +521,24 @@
             animation-play-state: paused;
             border-color: var(--dk-fg-subtle);
             filter: saturate(0.45);
+        }
+        .dk-disha-orb-stage[data-state="success"] .dk-disha-orb {
+            border-color: color-mix(in srgb, #22a06b 78%, transparent);
+            box-shadow: 0 0 36px color-mix(in srgb, #22a06b 24%, transparent);
+            animation: dk-success-settle 700ms ease-out both;
+        }
+        .dk-disha-orb-stage[data-state="success"] .dk-disha-orb-core {
+            background: #22a06b;
+            box-shadow: 0 0 24px color-mix(in srgb, #22a06b 76%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="error"] .dk-disha-orb {
+            border-color: color-mix(in srgb, #d64545 82%, transparent);
+            box-shadow: 0 0 34px color-mix(in srgb, #d64545 22%, transparent);
+            animation: dk-error-pulse 1.6s ease-in-out infinite;
+        }
+        .dk-disha-orb-stage[data-state="error"] .dk-disha-orb-core {
+            background: #d64545;
+            box-shadow: 0 0 24px color-mix(in srgb, #d64545 76%, transparent);
         }
         .dk-disha-compute-node {
             position: absolute;
@@ -668,6 +691,15 @@
         @keyframes dk-compute-orbit {
             from { transform: rotate(0deg) translateX(72px) rotate(0deg); }
             to { transform: rotate(360deg) translateX(72px) rotate(-360deg); }
+        }
+        @keyframes dk-success-settle {
+            0% { transform: scale(0.94); }
+            55% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        @keyframes dk-error-pulse {
+            0%, 100% { transform: scale(0.98); }
+            50% { transform: scale(1.02); }
         }
         @media (max-width: 800px) {
             .dk-disha-top {

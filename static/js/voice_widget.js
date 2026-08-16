@@ -49,6 +49,11 @@
     let micAudioContext = null;
     let micAnimationFrame = null;
     let requestStartedAt = null;
+    let restingOrbState = {
+        state: "ready",
+        label: "Ready",
+        detail: "Voice channel standing by"
+    };
 
     function setState(message, variant) {
         stateEl.textContent = message;
@@ -72,7 +77,21 @@
         if (orbDetailEl) orbDetailEl.textContent = detail || "Voice channel standing by";
     }
 
+    function setRestingOrbState(state, label, detail, render) {
+        restingOrbState = { state: state, label: label, detail: detail };
+        if (render !== false) setOrbState(state, label, detail);
+    }
+
+    function restoreRestingOrbState() {
+        setOrbState(
+            restingOrbState.state,
+            restingOrbState.label,
+            restingOrbState.detail
+        );
+    }
+
     function beginRun(label) {
+        setRestingOrbState("ready", "Ready", "Voice channel standing by", false);
         requestStartedAt = window.performance ? performance.now() : Date.now();
         if (runStateEl) {
             runStateEl.textContent = label || "Running";
@@ -159,6 +178,11 @@
         if (runModeEl) runModeEl.textContent = mode === "voice" ? "Voice" : "Text";
         if (runRequestEl) runRequestEl.textContent = result.request_id || "—";
         renderRunData(result.data, result.error);
+        if (result.ok) {
+            setRestingOrbState("success", "Completed", "Disha understood and completed the response");
+        } else {
+            setRestingOrbState("error", "Needs attention", "Disha could not complete this request");
+        }
     }
 
     function failRun(error) {
@@ -235,14 +259,14 @@
             .then(function () {
                 currentAudio.onended = function () {
                     setPill("Voice", true);
-                    setOrbState("ready", "Ready", "Voice channel standing by");
+                    restoreRestingOrbState();
                 };
                 return true;
             })
             .catch(function () {
                 setState("Audio blocked — tap Play greeting again, or stay in Text mode.", "text-warning");
                 setPill("Voice", true);
-                setOrbState("ready", "Ready", "Tap Play greeting to hear Disha");
+                setRestingOrbState("error", "Audio blocked", "Tap Play greeting to try again");
                 return false;
             });
     }
@@ -287,7 +311,7 @@
                 })
             });
             if (!response.ok) {
-                setOrbState("ready", "Ready", "Text response is available");
+                restoreRestingOrbState();
                 return;
             }
             const blob = await response.blob();
@@ -295,7 +319,7 @@
             await playUrl(url);
         } catch (e) {
             /* fail soft */
-            setOrbState("ready", "Ready", "Text response is available");
+            restoreRestingOrbState();
         }
     }
 
@@ -337,7 +361,7 @@
         if (mode === "voice" && result.message) {
             speakText(result.message);
         } else {
-            setOrbState("ready", "Ready", "Waiting for your next command");
+            restoreRestingOrbState();
         }
     }
 
@@ -387,7 +411,7 @@
         } catch (error) {
             setState(error.message, "text-danger");
             failRun(error);
-            setOrbState("ready", "Needs attention", "Review the message and try again");
+            restoreRestingOrbState();
         } finally {
             sendBtn.disabled = false;
             confirmBtn.disabled = false;
@@ -422,7 +446,7 @@
         } catch (error) {
             setState(error.message + " You can still type.", "text-danger");
             failRun(error);
-            setOrbState("ready", "Needs attention", "You can still type your command");
+            restoreRestingOrbState();
         } finally {
             setPill("Voice", true);
         }
@@ -442,6 +466,7 @@
         }
 
         try {
+            setRestingOrbState("ready", "Ready", "Voice channel standing by", false);
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             recorder = new MediaRecorder(stream);
             chunks = [];
@@ -465,7 +490,7 @@
         } catch (error) {
             setState("Microphone access failed: " + error.message, "text-danger");
             stopMicVisualizer();
-            setOrbState("ready", "Microphone unavailable", "Check browser microphone permission");
+            setRestingOrbState("error", "Microphone unavailable", "Check browser microphone permission");
         }
     }
 
@@ -482,6 +507,7 @@
 
     async function playGreeting() {
         if (mode !== "voice") setMode("voice");
+        setRestingOrbState("ready", "Voice ready", "Playing Disha's greeting", false);
         const url =
             (greetingPayload && greetingPayload.audio_url) ||
             helloUrlForLang();
@@ -514,12 +540,12 @@
             stopMicVisualizer();
             setPill("Text", false);
             setState("Text mode — type anytime. Switch to Voice to hear Disha.");
-            setOrbState("ready", "Text mode", "Switch to Voice for live activity");
+            setRestingOrbState("ready", "Text mode", "Switch to Voice for live activity");
             return;
         }
 
         setPill("Voice", true);
-        setOrbState("ready", "Voice ready", "Speak, type, or play a greeting");
+        setRestingOrbState("ready", "Voice ready", "Speak, type, or play a greeting");
         setState(
             asrEnabled
                 ? "Voice on — Play greeting or use the mic. Side effects still need Confirm."
