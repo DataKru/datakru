@@ -17,19 +17,21 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 | Surface | Expectation set |
 |---------|-----------------|
 | Dashboard **Disha** panel | DataKru’s Disha; rules-based; confirm before side effects; TTS when Sarvam configured; ASR may be off |
-| Homepage | Meet Disha; beta honesty; **Coming Ganesh Chaturthi** for AI festival demand (not live) |
+| Homepage | Meet Disha; beta honesty; **coming next** festival demand analytics for Dussehra / Diwali season (not live) |
 
-## Festival GTM (Aug 15 2026)
+## Festival GTM (through Dussehra 2026)
 
 | Claim | Status |
 |-------|--------|
-| Festival demand forecast in-app | **Not live** — teaser only |
+| Festival demand forecast in-app | **Not live** — coming-next teaser for Dussehra / Diwali season; do not claim Diwali (~8 Nov) as a ship date |
 | Fully AI analytics platform | **Do not claim** |
 | Disha voice greeting | Live when `SARVAM_API_KEY` set; text always works |
+| Public story until Dussehra (~16–17 Oct) | Invite-only / early access; Register stays open |
 
 ## Files touched in this audit
 
-- `templates/marketing_home.html` — beta honesty, upload-first, Meet Disha, Ganesh teaser
+- `templates/marketing_home.html` — beta honesty, upload-first, Meet Disha, Dussehra/Diwali teaser
+- `app/services/welcome_email.py` — coming-next festival teaser (plain text)
 - `templates/pages/pricing.html` — Pro/Enterprise wording
 - `templates/tools/pipeline.html` — schedule = manual only
 - `templates/auth/dashboard.html` — Disha panel copy
@@ -39,6 +41,6 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 - New homepage hero or pricing bullets
 - New `/blogs` posts that mention enterprise features
 - Before Product Hunt or paid ads
-- Before Ganesh Chaturthi forecast demo (update this doc when forecast ships)
+- Before Dussehra open / when festival forecast ships (update this doc when forecast is live)
 
-**Last audit:** 2026-08-09 — **pass** for Aug 15 live + teaser (forecast not claimed).
+**Last audit:** 2026-09-18 — **pass** for post-Ganesh public copy (forecast still teaser / coming-next; no Ganesh-dated or Independence Day-relative festival language on homepage).
