@@ -75,9 +75,16 @@ def cache_dir() -> Path:
 
 def _lang_key(language_hint: Optional[str]) -> str:
     lang = (language_hint or "en").lower().strip()
-    if lang.startswith("hi"):
+    if lang.startswith("hi") or lang == "hinglish":
         return "hi"
     return "en"
+
+
+def static_pack_available(pack_dir: Optional[Path] = None) -> bool:
+    pack = pack_dir or static_pack_dir()
+    if (pack / "hello_en.wav").is_file():
+        return True
+    return any(pack.glob("hello_en_*.wav"))
 
 
 def normalize_speaker(speaker: Optional[str]) -> str:

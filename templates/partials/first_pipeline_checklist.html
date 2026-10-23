@@ -25,28 +25,29 @@
   </ol>
   {% if step == 'ingest' %}
   <p class="dk-first-pipeline-hint">Upload a CSV you are allowed to use, then continue to Pipeline.</p>
-  <a class="btn btn-sm btn-primary" href="/tools/pipeline?guide=1&amp;step=pipeline">Next: Run pipeline</a>
+  <a class="dk-btn dk-btn-primary" style="font-size:var(--dk-text-sm);padding:8px 14px;" href="/tools/pipeline?guide=1&amp;step=pipeline">Next: Run pipeline</a>
   {% elif step == 'pipeline' %}
   <p class="dk-first-pipeline-hint">Pick your file, execute (or start a pipeline job), then track the run.</p>
-  <a class="btn btn-sm btn-primary" href="/tools/jobs?guide=1&amp;step=jobs">Next: Track in Jobs</a>
+  <a class="dk-btn dk-btn-primary" style="font-size:var(--dk-text-sm);padding:8px 14px;" href="/tools/jobs?guide=1&amp;step=jobs">Next: Track in Jobs</a>
   {% elif step == 'jobs' %}
   <p class="dk-first-pipeline-hint">When status is <em>succeeded</em>, open Lineage — the OpenLineage run id matches the job id.</p>
-  <a class="btn btn-sm btn-primary" href="/tools/lineage?guide=1&amp;step=lineage">Next: View lineage</a>
+  <a class="dk-btn dk-btn-primary" style="font-size:var(--dk-text-sm);padding:8px 14px;" href="/tools/lineage?guide=1&amp;step=lineage">Next: View lineage</a>
   {% elif step == 'lineage' %}
   <p class="dk-first-pipeline-hint dk-first-pipeline-done-msg">First pipeline complete. Search your file above or open Marquez to confirm the run.</p>
-  <button type="button" class="btn btn-sm btn-outline-secondary" id="dk-first-pipeline-dismiss">Dismiss guide</button>
+  <button type="button" class="dk-btn dk-btn-ghost" style="font-size:var(--dk-text-sm);padding:8px 14px;" id="dk-first-pipeline-dismiss">Dismiss guide</button>
   {% else %}
   <p class="dk-first-pipeline-hint">One path: upload a file, run a pipeline, confirm the job, then see lineage.</p>
-  <a class="btn btn-sm btn-primary" href="/tools/ingestion?guide=1&amp;step=ingest">Start: Upload data</a>
+  <a class="dk-btn dk-btn-primary" style="font-size:var(--dk-text-sm);padding:8px 14px;" href="/tools/ingestion?guide=1&amp;step=ingest">Start: Upload data</a>
   {% endif %}
 </div>
 <style>
   .dk-first-pipeline {
-    border: 1px solid var(--dk-accent, #2a6f6a);
-    border-radius: 8px;
+    border: 0.5px solid color-mix(in srgb, var(--dk-accent) 45%, var(--dk-border-strong));
+    border-radius: var(--dk-radius-md, 8px);
     padding: 0.85rem 1rem;
-    margin-bottom: 1.25rem;
-    background: color-mix(in srgb, var(--dk-accent, #2a6f6a) 8%, transparent);
+    margin-bottom: 0;
+    background: color-mix(in srgb, var(--dk-accent) 6%, var(--dk-bg-elevated));
+    color: var(--dk-fg);
   }
   .dk-first-pipeline-head {
     display: flex;
@@ -54,8 +55,9 @@
     gap: 0.5rem 1rem;
     align-items: baseline;
     margin-bottom: 0.5rem;
+    color: var(--dk-fg);
   }
-  .dk-first-pipeline-sub { font-size: 0.85rem; opacity: 0.75; }
+  .dk-first-pipeline-sub { font-size: 0.85rem; color: var(--dk-fg-muted); }
   .dk-first-pipeline-steps {
     display: flex;
     flex-wrap: wrap;
@@ -65,10 +67,31 @@
     margin: 0 0 0.65rem;
     font-size: 0.9rem;
   }
-  .dk-first-pipeline-steps a { text-decoration: none; }
-  .dk-first-pipeline-steps .is-active a { font-weight: 600; text-decoration: underline; }
-  .dk-first-pipeline-steps .is-done a { opacity: 0.7; }
-  .dk-first-pipeline-hint { margin: 0 0 0.65rem; font-size: 0.9rem; }
+  .dk-first-pipeline-steps a {
+    color: var(--dk-fg-muted);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .dk-first-pipeline-steps a:hover {
+    color: var(--dk-fg);
+    text-decoration: underline;
+  }
+  .dk-first-pipeline-steps .is-active a {
+    color: var(--dk-accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .dk-first-pipeline-steps .is-done a {
+    color: var(--dk-fg-subtle);
+    opacity: 1;
+  }
+  .dk-first-pipeline-hint {
+    margin: 0 0 0.65rem;
+    font-size: 0.9rem;
+    color: var(--dk-fg-muted);
+  }
+  .dk-first-pipeline .dk-btn { text-decoration: none; }
 </style>
 <script>
 (function () {

@@ -185,6 +185,25 @@
             color: var(--dk-fg-muted);
             max-width: 560px;
         }
+        .dk-dash-panel-lede a,
+        .dk-dash-panel a:not(.dk-btn) {
+            color: var(--dk-accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .dk-dash-panel-lede a:hover,
+        .dk-dash-panel a:not(.dk-btn):hover {
+            color: var(--dk-fg);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .dk-disha-msg a {
+            color: var(--dk-accent);
+            font-weight: 500;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .dk-disha-msg a:hover { color: var(--dk-fg); }
         .dk-dash-lang { min-width: 160px; }
         .dk-dash-label {
             display: block;
@@ -884,7 +903,7 @@
                     <div class="dk-disha-avatar" aria-hidden="true">D</div>
                     <div>
                         <h2 id="voice-heading" class="dk-disha-title">DataKru’s Disha</h2>
-                        <p class="dk-disha-sub">Your data agent for quality checks, pipelines, and lineage. Rules-based today — AI festival demand analytics: Coming Ganesh Chaturthi.</p>
+                        <p class="dk-disha-sub">Your data agent for quality checks, pipelines, and lineage. Sarvam-powered understanding — you confirm before anything runs.</p>
                     </div>
                 </div>
                 <aside class="dk-disha-orb-panel" aria-label="Disha activity">
@@ -1146,6 +1165,6 @@
       window.DISHA_USER_NAME = {{ (user.full_name or user.username)|tojson }};
     </script>
     <script src="/static/js/analytics.js"></script>
-    <script src="/static/js/voice_widget.js"></script>
+    <script src="/static/js/voice_widget.js?v=202608291"></script>
 </body>
 </html>

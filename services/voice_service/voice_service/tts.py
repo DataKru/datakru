@@ -82,7 +82,7 @@ def greeting_text(name: str, language_hint: Optional[str] = None) -> str:
     display = (name or "").strip() or "there"
     display = display.split()[0]
     lang = (language_hint or "en").lower()
-    if lang.startswith("hi"):
+    if lang.startswith("hi") or lang == "hinglish":
         return (
             f"Namaste {display}. Main Disha hoon — DataKru ki data agent. "
             "Batao kya chahiye — quality checks, pipelines, ya lineage — main guide karungi."

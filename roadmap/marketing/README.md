@@ -4,6 +4,7 @@ Plans for **how we get attention**, **how we sell**, and **what we automate** vs
 
 | Doc | Purpose |
 |-----|---------|
+| **[GROK_AGENT_BRIEF.md](GROK_AGENT_BRIEF.md)** | **Hand to Grok** — marketing & distribution operating brief |
 | [01-channel-priority.md](01-channel-priority.md) | Is social first? Channel stack and time budget |
 | [02-social-media-playbook.md](02-social-media-playbook.md) | **LinkedIn + X + Reddit**; what to post; voice |
 | [03-sales-motion.md](03-sales-motion.md) | PLG nurture + $2k sprint pipeline |

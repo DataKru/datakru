@@ -20,8 +20,11 @@ from voice_service.cache import (
     greeting_spoken_key,
     normalize_speaker,
     static_audio_url,
+    static_pack_available,
     static_pack_dir,
+    public_static_base,
 )
+from voice_service.brain import brain_status
 from voice_service.orchestrator import has_session_cookie, process_transcript
 from voice_service.schemas import TranscriptRequest, VoiceActionResult
 from voice_service import sarvam
@@ -99,10 +102,11 @@ async def voice_status() -> dict:
         ],
         "default_voice": DEFAULT_SPEAKER,
         "static_pack": {
-            "available": (pack / "hello_en.wav").is_file(),
-            "base_url": "/static/voice/disha",
+            "available": static_pack_available(pack),
+            "base_url": public_static_base(),
         },
-        "nlu": "rule_based_allowlist",
+        "nlu": "sarvam_tools_with_rule_fallback" if brain_status().get("enabled") else "rule_based_allowlist",
+        "brain": brain_status(),
     }
 
 

@@ -33,6 +33,13 @@ class HealthEndpointTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json().get("status"), "healthy")
 
+    def test_liveness_health_html_for_browsers(self):
+        r = self.client.get("/health", headers={"Accept": "text/html"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/html", r.headers.get("content-type", ""))
+        self.assertIn("Healthy", r.text)
+        self.assertIn("datakru", r.text)
+
     def test_db_health_ok(self):
         r = self.client.get("/health/db")
         self.assertEqual(r.status_code, 200)

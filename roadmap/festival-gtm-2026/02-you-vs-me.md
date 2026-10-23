@@ -13,12 +13,14 @@
 - [x] Draft Independence Day posts + teaser script outline
 - [x] Update [production_readiness_audit.md](../../reviews/aug_15_26_release/production_readiness_audit.md) as items land
 
+
+
 ## You (founder) — through Aug 15
 
-- [ ] Brevo `smtp-secret` in `datakru-prod` + verify welcome email ([P0_FOUNDER_CHECKLIST.md](../../docs/ops/P0_FOUNDER_CHECKLIST.md))
-- [ ] UptimeRobot on `https://datakru.com/health` + sign-off
-- [ ] Build/push/roll app (+ voice) images; `/health/db` 200; smoke scripts
-- [ ] Sarvam account + API key → k8s secret ([SARVAM_VOICE.md](../../docs/ops/SARVAM_VOICE.md))
+- [x] Brevo `smtp-secret` in `datakru-prod` + verify welcome email ([P0_FOUNDER_CHECKLIST.md](../../docs/ops/P0_FOUNDER_CHECKLIST.md))
+- [x] UptimeRobot on `https://datakru.com/health` + sign-off
+- [x] Build/push/roll app (+ voice) images; `/health/db` 200; smoke scripts
+- [x] Sarvam account + API key → k8s secret ([SARVAM_VOICE.md](../../docs/ops/SARVAM_VOICE.md))
 - [ ] Confirm GA4 `G-ME2H3EWKWC` is production `datakru.com`
 - [ ] DNS: http→https and www↔apex
 - [ ] Turnstile keys (if using captcha) — rate limits ship without them; see [SECURITY_HEADERS.md](../../docs/ops/SECURITY_HEADERS.md)
@@ -27,14 +29,22 @@
 - [ ] **2 commercial pitches** ([marketing/commercial/](../marketing/commercial/))
 - [ ] Film multilingual teaser (shopkeeper → forecast ask → stop → Coming Ganesh)
 
+
+
 ## After Aug 15
 
+
+
 ### Me
+
 - [ ] Harden voice for Ganesh full demo
 - [ ] Shopkeeper festival demand E2E + Disha intent
 - [ ] Test loop with merchant feedback → Dussehra open
 
+
+
 ### You
+
 - [ ] Festival posts every beat
 - [ ] Recruit 2–3 shopkeepers for pilot
 - [ ] Ganesh demo publish / waitlist

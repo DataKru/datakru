@@ -39,7 +39,10 @@ Also rebuild **app** image so dashboard UI + static WAVs ship.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `SARVAM_API_KEY` | — | Dynamic TTS/STT only |
+| `SARVAM_API_KEY` | — | TTS / STT / chat brain (same key) |
+| `VOICE_BRAIN` | `off` | Set `sarvam` to enable LLM tool router (rules remain fallback) |
+| `SARVAM_CHAT_MODEL` | `sarvam-105b` | Chat model for tool picking (`sarvam-105b-conversations` optional) |
+| `SARVAM_CHAT_REASONING_EFFORT` | `low` | Keep low for latency/cost on tool routing |
 | `VOICE_TTS_ENABLED` | `true` | Master TTS switch |
 | `VOICE_TTS_PROVIDER` | `sarvam` | TTS backend label |
 | `SARVAM_TTS_MODEL` | `bulbul:v3` | TTS model |
@@ -48,6 +51,15 @@ Also rebuild **app** image so dashboard UI + static WAVs ship.
 | `VOICE_PUBLIC_STATIC_BASE` | `/static/voice/disha` | Public URL prefix for pack |
 | `VOICE_ASR_PROVIDER` | `sarvam` | STT backend |
 | `VOICE_ASR_ENABLED` | `true` | Mic path |
+
+## Brain (tool router) smoke test
+
+```bash
+export SARVAM_API_KEY=...   # same key as voice; do not commit
+python scripts/smoke_disha_brain.py
+```
+
+When `VOICE_BRAIN=sarvam`, transcript handling uses Sarvam chat tools first, then falls back to the rule parser. Run details show `data.engine` as `sarvam` or `rules`.
 
 ## Dashboard UX
 

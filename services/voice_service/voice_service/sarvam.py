@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
+SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
 
 # Map UI language hints → Sarvam BCP-47
 _LANG_MAP = {
@@ -150,3 +151,59 @@ def transcribe_audio(
         "provider": "sarvam",
         "model": model,
     }
+
+
+def chat_completions(
+    *,
+    messages: list[dict],
+    model: Optional[str] = None,
+    tools: Optional[list[dict]] = None,
+    tool_choice: Optional[str | dict] = None,
+    temperature: float = 0.2,
+    max_tokens: int = 512,
+    reasoning_effort: Optional[str] = "low",
+) -> dict:
+    """OpenAI-compatible chat completions (tool calling for Disha brain)."""
+    key = sarvam_api_key()
+    if not key:
+        raise SarvamError("SARVAM_API_KEY is not configured")
+
+    body: dict = {
+        "model": model or os.getenv("SARVAM_CHAT_MODEL", "sarvam-105b"),
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stream": False,
+        "n": 1,
+    }
+    if tools:
+        body["tools"] = tools
+    if tool_choice is not None:
+        body["tool_choice"] = tool_choice
+    # Explicit None disables reasoning; omit key only if unset.
+    if reasoning_effort is None or str(reasoning_effort).lower() in ("none", "off", "false"):
+        body["reasoning_effort"] = None
+    else:
+        body["reasoning_effort"] = reasoning_effort
+
+    timeout = float(os.getenv("SARVAM_CHAT_TIMEOUT_SECONDS", os.getenv("SARVAM_TIMEOUT_SECONDS", "45")))
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.post(
+                SARVAM_CHAT_URL,
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "api-subscription-key": key,
+                    "Content-Type": "application/json",
+                },
+                json=body,
+            )
+            if response.status_code >= 400:
+                detail = response.text[:500]
+                logger.warning("Sarvam chat HTTP %s: %s", response.status_code, detail)
+                raise SarvamError(f"Sarvam chat request failed ({response.status_code}): {detail}")
+            return response.json()
+    except httpx.HTTPError as exc:
+        logger.warning("Sarvam chat HTTP error: %s", exc)
+        raise SarvamError(f"Sarvam chat request failed: {exc}") from exc
+

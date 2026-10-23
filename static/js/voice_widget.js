@@ -55,6 +55,73 @@
         detail: "Voice channel standing by"
     };
 
+    const INTENT_LABELS = {
+        help: "Help",
+        run_quality: "Data quality",
+        run_pipeline: "Pipeline",
+        lineage_lookup: "Lineage",
+        eda_summary: "EDA / analytics",
+        dashboard_open: "Dashboards",
+        unknown: "Disha",
+        request_failed: "Request failed"
+    };
+
+    function intentLabel(intent) {
+        return INTENT_LABELS[intent] || "Disha";
+    }
+
+    function engineLabel(result) {
+        const data = result && result.data ? result.data : {};
+        const parts = [];
+        if (data.asr) parts.push("Sarvam STT");
+        if (data.engine === "sarvam") parts.push("Sarvam brain");
+        else if (data.engine === "rules") parts.push("Rules fallback");
+        return parts.length ? parts.join(" + ") : "—";
+    }
+
+    function userStatusMessage(result) {
+        if (!result) return { text: "Something went wrong.", variant: "text-danger" };
+        if (result.ok) return { text: "Done.", variant: "text-success" };
+        if (result.error === "missing_entities") {
+            return { text: result.message || "Add the missing details and try again.", variant: "text-warning" };
+        }
+        if (result.error === "auth_required") {
+            return { text: "Please log in again, then retry.", variant: "text-warning" };
+        }
+        return { text: result.message || "Needs attention.", variant: "text-warning" };
+    }
+
+    function needsConfirm(result) {
+        return (
+            result &&
+            result.ok &&
+            result.requires_confirmation &&
+            (!result.missing_entities || !result.missing_entities.length)
+        );
+    }
+
+    function isSoftFailure(result) {
+        return (
+            result &&
+            !result.ok &&
+            (result.error === "missing_entities" || result.error === "auth_required")
+        );
+    }
+
+    async function readJsonResponse(response) {
+        const text = await response.text();
+        if (!text) return {};
+        try {
+            return JSON.parse(text);
+        } catch (e) {
+            throw new Error(
+                response.status >= 500
+                    ? "Voice service unavailable. Try again in a moment."
+                    : "Unexpected response from voice service."
+            );
+        }
+    }
+
     function setState(message, variant) {
         stateEl.textContent = message;
         stateEl.className = "dk-disha-hint" + (variant ? " " + variant : "");
@@ -160,10 +227,20 @@
         const elapsed = requestStartedAt == null ? null : Math.max(0, now - requestStartedAt);
         requestStartedAt = null;
         if (runStateEl) {
-            runStateEl.textContent = result.ok ? "Complete" : "Needs attention";
-            runStateEl.className = "dk-disha-run-state" + (result.ok ? "" : " is-live");
+            if (result.ok) {
+                runStateEl.textContent = "Complete";
+                runStateEl.className = "dk-disha-run-state";
+            } else if (isSoftFailure(result)) {
+                runStateEl.textContent = "Needs info";
+                runStateEl.className = "dk-disha-run-state";
+            } else {
+                runStateEl.textContent = "Needs attention";
+                runStateEl.className = "dk-disha-run-state is-live";
+            }
         }
-        if (runIntentEl) runIntentEl.textContent = result.intent || "unknown";
+        if (runIntentEl) {
+            runIntentEl.textContent = intentLabel(result.intent || "unknown");
+        }
         if (runLatencyEl) runLatencyEl.textContent = elapsed == null ? "—" : Math.round(elapsed) + " ms";
         if (runConfidenceEl) {
             runConfidenceEl.textContent =
@@ -172,14 +249,15 @@
                     : "—";
         }
         if (runProviderEl) {
-            runProviderEl.textContent =
-                result.data && result.data.asr ? "Voice input" : "DataKru agent";
+            runProviderEl.textContent = engineLabel(result);
         }
         if (runModeEl) runModeEl.textContent = mode === "voice" ? "Voice" : "Text";
         if (runRequestEl) runRequestEl.textContent = result.request_id || "—";
         renderRunData(result.data, result.error);
         if (result.ok) {
             setRestingOrbState("success", "Completed", "Disha understood and completed the response");
+        } else if (isSoftFailure(result)) {
+            setRestingOrbState("ready", "More info needed", result.message || "Add missing details and try again");
         } else {
             setRestingOrbState("error", "Needs attention", "Disha could not complete this request");
         }
@@ -291,7 +369,8 @@
 
     function helloUrlForLang() {
         const lang = (languageEl.value || "en").toLowerCase();
-        const language = lang.indexOf("hi") === 0 ? "hi" : "en";
+        const language =
+            lang.indexOf("hi") === 0 || lang === "hinglish" ? "hi" : "en";
         const speaker = speakerEl ? speakerEl.value || "ritu" : "ritu";
         return staticVoiceBase + "/hello_" + language + "_" + speaker + ".wav";
     }
@@ -329,7 +408,12 @@
             appendMessage("user", escapeHtml(userText));
         }
         pendingTranscript = result.transcript || transcriptEl.value.trim();
-        let body = "<strong>" + escapeHtml(result.intent || "disha") + "</strong>: " + escapeHtml(result.message || "");
+        const displayMessage = result.message || "";
+        let body =
+            "<strong>" +
+            escapeHtml(intentLabel(result.intent)) +
+            "</strong>: " +
+            escapeHtml(displayMessage);
         if (result.data) {
             if (result.data.results_file) {
                 body += "<br>Results: <code>" + escapeHtml(result.data.results_file) + "</code>";
@@ -352,11 +436,21 @@
         }
         appendMessage("agent", body);
 
-        if (result.requires_confirmation) {
+        if (needsConfirm(result)) {
             confirmBtn.classList.remove("d-none");
+            transcriptEl.value = pendingTranscript;
         } else {
             confirmBtn.classList.add("d-none");
+            if (result.ok && !result.requires_confirmation) {
+                pendingTranscript = "";
+            }
+            if (isSoftFailure(result) && pendingTranscript) {
+                transcriptEl.value = pendingTranscript;
+            }
         }
+
+        const status = userStatusMessage(result);
+        setState(status.text, status.variant);
 
         if (mode === "voice" && result.message) {
             speakText(result.message);
@@ -401,11 +495,10 @@
                     language_hint: languageEl.value || null
                 })
             });
-            const payload = await response.json();
+            const payload = await readJsonResponse(response);
             if (!response.ok) {
                 throw new Error(payload.detail || payload.message || "Voice request failed");
             }
-            setState(payload.ok ? "Done." : "Needs attention.", payload.ok ? "text-success" : "text-warning");
             renderResult(payload, confirm ? null : text);
             if (!confirm) transcriptEl.value = "";
         } catch (error) {
@@ -435,14 +528,15 @@
                 credentials: "include",
                 body: formData
             });
-            const payload = await response.json();
+            const payload = await readJsonResponse(response);
             if (!response.ok) {
                 throw new Error(payload.detail || payload.message || "Audio request failed");
             }
             transcriptEl.value = payload.transcript || transcriptEl.value;
-            setState("Heard you.", payload.ok ? "text-success" : "text-warning");
             renderResult(payload, payload.transcript || "");
-            transcriptEl.value = "";
+            if (!needsConfirm(payload)) {
+                transcriptEl.value = payload.transcript || "";
+            }
         } catch (error) {
             setState(error.message + " You can still type.", "text-danger");
             failRun(error);
@@ -456,6 +550,7 @@
         if (mode !== "voice") {
             setMode("voice");
         }
+        await refreshVoiceStatus();
         if (!asrEnabled) {
             setState("Mic transcription is off. Type a command, or use Play greeting for voice.", "text-warning");
             return;
@@ -557,35 +652,38 @@
         }
     }
 
-    async function loadGreeting() {
+    async function refreshVoiceStatus() {
         try {
             const statusRes = await fetch(voiceServiceBaseUrl + "/status", { credentials: "include" });
-            if (statusRes.ok) {
-                const status = await statusRes.json();
-                ttsEnabled =
-                    !!(status.tts_detail && status.tts_detail.enabled) ||
-                    status.tts === "sarvam" ||
-                    status.tts === "static";
-                asrEnabled = !!(status.asr && status.asr.enabled);
-                if (status.static_pack && status.static_pack.base_url) {
-                    staticVoiceBase = status.static_pack.base_url;
-                }
-                if (speakerEl && status.voice_options && status.voice_options.length) {
-                    const current = speakerEl.value;
-                    speakerEl.innerHTML = "";
-                    status.voice_options.forEach(function (voice) {
-                        const option = document.createElement("option");
-                        option.value = voice.id;
-                        option.textContent =
-                            voice.label + (voice.description ? " · " + voice.description : "");
-                        speakerEl.appendChild(option);
-                    });
-                    speakerEl.value = current || status.default_voice || "ritu";
-                }
+            if (!statusRes.ok) return;
+            const status = await statusRes.json();
+            ttsEnabled =
+                !!(status.tts_detail && status.tts_detail.enabled) ||
+                status.tts === "sarvam" ||
+                status.tts === "static";
+            asrEnabled = !!(status.asr && status.asr.enabled);
+            if (status.static_pack && status.static_pack.base_url) {
+                staticVoiceBase = status.static_pack.base_url;
+            }
+            if (speakerEl && status.voice_options && status.voice_options.length) {
+                const current = speakerEl.value;
+                speakerEl.innerHTML = "";
+                status.voice_options.forEach(function (voice) {
+                    const option = document.createElement("option");
+                    option.value = voice.id;
+                    option.textContent =
+                        voice.label + (voice.description ? " · " + voice.description : "");
+                    speakerEl.appendChild(option);
+                });
+                speakerEl.value = current || status.default_voice || "ritu";
             }
         } catch (e) {
             /* optional */
         }
+    }
+
+    async function loadGreeting() {
+        await refreshVoiceStatus();
 
         try {
             const response = await fetch(voiceServiceBaseUrl + "/greeting", {
@@ -648,8 +746,9 @@
         });
     }
     if (modeVoiceBtn) {
-        modeVoiceBtn.addEventListener("click", function () {
+        modeVoiceBtn.addEventListener("click", async function () {
             modeChosenByUser = true;
+            await refreshVoiceStatus();
             setMode("voice");
         });
     }
