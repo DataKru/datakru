@@ -97,7 +97,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="DataKru - Data Engineering Portal",
     description="A modern data engineering platform for data ingestion, quality checks, standardization, mapping, transformation, and automated EDA with user authentication",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
     docs_url="/api/reference",
     redoc_url=None,

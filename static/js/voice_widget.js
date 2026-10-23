@@ -62,6 +62,10 @@
         lineage_lookup: "Lineage",
         eda_summary: "EDA / analytics",
         dashboard_open: "Dashboards",
+        run_plan: "Plan",
+        list_files: "Files",
+        list_jobs: "Jobs",
+        get_job_status: "Job status",
         unknown: "Disha",
         request_failed: "Request failed"
     };
@@ -433,6 +437,17 @@
             if (result.data.examples) {
                 body += "<br>Examples: " + escapeHtml(result.data.examples.join(" | "));
             }
+            if (result.data.plan && result.data.plan.length) {
+                body += "<br>Plan: " + escapeHtml(
+                    result.data.plan.map(function (step, index) {
+                        const target = (step.entities && (step.entities.file_path || step.entities.file_name)) || "";
+                        return (index + 1) + ". " + (step.action_name || step.intent) + (target ? " (" + target + ")" : "");
+                    }).join(" → ")
+                );
+            }
+            if (result.data.job_url) {
+                body += '<br><a href="' + escapeAttr(result.data.job_url) + '">Open jobs</a>';
+            }
         }
         appendMessage("agent", body);
 
@@ -471,7 +486,7 @@
         return escapeHtml(s).replace(/'/g, "&#39;");
     }
 
-    async function sendTranscript(confirm) {
+    async function sendTranscript(confirm, resume) {
         const text = (confirm ? pendingTranscript : transcriptEl.value).trim();
         if (!text) {
             setState("Enter or record a command first.", "text-danger");
@@ -492,6 +507,7 @@
                 body: JSON.stringify({
                     text: text,
                     confirm: !!confirm,
+                    resume: !!resume,
                     language_hint: languageEl.value || null
                 })
             });
@@ -501,6 +517,7 @@
             }
             renderResult(payload, confirm ? null : text);
             if (!confirm) transcriptEl.value = "";
+            await watchJobs(payload, text);
         } catch (error) {
             setState(error.message, "text-danger");
             failRun(error);
@@ -508,6 +525,72 @@
         } finally {
             sendBtn.disabled = false;
             confirmBtn.disabled = false;
+        }
+    }
+
+    function sleep(ms) {
+        return new Promise(function (resolve) {
+            setTimeout(resolve, ms);
+        });
+    }
+
+    function jobSummary(job) {
+        if (!job) return "Job update.";
+        const summary = job.result_summary || {};
+        if (job.status === "failed") {
+            return "Job failed: " + (job.error_message || "unknown error");
+        }
+        if (summary.original_rows != null && summary.cleaned_rows != null) {
+            const removed = Number(summary.original_rows) - Number(summary.cleaned_rows);
+            return (
+                "Quality finished. Started with " +
+                summary.original_rows +
+                " rows, kept " +
+                summary.cleaned_rows +
+                ", removed " +
+                Math.max(removed, 0) +
+                "."
+            );
+        }
+        if (job.status === "succeeded") {
+            return "The " + (job.job_type || "job") + " finished.";
+        }
+        return "The " + (job.job_type || "job") + " is " + (job.status || "running") + ".";
+    }
+
+    async function pollJob(jobId) {
+        for (let i = 0; i < 45; i += 1) {
+            const response = await fetch("/api/jobs/" + encodeURIComponent(jobId), {
+                credentials: "include"
+            });
+            if (!response.ok) return null;
+            const job = await response.json();
+            if (job.status === "succeeded" || job.status === "failed" || job.status === "cancelled") {
+                return job;
+            }
+            setState(jobSummary(job), "text-primary");
+            await sleep(2000);
+        }
+        return null;
+    }
+
+    async function watchJobs(result, originalText) {
+        const data = result && result.data ? result.data : {};
+        const jobs = data.jobs || [];
+        if (!jobs.length || !data.poll) return;
+        for (let i = 0; i < jobs.length; i += 1) {
+            const current = jobs[i];
+            if (!current || !current.job_id) continue;
+            if (current.status === "succeeded" || current.status === "failed") continue;
+            const finished = await pollJob(current.job_id);
+            if (finished) {
+                appendMessage("agent", escapeHtml(jobSummary(finished)));
+                if (finished.status === "failed") return;
+            }
+        }
+        if (data.continue_plan && originalText) {
+            pendingTranscript = originalText;
+            await sendTranscript(true, true);
         }
     }
 
@@ -537,6 +620,7 @@
             if (!needsConfirm(payload)) {
                 transcriptEl.value = payload.transcript || "";
             }
+            await watchJobs(payload, payload.transcript || "");
         } catch (error) {
             setState(error.message + " You can still type.", "text-danger");
             failRun(error);

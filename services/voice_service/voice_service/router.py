@@ -180,6 +180,7 @@ async def voice_transcript(body: TranscriptRequest, request: Request) -> VoiceAc
         body.text,
         cookie_header=cookie_header,
         confirm=body.confirm,
+        resume=body.resume,
         request_id=request_id,
         language=body.language_hint,
     )

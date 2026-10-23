@@ -16,7 +16,7 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 
 | Surface | Expectation set |
 |---------|-----------------|
-| Dashboard **Disha** panel | DataKru’s Disha; rules-based; confirm before side effects; TTS when Sarvam configured; ASR may be off |
+| Dashboard **Disha** panel | DataKru’s Disha; Sarvam-105b planner with rules fallback; **confirm before jobs**; can run quality/pipeline on latest file; not autonomous; vision/photos **not** shipped ([DISHA_MULTIMODAL.md](DISHA_MULTIMODAL.md)) |
 | Homepage | Meet Disha; beta honesty; **coming next** festival demand analytics for Dussehra / Diwali season (not live) |
 
 ## Festival GTM (through Dussehra 2026)

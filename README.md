@@ -9,6 +9,7 @@ FastAPI app for ingestion, quality, EDA, pipelines, and a **Markdown blog** at `
 | **Platform toolchain (Python/packages upgrade)** | [platform/toolchain.yaml](platform/toolchain.yaml) · [platform/README.md](platform/README.md) |
 | **Data & ops spec (current + future, ML/AI/MLOps/AIOps)** | [docs/DATA_AND_OPS_SPEC.md](docs/DATA_AND_OPS_SPEC.md) |
 | **Data agent roadmap (detailed status)** | [docs/DATA_AGENT_ROADMAP.md](docs/DATA_AGENT_ROADMAP.md) |
+| **Disha vision / multimodal (follow-on)** | [docs/DISHA_MULTIMODAL.md](docs/DISHA_MULTIMODAL.md) — documented, not in 1.1 |
 | **Deploy: local → Git → Docker → Kubernetes** | [docs/DEPLOY_WORKFLOW.md](docs/DEPLOY_WORKFLOW.md) · [docs/DEPLOY_QUICK.md](docs/DEPLOY_QUICK.md) |
 | **GitHub (canonical repo)** | [docs/GIT_AND_GITHUB.md](docs/GIT_AND_GITHUB.md) — **DataKru/datakru** only; ignore `iamadityapadhi/datakru` |
 | **Blog (posts, templates, SEO)** | [BLOG_SETUP.md](BLOG_SETUP.md) |

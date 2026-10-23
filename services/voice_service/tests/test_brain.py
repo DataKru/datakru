@@ -40,8 +40,8 @@ class BrainPlannerTests(unittest.TestCase):
                 }
             ]
         }
-        with patch("voice_service.brain.sarvam.is_configured", return_value=True), patch(
-            "voice_service.brain.sarvam.chat_completions", return_value=fake
+        with patch("voice_service.brain.brain_enabled", return_value=True), patch(
+            "voice_service.brain.complete_chat", return_value=fake
         ):
             parsed = plan_with_sarvam("ye CSV pe quality check chalao uploads/sales.csv", language="hi")
         self.assertIsNotNone(parsed)
@@ -70,14 +70,16 @@ class BrainPlannerTests(unittest.TestCase):
                 }
             ]
         }
-        with patch("voice_service.brain.sarvam.is_configured", return_value=True), patch(
-            "voice_service.brain.sarvam.chat_completions", return_value=fake
+        with patch("voice_service.brain.brain_enabled", return_value=True), patch(
+            "voice_service.brain.complete_chat", return_value=fake
         ):
             parsed = plan_with_sarvam("mera data analyze karo", language="hi")
         self.assertIsNotNone(parsed)
         assert parsed is not None
         self.assertEqual(parsed.intent, VoiceIntent.EDA_SUMMARY)
-        self.assertIn("file_path", parsed.missing_entities)
+        self.assertNotIn("file_path", parsed.entities)
+        self.assertTrue(parsed.entities.get("use_latest"))
+        self.assertEqual(parsed.missing_entities, [])
 
     def test_plan_text_only_becomes_unknown_with_reply(self):
         fake = {
@@ -90,8 +92,8 @@ class BrainPlannerTests(unittest.TestCase):
                 }
             ]
         }
-        with patch("voice_service.brain.sarvam.is_configured", return_value=True), patch(
-            "voice_service.brain.sarvam.chat_completions", return_value=fake
+        with patch("voice_service.brain.brain_enabled", return_value=True), patch(
+            "voice_service.brain.complete_chat", return_value=fake
         ):
             parsed = plan_with_sarvam("do something with my file")
         self.assertIsNotNone(parsed)
@@ -99,12 +101,46 @@ class BrainPlannerTests(unittest.TestCase):
         self.assertEqual(parsed.intent, VoiceIntent.UNKNOWN)
         self.assertIn("uploads/sales.csv", parsed.assistant_message)
 
-    def test_plan_returns_none_on_api_error(self):
-        from voice_service import sarvam as sarvam_mod
+    def test_plan_maps_two_tools_to_run_plan(self):
+        fake = {
+            "choices": [
+                {
+                    "message": {
+                        "content": "I will clean then run the pipeline.",
+                        "tool_calls": [
+                            {
+                                "function": {
+                                    "name": "run_quality_checks",
+                                    "arguments": "{}",
+                                }
+                            },
+                            {
+                                "function": {
+                                    "name": "run_pipeline",
+                                    "arguments": "{}",
+                                }
+                            },
+                        ],
+                    }
+                }
+            ]
+        }
+        with patch("voice_service.brain.brain_enabled", return_value=True), patch(
+            "voice_service.brain.complete_chat", return_value=fake
+        ):
+            parsed = plan_with_sarvam("clean my latest file then run the pipeline")
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed.intent, VoiceIntent.RUN_PLAN)
+        self.assertEqual(len(parsed.steps), 2)
+        self.assertTrue(parsed.entities.get("use_latest"))
 
-        with patch("voice_service.brain.sarvam.is_configured", return_value=True), patch(
-            "voice_service.brain.sarvam.chat_completions",
-            side_effect=sarvam_mod.SarvamError("boom"),
+    def test_plan_returns_none_on_api_error(self):
+        from voice_service.chat_provider import ChatProviderError
+
+        with patch("voice_service.brain.brain_enabled", return_value=True), patch(
+            "voice_service.brain.complete_chat",
+            side_effect=ChatProviderError("boom"),
         ):
             self.assertIsNone(plan_with_sarvam("help"))
 

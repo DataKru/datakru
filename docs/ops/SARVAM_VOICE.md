@@ -41,6 +41,10 @@ Also rebuild **app** image so dashboard UI + static WAVs ship.
 |----------|---------|---------|
 | `SARVAM_API_KEY` | — | TTS / STT / chat brain (same key) |
 | `VOICE_BRAIN` | `off` | Set `sarvam` to enable LLM tool router (rules remain fallback) |
+| `BRAIN_PROVIDER` | `sarvam` | Chat backend: `sarvam` (default) or `openai_compat` / `ollama` |
+| `BRAIN_BASE_URL` | — | Required for `openai_compat` (OpenAI-compatible `/v1`) |
+| `BRAIN_API_KEY` | — | Key for non-Sarvam providers |
+| `BRAIN_MODEL` | — | Overrides `SARVAM_CHAT_MODEL` when set |
 | `SARVAM_CHAT_MODEL` | `sarvam-105b` | Chat model for tool picking (`sarvam-105b-conversations` optional) |
 | `SARVAM_CHAT_REASONING_EFFORT` | `low` | Keep low for latency/cost on tool routing |
 | `VOICE_TTS_ENABLED` | `true` | Master TTS switch |
