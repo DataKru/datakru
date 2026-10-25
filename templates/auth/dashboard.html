@@ -1163,8 +1163,9 @@
 
     <script>
       window.DISHA_USER_NAME = {{ (user.full_name or user.username)|tojson }};
+      window.VOICE_SERVICE_BASE_URL = {{ (voice_service_base_url or "")|tojson }};
     </script>
     <script src="/static/js/analytics.js"></script>
-    <script src="/static/js/voice_widget.js?v=202608291"></script>
+    <script src="/static/js/voice_widget.js?v=20261023"></script>
 </body>
 </html>

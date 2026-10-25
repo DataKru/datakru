@@ -148,7 +148,17 @@ def parse_command(text: str) -> ParsedVoiceCommand:
         )
     if any(
         term in normalized
-        for term in ("eda", "exploratory", "summary", "analytic", "analyze", "analyse", "profile")
+        for term in (
+            "eda",
+            "exploratory",
+            "summarize",
+            "summarise",
+            "summary",
+            "analytic",
+            "analyze",
+            "analyse",
+            "profile",
+        )
     ):
         return build_parsed_command(
             VoiceIntent.EDA_SUMMARY,

@@ -1,5 +1,6 @@
 from datetime import timedelta
 import logging
+import os
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Request, Form, Cookie, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.responses import RedirectResponse, HTMLResponse
@@ -256,8 +257,12 @@ async def dashboard(request: Request, current_user: UserModel = Depends(get_curr
         return RedirectResponse(url="/auth/login?message=Please log in to access the dashboard", status_code=status.HTTP_302_FOUND)
     
     return templates.TemplateResponse(
-        "auth/dashboard.html", 
-        {"request": request, "user": current_user}
+        "auth/dashboard.html",
+        {
+            "request": request,
+            "user": current_user,
+            "voice_service_base_url": os.getenv("VOICE_SERVICE_BASE_URL", ""),
+        },
     )
 
 @router.post("/logout")
