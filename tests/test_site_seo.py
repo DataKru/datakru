@@ -119,6 +119,15 @@ class SiteSeoTests(unittest.TestCase):
         self.assertIn('preload="metadata"', r.text)
         self.assertIn("/static/demo/disha-demo.mp4", r.text)
         self.assertIn("/static/demo/disha-demo.webm", r.text)
+        demo_dir = REPO_ROOT / "static" / "demo"
+        for name, minimum in (
+            ("disha-demo.mp4", 200_000),
+            ("disha-demo.webm", 200_000),
+            ("disha-demo-poster.png", 20_000),
+        ):
+            path = demo_dir / name
+            self.assertTrue(path.is_file(), name)
+            self.assertGreater(path.stat().st_size, minimum, name)
         blocks = re.findall(
             r'<script type="application/ld\+json">\s*(.*?)\s*</script>',
             r.text,
@@ -142,6 +151,7 @@ class SiteSeoTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Honest platform copy", r.text)
         self.assertIn("Homepage Explore and Mapping copy matches what is live", r.text)
+        self.assertIn("Homepage hero now plays a real product demo", r.text)
         self.assertIn("Disha chat now has a Show analytics option", r.text)
         self.assertIn("/changelog", self.client.get("/").text)
 

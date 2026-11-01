@@ -1,0 +1,11 @@
+city,units,score,order_date
+Delhi,12,,2026-10-02
+Mumbai,5,80,2026-10-03
+Delhi,12,,2026-10-02
+Bangalore,,91,2026-10-04
+Chennai,abc,70,32/13/2026
+Pune,8, ,2026-10-06
+Kolkata,3,88,2026-10-07
+Delhi,0,55,not-a-date
+Hyderabad,7,92,2026-10-08
+Jaipur,, ,2026-10-09
