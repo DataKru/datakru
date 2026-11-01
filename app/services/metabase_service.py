@@ -9,6 +9,8 @@ import os
 import logging
 from dotenv import load_dotenv
 
+from app.utils.observability_urls import metabase_api_url, metabase_public_url
+
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -19,9 +21,18 @@ class MetabaseService:
     
     def __init__(self):
         """Initialize Metabase service"""
-        self.base_url = os.getenv("METABASE_URL", "https://metabase.datakru.com")
-        self.username = os.getenv("METABASE_USERNAME", "admin@datakru.com")
-        self.password = os.getenv("METABASE_PASSWORD", "")
+        self.public_url = metabase_public_url()
+        self.base_url = metabase_api_url()
+        self.username = (
+            os.getenv("METABASE_USERNAME")
+            or os.getenv("METABASE_ADMIN_EMAIL")
+            or "admin@datakru.com"
+        )
+        self.password = (
+            os.getenv("METABASE_PASSWORD")
+            or os.getenv("METABASE_ADMIN_PASSWORD")
+            or ""
+        )
         self.session_token = None
         self._authenticate()
     
@@ -147,6 +158,44 @@ class MetabaseService:
         except Exception as e:
             logger.error(f"Error listing databases: {e}")
             return []
+
+    def list_dashboards(self) -> List[Dict]:
+        """List Metabase dashboards the admin session can see."""
+        if not self.is_authenticated():
+            return []
+
+        try:
+            response = requests.get(
+                f"{self.base_url}/api/dashboard",
+                headers=self._get_headers(),
+                timeout=10
+            )
+            if response.status_code != 200:
+                logger.error("Failed to list dashboards: %s", response.status_code)
+                return []
+
+            payload = response.json()
+            if isinstance(payload, list):
+                items = payload
+            elif isinstance(payload, dict):
+                items = payload.get("data") or payload.get("dashboards") or []
+            else:
+                items = []
+
+            dashboards = []
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                dashboards.append({
+                    "id": item.get("id"),
+                    "name": item.get("name"),
+                    "description": item.get("description") or "",
+                    "archived": bool(item.get("archived")),
+                })
+            return [d for d in dashboards if d.get("id") and not d.get("archived")]
+        except Exception as e:
+            logger.error("Error listing dashboards: %s", e)
+            return []
     
     def get_database(self, database_id: int) -> Optional[Dict]:
         """Get database connection by ID"""
@@ -250,7 +299,7 @@ class MetabaseService:
         """
         try:
             token = self.get_embedding_token(resource_type, resource_id)
-            base_url = f"{self.base_url}/embed/{resource_type}/{resource_id}"
+            base_url = f"{self.public_url}/embed/{resource_type}/{resource_id}"
             
             if params:
                 query_string = "&".join([f"{k}={v}" for k, v in params.items()])

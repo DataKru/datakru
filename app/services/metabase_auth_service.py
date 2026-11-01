@@ -8,6 +8,8 @@ import logging
 from typing import Optional, Dict, Any
 from datetime import datetime, timedelta
 
+from app.utils.observability_urls import metabase_api_url, metabase_public_url
+
 logger = logging.getLogger(__name__)
 
 
@@ -15,9 +17,18 @@ class MetabaseAuthService:
     """Service for managing Metabase authentication via API"""
     
     def __init__(self):
-        self.base_url = os.getenv("METABASE_URL", "https://metabase.datakru.com")
-        self.admin_email = os.getenv("METABASE_ADMIN_EMAIL", "adityanarayanpadhi@gmail.com")
-        self.admin_password = os.getenv("METABASE_ADMIN_PASSWORD", "")
+        self.base_url = metabase_public_url()
+        self.api_url = metabase_api_url()
+        self.admin_email = (
+            os.getenv("METABASE_ADMIN_EMAIL")
+            or os.getenv("METABASE_USERNAME")
+            or "adityanarayanpadhi@gmail.com"
+        )
+        self.admin_password = (
+            os.getenv("METABASE_ADMIN_PASSWORD")
+            or os.getenv("METABASE_PASSWORD")
+            or ""
+        )
         self.admin_session_token = None
         self._token_expires_at = None
     
@@ -31,7 +42,7 @@ class MetabaseAuthService:
         # Get new admin session
         try:
             response = requests.post(
-                f"{self.base_url}/api/session",
+                f"{self.api_url}/api/session",
                 json={
                     "username": self.admin_email,
                     "password": self.admin_password
@@ -60,7 +71,7 @@ class MetabaseAuthService:
         
         try:
             response = requests.get(
-                f"{self.base_url}/api/user",
+                f"{self.api_url}/api/user",
                 headers={"X-Metabase-Session": admin_token},
                 timeout=10
             )
@@ -96,7 +107,7 @@ class MetabaseAuthService:
         
         try:
             response = requests.post(
-                f"{self.base_url}/api/user",
+                f"{self.api_url}/api/user",
                 headers={"X-Metabase-Session": admin_token},
                 json={
                     "email": email,
@@ -123,7 +134,7 @@ class MetabaseAuthService:
         """Get a session token for a user (login)"""
         try:
             response = requests.post(
-                f"{self.base_url}/api/session",
+                f"{self.api_url}/api/session",
                 json={
                     "username": email,
                     "password": password
@@ -193,7 +204,7 @@ class MetabaseAuthService:
         """Check if Metabase is healthy and accessible"""
         try:
             response = requests.get(
-                f"{self.base_url}/api/health",
+                f"{self.api_url}/api/health",
                 timeout=5
             )
             
@@ -204,18 +215,19 @@ class MetabaseAuthService:
                     "status": data.get("status"),
                     "url": self.base_url
                 }
-            else:
-                return {
-                    "healthy": False,
-                    "status": "error",
-                    "error": f"HTTP {response.status_code}"
-                }
+            return {
+                "healthy": False,
+                "status": "error",
+                "error": f"HTTP {response.status_code}",
+                "url": self.base_url
+            }
                 
         except Exception as e:
             return {
                 "healthy": False,
                 "status": "unreachable",
-                "error": str(e)
+                "error": str(e),
+                "url": self.base_url
             }
 
 

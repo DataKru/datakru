@@ -12,6 +12,7 @@ from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.services.metabase_service import MetabaseService
 from app.services.data_warehouse import DataWarehouseService
+from app.utils.observability_urls import metabase_public_url
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -29,16 +30,24 @@ async def list_dashboards(
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        # Get databases from Metabase
-        databases = metabase_service.list_databases()
-        
-        # Get user's tables from warehouse
+        dashboards = []
+        databases = []
+        error = None
+        if metabase_service.is_authenticated():
+            dashboards = metabase_service.list_dashboards()
+            databases = metabase_service.list_databases()
+        else:
+            error = "Metabase is not available"
+
         user_tables = warehouse_service.get_user_tables(current_user.id)
-        
+
         return JSONResponse(content={
-            "status": "success",
+            "status": "success" if not error else "degraded",
+            "dashboards": dashboards,
             "databases": databases,
-            "user_tables": user_tables
+            "user_tables": user_tables,
+            "metabase_url": metabase_public_url(),
+            "error": error,
         })
     except Exception as e:
         logger.error(f"Error listing dashboards: {e}")

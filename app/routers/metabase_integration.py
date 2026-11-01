@@ -169,7 +169,7 @@ async def list_metabase_databases():
     import requests
     try:
         response = requests.get(
-            f"{metabase_auth.base_url}/api/database",
+            f"{metabase_auth.api_url}/api/database",
             headers={"X-Metabase-Session": admin_token},
             timeout=10
         )
@@ -224,7 +224,7 @@ async def add_database_to_metabase(request: AddDatabaseRequest):
     if request.connection_string:
         try:
             response = requests.post(
-                f"{metabase_auth.base_url}/api/database",
+                f"{metabase_auth.api_url}/api/database",
                 headers={"X-Metabase-Session": admin_token},
                 json={
                     "name": request.name,
@@ -287,7 +287,7 @@ async def add_database_to_metabase(request: AddDatabaseRequest):
     
     try:
         response = requests.post(
-            f"{metabase_auth.base_url}/api/database",
+            f"{metabase_auth.api_url}/api/database",
             headers={"X-Metabase-Session": admin_token},
             json={
                 "name": request.name,

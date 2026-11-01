@@ -126,3 +126,51 @@ spec:
       ports:
         - port: 8000
           protocol: TCP
+---
+# App talks to Metabase in-cluster (health, admin session, dashboards, SSO sync).
+# Public https://metabase.datakru.com is blocked by default-deny-egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-metabase
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: metabase
+      ports:
+        - port: 3000
+          protocol: TCP
+---
+# App emits/searches OpenLineage via Marquez API (same namespace).
+# Public https://api.marquez.datakru.com is blocked by default-deny-egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-marquez
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: marquez
+      ports:
+        - port: 5000
+          protocol: TCP
+        - port: 5001
+          protocol: TCP

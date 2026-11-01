@@ -1,0 +1,20 @@
+# Worker emits OpenLineage to the in-cluster Marquez API and shares
+# lineage sqlite with the app on the uploads PVC.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-worker
+spec:
+  template:
+    spec:
+      containers:
+        - name: datakru-worker
+          env:
+            - name: MARQUEZ_UI_URL
+              value: "https://marquez.datakru.com"
+            - name: MARQUEZ_API_URL
+              value: "https://api.marquez.datakru.com"
+            - name: MARQUEZ_INTERNAL_URL
+              value: "http://marquez:5000"
+            - name: LINEAGE_STORAGE_PATH
+              value: "/app/uploads/lineage_data"
