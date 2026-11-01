@@ -800,6 +800,14 @@
     sendBtn.addEventListener("click", function () {
         sendTranscript(false);
     });
+    document.querySelectorAll("[data-disha-prompt]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const text = (btn.getAttribute("data-disha-prompt") || "").trim();
+            if (!text) return;
+            transcriptEl.value = text;
+            sendTranscript(false);
+        });
+    });
     confirmBtn.addEventListener("click", function () {
         sendTranscript(true);
     });

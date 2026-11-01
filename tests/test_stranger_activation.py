@@ -84,6 +84,17 @@ class StrangerActivationTests(unittest.TestCase):
                 r = self.client.get(path, cookies=self.cookies)
                 self.assertEqual(r.status_code, 200, r.text[:200])
 
+    def test_disha_has_show_analytics_option(self):
+        r = self.client.get("/auth/dashboard", cookies=self.cookies)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertIn("Show analytics", r.text)
+        self.assertIn('data-disha-prompt="run eda on my latest file"', r.text)
+        self.assertIn("Open dashboards", r.text)
+        self.assertIn('data-disha-prompt="show my dashboards"', r.text)
+        widget = (REPO_ROOT / "static" / "js" / "voice_widget.js").read_text()
+        self.assertIn("[data-disha-prompt]", widget)
+        self.assertIn("sendTranscript(false)", widget)
+
     def test_unauthenticated_tools_redirect_or_block(self):
         r = self.client.get("/tools/ingestion", follow_redirects=False)
         self.assertIn(r.status_code, (302, 303, 401, 307))

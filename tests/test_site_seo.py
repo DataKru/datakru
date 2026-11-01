@@ -142,6 +142,7 @@ class SiteSeoTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Honest platform copy", r.text)
         self.assertIn("Homepage Explore and Mapping copy matches what is live", r.text)
+        self.assertIn("Disha chat now has a Show analytics option", r.text)
         self.assertIn("/changelog", self.client.get("/").text)
 
     def test_head_is_allowed_on_public_urls(self):
