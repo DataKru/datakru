@@ -16,6 +16,18 @@ patches:
     target:
       kind: Deployment
       name: datakru-app
+  - path: app-security-env.yaml
+    target:
+      kind: Deployment
+      name: datakru-app
+  - path: app-smtp-env.yaml
+    target:
+      kind: Deployment
+      name: datakru-app
+  - path: app-redis-env.yaml
+    target:
+      kind: Deployment
+      name: datakru-app
 
 images:
   - name: iamaditya010/datakru-app

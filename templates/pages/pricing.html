@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <title>Pricing — DataKru</title>
+  {% set seo_title = "Pricing — DataKru" %}
+  {% set seo_description = "DataKru beta is free with fair-use limits. Pro team plans coming soon. Enterprise starts with a fixed architecture consulting sprint." %}
+  {% set seo_canonical_path = "/pricing" %}
+  {% include "partials/dk_seo_meta.html" %}
   {% include "partials/dk_site_head.html" %}
   <style>
     .dk-pricing-grid {
@@ -146,11 +150,11 @@
         <p class="dk-overline" style="margin:0;">Pro</p>
         <h2>Team <span class="dk-badge-soon">coming soon</span></h2>
         <p class="dk-pricing-price">Talk to us</p>
-        <p class="dk-card-desc">Higher limits, schedules, and team features. We’ll announce pricing after beta—we’re deciding between individual and team plans.</p>
+        <p class="dk-card-desc">Higher limits and team features on the waitlist. No separate team workspace or RBAC in beta.</p>
         <ul>
-          <li>More storage and concurrent jobs</li>
-          <li>Scheduled pipelines and tests (as they ship)</li>
-          <li>Priority email support</li>
+          <li>More storage and concurrent jobs (planned)</li>
+          <li>Scheduled pipelines — not in beta; manual runs today</li>
+          <li>Priority email support (planned)</li>
         </ul>
         <div class="dk-pricing-card-footer">
           <a class="dk-btn dk-btn-secondary" href="mailto:aditya.padhi@datakru.com?subject=Pro%20waitlist">Join the waitlist</a>
@@ -161,11 +165,11 @@
         <p class="dk-overline" style="margin:0;">Enterprise</p>
         <h2>Consulting</h2>
         <p class="dk-pricing-price">From $2,000</p>
-        <p class="dk-card-desc">Architecture review and restructure sprint, then optional hands-on build on the DataKru base layer.</p>
+        <p class="dk-card-desc">Architecture review and restructure sprint — not a 24/7 managed product SLA. Optional hands-on build after the sprint.</p>
         <ul>
           <li>Current-state and target architecture</li>
           <li>90-day prioritized backlog</li>
-          <li>Security and tenancy guidance</li>
+          <li>Security and tenancy guidance (roadmap-aligned; product RBAC not shipped)</li>
           <li>Implementation SOW available after the sprint</li>
         </ul>
         <div class="dk-pricing-card-footer">

@@ -102,11 +102,16 @@ body.dk-tools-body {
 }
 
 .dk-tools-dropdown.dropdown-menu {
+  display: none;
   background: var(--dk-bg-elevated);
   border: 0.5px solid var(--dk-ash-soft);
   border-radius: var(--dk-radius-md);
   padding: var(--dk-space-2);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+}
+
+.dk-tools-dropdown.dropdown-menu.show {
+  display: block;
 }
 
 .dk-tools-dropdown .dropdown-item {

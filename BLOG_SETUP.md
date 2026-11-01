@@ -169,11 +169,12 @@ sleep 5
 sudo systemctl status datakru-dev
 ```
 
-**3. Verify**
+**3. Verify (prod)**
 
-- Blog list: `https://dev.datakru.com/blogs` or `http://206.189.130.253:8001/blogs`
-- First post: `https://dev.datakru.com/blogs/what-is-data-engineering-why-business-needs-it`
-- RSS: `https://dev.datakru.com/blogs/feed`
+- Blog list: `https://datakru.com/blogs`
+- RSS: `https://datakru.com/blogs/feed`
+
+*(Legacy dev VM / `dev.datakru.com` is retired — see `docs/ops/DEV_ENVIRONMENT_DEFERRED.md`.)*
 
 ---
 

@@ -192,19 +192,20 @@ North star: a **data-engineering-first agent** so non-coders can run governed pi
 
 | Component | Technology | Notes |
 |-----------|------------|--------|
-| Speech-to-text | faster-whisper (`VOICE_ASR_MODEL`, default `small`) | Off unless `VOICE_ASR_ENABLED=true` |
-| Intent / planning | Rule-based `parse_command` | No SLM/LLM in application code yet |
-| DE execution | Python + pandas, YAML configs | Deterministic |
+| Speech-to-text | Sarvam `saaras:v3` (Whisper fallback) | Live when `SARVAM_API_KEY` set |
+| Intent / planning | **sarvam-105b** tool calling (`BRAIN_PROVIDER=sarvam`) with rules fallback | Switch later via `openai_compat` — [DISHA_MULTIMODAL.md](DISHA_MULTIMODAL.md) |
+| DE execution | Python + pandas, YAML configs, Jobs API | Deterministic; Disha 1.1 creates jobs |
 
 ---
 
 ## Related docs
 
 - [DATA_AND_OPS_SPEC.md](DATA_AND_OPS_SPEC.md) — **master spec:** data, ops, ML, AI, MLOps, AIOps (current + future + sample flows)
+- [DISHA_MULTIMODAL.md](DISHA_MULTIMODAL.md) — **vision follow-on** (photo → table → confirm → Jobs). Not in 1.1.
 - [ML_OPENSOURCE_STACK.md](ML_OPENSOURCE_STACK.md) — OSS tool lists for MLOps & AIOps
 - [DEPLOY_WORKFLOW.md](DEPLOY_WORKFLOW.md)
 - [VOICE_TEST_MATRIX.md](VOICE_TEST_MATRIX.md)
 - [k8s/README.md](../k8s/README.md)
 - [METABASE_QUICK_REFERENCE.md](../METABASE_QUICK_REFERENCE.md)
 
-*Last updated: 2026-05-13 — reflects repository layout and voice/DE capabilities at time of writing.*
+*Last updated: 2026-10-23 — 1.1 agent work in progress; vision is documented only. Sarvam-105b is the live planner (this file’s “no LLM” line below is stale).*

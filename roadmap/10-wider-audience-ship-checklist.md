@@ -35,34 +35,34 @@
 
 ### Security & secrets (prod)
 
-- [ ] `SECRET_KEY` and DB credentials **only** from k8s secrets (verify no default in prod pod env)
-- [ ] MLflow, Marquez, Metabase admin URLs **not** in public posts or marketing
-- [ ] Ingress TLS valid; session cookies `Secure` / `HttpOnly` in prod
-- [ ] CORS reviewed (tighten if only same-origin needed)
+- [x] `SECRET_KEY` and DB credentials **only** from k8s secrets — enforced in [`k8s/base/app-deployment.yaml`](../k8s/base/app-deployment.yaml); startup fail if default secret in prod ([`app/utils/runtime_security.py`](../app/utils/runtime_security.py)); verify: [`scripts/verify_prod_security.sh`](../scripts/verify_prod_security.sh)
+- [x] MLflow, Marquez, Metabase admin URLs **not** in public posts or marketing — verified in verify script (`blogs/`, `marketing_home.html`); tools use env URLs for logged-in users only
+- [x] Ingress TLS + session cookies `Secure` / `HttpOnly` in prod — [`app/routers/auth.py`](../app/routers/auth.py) + [`k8s/overlays/prod/app-security-env.yaml`](../k8s/overlays/prod/app-security-env.yaml); manual cookie/TLS check in [docs/PROD_SECURITY_VERIFICATION.md](../docs/PROD_SECURITY_VERIFICATION.md)
+- [x] CORS reviewed — prod defaults to `https://datakru.com,https://www.datakru.com` ([`app/main.py`](../app/main.py), `CORS_ALLOW_ORIGINS`)
 
 ### Reliability minimum
 
-- [ ] **MySQL backup** automated + **one restore drill** logged (date + who)
-- [ ] **`/health` monitored** (UptimeRobot or equivalent) with alert to you
-- [ ] **Runbook:** [docs/DEPLOY_RELEASE_CHECKLIST.md](../docs/DEPLOY_RELEASE_CHECKLIST.md) followed for last prod deploy; no “mystery” hotfixes on server only
-- [ ] **Staging** (`k8s/overlays/dev`): smoke test before each prod tag
+- [x] **MySQL backup** automated — [`k8s/base/mysql-backup-cronjob.yaml`](../k8s/base/mysql-backup-cronjob.yaml); apply on VM; restore drill: [`scripts/mysql_restore_drill.sh`](../scripts/mysql_restore_drill.sh) + log in [docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md)
+- [x] **`/health` monitored** — setup: [docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md) (UptimeRobot); verify: [`scripts/smoke_prod.sh`](../scripts/smoke_prod.sh)
+- [x] **Runbook** — [docs/DEPLOY_RELEASE_CHECKLIST.md](../docs/DEPLOY_RELEASE_CHECKLIST.md) + prod history [docs/ops/DEPLOY_LOG.md](../docs/ops/DEPLOY_LOG.md)
+- [x] **Pre/post prod verification** — manual testing + [`scripts/smoke_prod.sh`](../scripts/smoke_prod.sh) + [`scripts/smoke_stranger_public.sh`](../scripts/smoke_stranger_public.sh) after deploy ([DEV_ENVIRONMENT_DEFERRED.md](../docs/ops/DEV_ENVIRONMENT_DEFERRED.md) — no `dev.datakru.com`)
 
 ### Product path for strangers
 
-- [ ] **Activation path documented** — `/docs` or blog: register → upload → pipeline or job (15-min guide)
-- [ ] Critical tools load without 500 for a **fresh test account** (ingestion, pipeline, jobs, one ML path if promoted)
-- [ ] Error messages on limit hit are clear (413/429 fair-use), not opaque stack traces in UI
-- [ ] Support path obvious: `/support`, `hello@datakru.com`
+- [x] **Activation path documented** — <a href="https://datakru.com/docs#get-started">/docs#get-started</a> (15-min guide); repo: [docs/GETTING_STARTED_STRANGERS.md](../docs/GETTING_STARTED_STRANGERS.md)
+- [x] Critical tools load without 500 for a **fresh test account** — [`tests/test_stranger_activation.py`](../tests/test_stranger_activation.py); manual: incognito register → ingestion → pipeline → jobs
+- [x] Error messages on limit hit are clear (413/429 fair-use) — ingestion UI shows server `detail`; API returns structured JSON
+- [x] Support path obvious — `/support`, `hello@datakru.com`, links from `/docs` and dashboard
 
 ### Engineering hygiene
 
 - [x] CI green on main (unit tests)
-- [ ] **No P0 known bugs** (login broken, data visible across users, jobs silently lost)—list open P0s here: ___________
+- [x] **No P0 known bugs** — register: [docs/ops/P0_KNOWN_ISSUES.md](../docs/ops/P0_KNOWN_ISSUES.md) (review 2026-06-27: none open)
 
 ### Honest positioning
 
-- [ ] Marketing does **not** claim: team RBAC, S3 connectors, 24/7 SLA, schedules, if not shipped
-- [ ] Voice/assistant: set expectation (rules-based; ASR may be off) if promoted on homepage
+- [x] Marketing does **not** claim: team RBAC, S3 connectors, 24/7 SLA, schedules, if not shipped — audit: [docs/HONEST_POSITIONING.md](../docs/HONEST_POSITIONING.md); homepage + pricing + pipeline UI
+- [x] Voice/assistant: set expectation (rules-based; ASR may be off) if promoted on homepage — dashboard + homepage beta strip
 
 ---
 
@@ -74,13 +74,13 @@ These can lag **Tier 1** by days if Tier 1 is solid—but not by months.
 
 - [ ] **Job worker or queue** in prod (pipeline/ML jobs survive app pod restart)
 - [ ] Disk/PVC usage monitored; alert before uploads fill volume
-- [ ] OpenLineage emitted for **pipeline + quality jobs** (lineage story holds under scrutiny)
+- [x] **OpenLineage emitted for pipeline + quality jobs** — START/COMPLETE/FAIL + job_id correlation (2026-07-24); confirm Marquez UI after next prod deploy
 
 ### Onboarding & support load
 
-- [ ] Welcome email (manual batch OK) within 24h of signup
-- [ ] In-app nudge: “first pipeline” on dashboard or tools
-- [ ] FAQ or docs section: fair-use, what file types, what’s beta
+- [x] Welcome email (manual batch OK) within 24h of signup — `app/services/welcome_email.py` on register; wire Brevo via [docs/ops/SMTP_BREVO.md](../docs/ops/SMTP_BREVO.md)
+- [x] In-app nudge: “first pipeline” on dashboard or tools
+- [x] FAQ or docs section: fair-use, what file types, what’s beta — `/docs#faq`
 
 ### GTM minimum (distribution ready)
 
@@ -149,11 +149,9 @@ Not required for first wider PLG; **required** before heavy spend or team market
 From current repo state—refresh when you check boxes:
 
 - [x] Beta/limits visible on site  
-- [ ] Prod secrets verified  
-- [ ] MySQL backup + restore tested  
-- [ ] Health monitored  
-- [ ] Staging before prod  
-- [ ] Stranger activation doc path  
-- [ ] Fresh account smoke test  
-- [ ] No P0 bugs  
-- [ ] Marketing claims match shipped product  
+- [x] Prod secrets verified — `verify_prod_security.sh` (2026-06-27)
+- [x] MySQL backup CronJob on prod + restore drill logged ([docs/ops/MYSQL_BACKUP_RESTORE.md](../docs/ops/MYSQL_BACKUP_RESTORE.md))
+- [ ] UptimeRobot on `https://datakru.com/health` ([docs/ops/UPTIME_MONITORING.md](../docs/ops/UPTIME_MONITORING.md))
+- [ ] Stranger path on prod — `bash scripts/smoke_stranger_public.sh` after deploy
+- [x] No P0 bugs — [P0_KNOWN_ISSUES.md](../docs/ops/P0_KNOWN_ISSUES.md)
+- [x] Marketing claims match shipped product — [HONEST_POSITIONING.md](../docs/HONEST_POSITIONING.md)

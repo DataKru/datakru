@@ -14,6 +14,8 @@ This folder holds the **honest current grades** and the **concrete bar** for A++
 | [04-rubric-what-a-plus-plus-means.md](04-rubric-what-a-plus-plus-means.md) | Definition of A, A+, A++ per lens |
 | [05-aligned-master-checklist.md](05-aligned-master-checklist.md) | **Single checklist** — roadmap + goal + execution |
 | [06-where-things-live.md](06-where-things-live.md) | Map: goal vs roadmap vs marketing (avoid duplicate docs) |
+| [07-pending-list.md](07-pending-list.md) | **Reconciled open work** — Tier 2 now → Dec 2026 (refresh when shipping) |
+| [../docs/DEVELOPMENT_TASKS.md](../docs/DEVELOPMENT_TASKS.md) | **Dev task list** — prioritized engineering work to make E2E solid |
 
 ## What is intentionally not in `goal/`
 

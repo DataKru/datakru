@@ -39,14 +39,27 @@ Your data, without the enterprise tax.
 
 ## Competitive frame (honest)
 
+### Not competitors (wrong category — do not pitch against)
+
+| Name | What they sell | Why ignore |
+|------|----------------|------------|
+| WebEngage / MoEngage / Customer.io | Engagement (campaigns, push, journeys, CDP-lite) | Different buyer and job. We are not a marketing stack. |
+
+### Real alternatives (who users leave or stay with)
+
 | Alternative | DataKru angle |
 |-------------|----------------|
 | Databricks / Snowflake + Fivetran | Smaller teams, lower tax; upload-first then connectors |
 | Airbyte + dbt Cloud | Integrated UI + jobs + lineage without stitching five vendors |
 | Excel + scripts | Governed pipelines and lineage without hiring a platform group |
 | Custom FastAPI scripts | Productized tools, ML Studio, Marquez, Metabase hooks |
+| “Hire a platform team” | Productized path + $2k architecture sprint instead of headcount |
+
+**Year 1 golden path (the product):** upload → pipeline/job → job completes → lineage visible. Everything else is expansion.
 
 We do **not** claim petabyte scale or real-time streaming in Year 1.
+
+**Strategy memo:** [11-moat-trust-e2e.md](11-moat-trust-e2e.md)
 
 ## Messaging snippets
 
@@ -68,3 +81,5 @@ We do **not** claim petabyte scale or real-time streaming in Year 1.
 - “AI-powered everything” without deterministic execution story.
 - “Enterprise-grade” without RBAC/audit shipped.
 - Competing on Databricks feature parity.
+- Comparing DataKru to WebEngage / MoEngage / Customer.io (engagement / CDP category).
+- Claiming CDP, journeys, or campaign orchestration.

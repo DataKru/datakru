@@ -1,0 +1,109 @@
+# App + worker Redis enqueue / consume.
+# Cluster already has default-deny egress; DNS + MySQL allows exist separately for the app.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-redis
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - port: 6379
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-to-redis
+  labels:
+    app: datakru-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - port: 6379
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-to-mysql
+  labels:
+    app: datakru-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mysql
+      ports:
+        - port: 3306
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-to-mlflow
+  labels:
+    app: datakru-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mlflow
+      ports:
+        - port: 5000
+          protocol: TCP
+---
+# Worker may emit OpenLineage to Marquez API (same namespace).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-to-marquez
+  labels:
+    app: datakru-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: marquez
+      ports:
+        - port: 5000
+          protocol: TCP
+        - port: 5001
+          protocol: TCP

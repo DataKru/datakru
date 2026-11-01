@@ -16,8 +16,12 @@ Structured planning for product state, positioning, pricing, GTM, and the **12-m
 | [08-risks-and-mitigations.md](08-risks-and-mitigations.md) | Platform, security, bandwidth risks |
 | [09-q1-trust-checklist.md](09-q1-trust-checklist.md) | Safe-to-scale customers (CI, legal, limits) |
 | [10-wider-audience-ship-checklist.md](10-wider-audience-ship-checklist.md) | **Gate before open PLG / social at scale** |
+| [11-moat-trust-e2e.md](11-moat-trust-e2e.md) | Moat, trust order, wrong-category competitors |
 | [marketing/README.md](marketing/README.md) | Social, sales, targeting & automation |
 | [marketing/distribution/README.md](marketing/distribution/README.md) | Blog → LinkedIn, X, Reddit, UTMs |
+| [festival-gtm-2026/README.md](festival-gtm-2026/README.md) | **Aug 15 → Ganesh → Dussehra → Diwali** — Disha voice + shopkeeper forecast GTM |
+| [atlas/README.md](atlas/README.md) | **DataKru Atlas** — context graph leads (auto → real estate); PuppyGraph |
+| [positioning-portfolio.md](positioning-portfolio.md) | **Phase 0 lock** — DataBeansAI (services) · DataKru · Atlas |
 
 **Product quality goal:** [goal/README.md](../goal/README.md) — honest grades today, **A++ in 6 months**.  
 **Execution checklist:** [goal/05-aligned-master-checklist.md](../goal/05-aligned-master-checklist.md).
@@ -36,4 +40,4 @@ Structured planning for product state, positioning, pricing, GTM, and the **12-m
 - **When pricing changes:** update `03-pricing-and-packaging.md` and [`templates/pages/pricing.html`](../templates/pages/pricing.html) together.
 - **Decision log:** append paid-tier decisions ($50 vs $100) to `03-pricing-and-packaging.md`.
 
-*Last hub update: 2026-06-23*
+*Last hub update: 2026-08-09*

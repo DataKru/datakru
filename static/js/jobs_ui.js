@@ -234,17 +234,28 @@
                 const summary = job.result_summary || {};
                 const runUrl = summary.mlflow_ui_run_url;
                 const expUrl = summary.mlflow_ui_experiments_url || "/tools/mlflow";
-                if (runUrl || (job.job_type && job.job_type.indexOf("ml_") === 0 && job.status === "succeeded")) {
+                const lineageCta =
+                    job.status === "succeeded"
+                        ? '<a href="/tools/lineage?guide=1&step=lineage" class="btn btn-sm btn-outline-success me-2">View lineage</a>'
+                        : "";
+                if (
+                    lineageCta ||
+                    runUrl ||
+                    (job.job_type && job.job_type.indexOf("ml_") === 0 && job.status === "succeeded")
+                ) {
                     mlflowLinks.style.display = "block";
                     mlflowLinks.innerHTML =
+                        lineageCta +
                         (runUrl
                             ? '<a href="' +
                               escapeHtml(runUrl) +
                               '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary me-2">Open run in MLflow</a>'
                             : "") +
-                        '<a href="' +
-                        escapeHtml(expUrl) +
-                        '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">All experiments</a>';
+                        (job.job_type && job.job_type.indexOf("ml_") === 0
+                            ? '<a href="' +
+                              escapeHtml(expUrl) +
+                              '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">All experiments</a>'
+                            : "");
                 } else {
                     mlflowLinks.style.display = "none";
                     mlflowLinks.innerHTML = "";

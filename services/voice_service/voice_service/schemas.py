@@ -12,6 +12,17 @@ class VoiceIntent(str, Enum):
     LINEAGE_LOOKUP = "lineage_lookup"
     EDA_SUMMARY = "eda_summary"
     DASHBOARD_OPEN = "dashboard_open"
+    LIST_FILES = "list_files"
+    LIST_JOBS = "list_jobs"
+    GET_JOB_STATUS = "get_job_status"
+    RUN_PLAN = "run_plan"
+
+
+class PlanStep(BaseModel):
+    intent: VoiceIntent = VoiceIntent.UNKNOWN
+    action_name: str = ""
+    entities: dict[str, Any] = Field(default_factory=dict)
+    requires_confirmation: bool = False
 
 
 class ParsedVoiceCommand(BaseModel):
@@ -24,11 +35,13 @@ class ParsedVoiceCommand(BaseModel):
     requires_confirmation: bool = False
     assistant_message: str = ""
     action_name: str = ""
+    steps: list[PlanStep] = Field(default_factory=list)
 
 
 class TranscriptRequest(BaseModel):
     text: str = Field(..., min_length=1)
     confirm: bool = False
+    resume: bool = False
     language_hint: Optional[str] = None
 
 

@@ -51,12 +51,7 @@ MARQUEZ_UI_URL=https://marquez.datakru.com
 MARQUEZ_API_URL=https://api.marquez.datakru.com
 ```
 
-Dev values:
-
-```bash
-MARQUEZ_UI_URL=https://marquez.dev.datakru.com
-MARQUEZ_API_URL=https://api.marquez.dev.datakru.com
-```
+Dev/staging Marquez URLs are deferred — use prod URLs above. See `docs/ops/DEV_ENVIRONMENT_DEFERRED.md`.
 
 These variables control the "Original Marquez UI" button and backend Marquez API calls from the app.
 

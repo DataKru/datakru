@@ -123,6 +123,7 @@ def run_job_by_id(job_id: str) -> None:
                 job.user_id,
                 file_path,
                 pipeline_config=params.get("pipeline_config"),
+                job_id=job_id,
             )
             service.add_artifact(
                 job_id,
@@ -141,6 +142,7 @@ def run_job_by_id(job_id: str) -> None:
                 "output_file": payload["output_file"],
                 "results_file": payload["results_file"],
                 "step_count": len(payload["pipeline_results"].get("steps", [])),
+                "lineage_run_id": payload.get("lineage_run_id"),
             }
             service.mark_succeeded(job_id, summary)
 
@@ -150,6 +152,7 @@ def run_job_by_id(job_id: str) -> None:
                 job.user_id,
                 file_path,
                 checks=params.get("checks"),
+                job_id=job_id,
             )
             service.add_artifact(
                 job_id,
@@ -169,6 +172,7 @@ def run_job_by_id(job_id: str) -> None:
                 "cleaned_data_path": payload["cleaned_data_path"],
                 "original_rows": payload["original_rows"],
                 "cleaned_rows": payload["cleaned_rows"],
+                "lineage_run_id": payload.get("lineage_run_id"),
             }
             service.mark_succeeded(job_id, summary)
 

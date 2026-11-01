@@ -7,6 +7,9 @@ Start pipeline, quality, or ML jobs; track status and artifacts in one place.
 {% endblock %}
 
 {% block page_actions %}
+<a href="/tools/lineage?guide=1&amp;step=lineage" class="btn btn-outline-success btn-sm">
+    <i class="fas fa-project-diagram me-1"></i>View lineage
+</a>
 <a href="/tools/mlflow" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm" id="jobs-mlflow-link">
     <i class="fas fa-external-link-alt me-1"></i>MLflow experiments
 </a>

@@ -4,7 +4,8 @@ SEO: sitemap.xml and robots.txt
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Tuple
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Response
 
@@ -12,22 +13,19 @@ from app.routers.blogs import _escape_xml, _get_blog_base_url, get_public_posts_
 
 router = APIRouter(tags=["SEO"])
 
-# (path, changefreq, priority) — main site URLs to index
-STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str]] = [
-    ("/", "weekly", "1.0"),
-    ("/blogs", "daily", "0.95"),
-    ("/platform", "monthly", "0.7"),
-    ("/about", "monthly", "0.65"),
-    ("/pricing", "monthly", "0.65"),
-    ("/tools/ingestion", "weekly", "0.55"),
-    ("/tools/quality", "weekly", "0.55"),
-    ("/tools/standardization", "weekly", "0.55"),
-    ("/tools/mapping", "weekly", "0.55"),
-    ("/tools/transformation", "weekly", "0.55"),
-    ("/tools/eda", "weekly", "0.55"),
-    ("/tools/pipeline", "weekly", "0.55"),
-    ("/tools/ml", "weekly", "0.45"),
-    ("/tools/lineage", "weekly", "0.55"),
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# (path, changefreq, priority, content sources for lastmod)
+# Login-walled /tools/* pages stay out of the sitemap; /tools index is public.
+STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
+    ("/", "weekly", "1.0", ("templates/marketing_home.html",)),
+    ("/blogs", "daily", "0.95", ("blogs", "templates/blogs")),
+    ("/platform", "monthly", "0.7", ("templates/pages/how_it_works.html",)),
+    ("/tools", "monthly", "0.75", ("templates/pages/tools.html",)),
+    ("/docs", "monthly", "0.7", ("templates/pages/docs.html",)),
+    ("/about", "monthly", "0.65", ("templates/pages/about.html",)),
+    ("/pricing", "monthly", "0.65", ("templates/pages/pricing.html",)),
+    ("/changelog", "weekly", "0.6", ("changelog", "templates/pages/changelog.html")),
 ]
 
 
@@ -37,6 +35,34 @@ def _w3c_date(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%d")
 
 
+def _mtime_datetime(path: Path) -> Optional[datetime]:
+    try:
+        return datetime.utcfromtimestamp(path.stat().st_mtime)
+    except OSError:
+        return None
+
+
+def _sources_lastmod(sources: Tuple[str, ...]) -> Optional[str]:
+    """Return the latest file mtime among sources. Never use request/build time."""
+    latest: Optional[datetime] = None
+    for rel in sources:
+        path = _PROJECT_ROOT / rel
+        if path.is_file():
+            stamp = _mtime_datetime(path)
+            if stamp and (latest is None or stamp > latest):
+                latest = stamp
+        elif path.is_dir():
+            for child in path.rglob("*"):
+                if not child.is_file() or child.name.startswith("."):
+                    continue
+                stamp = _mtime_datetime(child)
+                if stamp and (latest is None or stamp > latest):
+                    latest = stamp
+    if latest is None:
+        return None
+    return _w3c_date(latest)
+
+
 @router.get("/sitemap.xml", response_class=Response)
 async def sitemap_xml():
     base = _get_blog_base_url()
@@ -44,14 +70,14 @@ async def sitemap_xml():
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ]
-    now = datetime.utcnow()
-    today = _w3c_date(now)
 
-    for path, changefreq, priority in STATIC_SITEMAP_ENTRIES:
+    for path, changefreq, priority, sources in STATIC_SITEMAP_ENTRIES:
         loc = f"{base}{path}"
+        lastmod = _sources_lastmod(sources)
         lines.append("  <url>")
         lines.append(f"    <loc>{_escape_xml(loc)}</loc>")
-        lines.append(f"    <lastmod>{today}</lastmod>")
+        if lastmod:
+            lines.append(f"    <lastmod>{lastmod}</lastmod>")
         lines.append(f"    <changefreq>{changefreq}</changefreq>")
         lines.append(f"    <priority>{priority}</priority>")
         lines.append("  </url>")

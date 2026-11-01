@@ -1,3 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: voice-cache-pvc
+  labels:
+    app: datakru-voice-service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: local-path
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,10 +37,35 @@ spec:
           env:
             - name: MONOLITH_BASE_URL
               value: "http://datakru-app-service"
-            - name: VOICE_ASR_ENABLED
-              value: "false"
             - name: VOICE_ASR_PROVIDER
-              value: "faster_whisper"
+              value: "sarvam"
+            - name: VOICE_ASR_ENABLED
+              value: "true"
+            - name: VOICE_TTS_PROVIDER
+              value: "sarvam"
+            - name: VOICE_TTS_ENABLED
+              value: "true"
+            - name: SARVAM_TTS_MODEL
+              value: "bulbul:v3"
+            - name: SARVAM_TTS_SPEAKER
+              value: "ritu"
+            - name: VOICE_CACHE_DIR
+              value: "/app/data/voice_cache"
+            - name: SARVAM_STT_MODEL
+              value: "saaras:v3"
+            - name: VOICE_BRAIN
+              value: "sarvam"
+            - name: BRAIN_PROVIDER
+              value: "sarvam"
+            - name: SARVAM_CHAT_MODEL
+              value: "sarvam-105b"
+            - name: SARVAM_CHAT_REASONING_EFFORT
+              value: "low"
+            - name: SARVAM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sarvam-secret
+                  key: api-key
             - name: VOICE_ASR_MODEL
               value: "small"
             - name: VOICE_ASR_DEVICE
@@ -36,6 +75,9 @@ spec:
           ports:
             - containerPort: 8001
               name: http
+          volumeMounts:
+            - name: voice-cache
+              mountPath: /app/data/voice_cache
           livenessProbe:
             httpGet:
               path: /health
@@ -59,6 +101,10 @@ spec:
             limits:
               memory: "1Gi"
               cpu: "1000m"
+      volumes:
+        - name: voice-cache
+          persistentVolumeClaim:
+            claimName: voice-cache-pvc
 ---
 apiVersion: v1
 kind: Service

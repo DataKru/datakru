@@ -130,10 +130,11 @@
   <section class="dk-blog-newsletter">
     <h2>Never miss a post</h2>
     <p>Subscribe for occasional updates.</p>
-    <form action="/api/beta-signup" method="post">
+    <form id="dk-newsletter-form" action="/api/beta-signup" method="post">
       <label for="newsletter-email" class="visually-hidden">Email</label>
-      <input id="newsletter-email" name="email" type="email" required placeholder="Work email" />
-      <button type="submit" class="dk-btn dk-btn-primary dk-btn-block">Subscribe</button>
+      <input id="newsletter-email" name="email" type="email" required placeholder="Work email" autocomplete="email" />
+      <button type="submit" class="dk-btn dk-btn-primary dk-btn-block" id="dk-newsletter-submit">Subscribe</button>
+      <p id="dk-newsletter-status" class="dk-blog-newsletter-status" role="status" aria-live="polite"></p>
     </form>
   </section>
 </div>
@@ -142,6 +143,55 @@
 {% block extra_js %}
 <script>
 (function () {
+  var form = document.getElementById("dk-newsletter-form");
+  if (form) {
+    var statusEl = document.getElementById("dk-newsletter-status");
+    var submitBtn = document.getElementById("dk-newsletter-submit");
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("signup") === "success" && statusEl) {
+      statusEl.textContent = "Thanks! You're on the list.";
+    } else if (params.get("signup") === "invalid" && statusEl) {
+      statusEl.textContent = "Please enter a valid email address.";
+    }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!statusEl || !submitBtn) return;
+      statusEl.textContent = "";
+      var email = (document.getElementById("newsletter-email") || {}).value || "";
+      email = email.trim();
+      if (!email) {
+        statusEl.textContent = "Please enter your email.";
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Subscribing…";
+      var body = new FormData();
+      body.append("email", email);
+      fetch("/api/beta-signup", {
+        method: "POST",
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        body: body
+      })
+        .then(function (res) {
+          return res.json().then(function (data) {
+            if (!res.ok) throw new Error(data.detail || "Request failed");
+            return data;
+          });
+        })
+        .then(function (data) {
+          statusEl.textContent = data.message || "Thanks! You're on the list.";
+          form.reset();
+        })
+        .catch(function (err) {
+          statusEl.textContent = err.message || "Something went wrong. Try again later.";
+        })
+        .finally(function () {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Subscribe";
+        });
+    });
+  }
+
   const PAGE_SIZE = 9;
   const grid = document.getElementById('blog-grid');
   const cards = grid ? Array.from(grid.querySelectorAll('.blog-post-card')) : [];

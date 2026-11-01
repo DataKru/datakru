@@ -1,0 +1,60 @@
+# Daily MySQL logical backup (mysqldump → gzip on PVC). Prod + dev each get a CronJob in their namespace.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  labels:
+    app: mysql-backup
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: mysql-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mysqldump
+              image: mysql:8.0
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-secret
+                      key: root-password
+              command:
+                - /bin/bash
+                - -ec
+                - |
+                  set -o pipefail
+                  TS="$(date -u +%Y%m%d-%H%M%SZ)"
+                  OUT="/backups/datakru-mysql-${TS}.sql.gz"
+                  echo "Starting backup → ${OUT}"
+                  mysqldump -h mysql-service -uroot -p"${MYSQL_ROOT_PASSWORD}" \
+                    --all-databases --single-transaction --routines --triggers \
+                    | gzip -9 > "${OUT}"
+                  echo "Backup size: $(du -h "${OUT}" | awk '{print $1}')"
+                  find /backups -name 'datakru-mysql-*.sql.gz' -mtime +14 -delete
+                  echo "Recent backups:"
+                  ls -lt /backups/datakru-mysql-*.sql.gz 2>/dev/null | head -5 || true
+              volumeMounts:
+                - name: backup-storage
+                  mountPath: /backups
+              resources:
+                requests:
+                  memory: "128Mi"
+                  cpu: "50m"
+                limits:
+                  memory: "512Mi"
+                  cpu: "500m"
+          volumes:
+            - name: backup-storage
+              persistentVolumeClaim:
+                claimName: mysql-backup-pvc

@@ -13,22 +13,30 @@ Use this when you change the app (API, templates, jobs, migrations).
 cd /path/to/dataengineeringapp
 
 # 1) Commit & push (so the image matches git)
+# Canonical remote: https://github.com/DataKru/datakru.git — see docs/GIT_AND_GITHUB.md
 git status
-git add -p && git commit -m "your message" && git push
+git push origin HEAD
 
-# 2) Tag from git
+# 2) App release version (human-friendly) + optional git SHA tag
+# Bump deploy/RELEASE_VERSION (e.g. 1.01 → 1.02) when you ship to prod.
 export REGISTRY=iamaditya010
-export TAG=release-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
-echo "TAG=$TAG"
+export APP_VERSION=v$(cat deploy/RELEASE_VERSION | tr -d '[:space:]')
+export TAG=${APP_VERSION}
+export GIT_TAG=release-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+echo "APP_VERSION=${APP_VERSION}  GIT_TAG=${GIT_TAG}"
 
 # 3) Build & push (amd64 for Hetzner)
 # Python/base image: see platform/toolchain.yaml (PYTHON_IMAGE / platform_bundle)
 docker build --platform linux/amd64 -f Dockerfile.prod \
   --build-arg PYTHON_IMAGE=python:3.11-slim-bookworm \
   --build-arg PLATFORM_BUNDLE=2026.06.2 \
-  -t ${REGISTRY}/datakru-app:${TAG} .
+  -t ${REGISTRY}/datakru-app:${TAG} \
+  -t ${REGISTRY}/datakru-app:${GIT_TAG} .
 docker push ${REGISTRY}/datakru-app:${TAG}
+docker push ${REGISTRY}/datakru-app:${GIT_TAG}
 ```
+
+**Important:** On the server, roll out with **`GIT_TAG`** (e.g. `release-20260628-3685ebd`), not only `v1.03`. Reusing the same version tag without changing the Deployment image string often leaves the **old** image on the node (`imagePullPolicy: IfNotPresent`).
 
 MLflow server image (when `docker/mlflow` or `k8s/base/mlflow.yaml` changes):
 
@@ -56,12 +64,15 @@ docker push ${REGISTRY}/datakru-voice-service:${TAG}
 ssh root@95.217.134.72
 
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-export TAG=release-YYYYMMDD-abcdef   # same TAG as Mac
+export TAG=release-20260628-3685ebd   # GIT_TAG from Mac build — must match git commit with your change
 
 kubectl -n datakru-prod set image deployment/datakru-app \
   datakru-app=iamaditya010/datakru-app:${TAG}
 
 kubectl -n datakru-prod rollout status deployment/datakru-app --timeout=300s
+
+# Verify blog file is in the running pod (optional)
+kubectl -n datakru-prod exec deploy/datakru-app -- ls -la /app/blogs/
 ```
 
 Apply ML stack manifests (first time or after k8s ML changes):

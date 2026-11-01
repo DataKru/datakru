@@ -50,9 +50,57 @@ def execute_pipeline_for_user(
     user_id: int,
     file_path: str,
     pipeline_config: Optional[Dict[str, Any]] = None,
+    job_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     df, file_extension = _load_dataframe(file_path)
+    file_name = os.path.basename(file_path)
+    lineage_tracker = DataKruLineageTracker()
+    run_id: Optional[str] = None
 
+    try:
+        run_id = lineage_tracker.track_data_transformation(
+            file_name=file_name,
+            transformation_type="pipeline_execution",
+            user_id=str(user_id),
+            run_id=job_id,
+        )
+    except Exception:
+        run_id = None
+
+    try:
+        return _execute_pipeline_body(
+            user_id=user_id,
+            file_path=file_path,
+            file_name=file_name,
+            file_extension=file_extension,
+            df=df,
+            pipeline_config=pipeline_config,
+            job_id=job_id,
+            lineage_tracker=lineage_tracker,
+            run_id=run_id,
+        )
+    except Exception as exc:
+        if run_id and not str(run_id).startswith("failed_"):
+            lineage_tracker.fail_data_transformation(
+                file_name=file_name,
+                transformation_type="pipeline_execution",
+                run_id=run_id,
+                error_message=str(exc),
+            )
+        raise
+
+
+def _execute_pipeline_body(
+    user_id: int,
+    file_path: str,
+    file_name: str,
+    file_extension: str,
+    df: pd.DataFrame,
+    pipeline_config: Optional[Dict[str, Any]],
+    job_id: Optional[str],
+    lineage_tracker: DataKruLineageTracker,
+    run_id: Optional[str],
+) -> Dict[str, Any]:
     if not pipeline_config:
         config_loader = ConfigLoader()
         pipeline_config = config_loader.load_config("master")
@@ -265,18 +313,22 @@ def execute_pipeline_for_user(
     )
 
     try:
-        lineage_tracker = DataKruLineageTracker()
-        file_name = os.path.basename(file_path)
-        run_id = lineage_tracker.track_data_transformation(
-            file_name=file_name,
-            transformation_type="pipeline_execution",
-            user_id=str(user_id),
-        )
-        pipeline_results["lineage"] = {
-            "run_id": run_id,
-            "tracked": True,
-            "transformation_type": "pipeline_execution",
-        }
+        if run_id and not str(run_id).startswith("failed_"):
+            lineage_tracker.complete_data_transformation(
+                file_name=file_name,
+                transformation_type="pipeline_execution",
+                run_id=run_id,
+                input_dataset=f"processed_{file_name.replace('.', '_')}",
+                output_dataset=f"transformed_pipeline_execution_{file_name.replace('.', '_')}",
+            )
+            pipeline_results["lineage"] = {
+                "run_id": run_id,
+                "tracked": True,
+                "transformation_type": "pipeline_execution",
+                "job_id": job_id,
+            }
+        else:
+            pipeline_results["lineage"] = {"tracked": False, "run_id": run_id}
     except Exception as lineage_error:
         pipeline_results["lineage"] = {"tracked": False, "error": str(lineage_error)}
 
@@ -287,4 +339,5 @@ def execute_pipeline_for_user(
         "pipeline_results": pipeline_results,
         "results_file": results_file,
         "output_file": output_file,
+        "lineage_run_id": run_id,
     }

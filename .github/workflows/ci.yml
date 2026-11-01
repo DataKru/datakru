@@ -30,4 +30,6 @@ jobs:
       - name: Voice service unit tests
         run: |
           pip install -r services/voice_service/requirements.txt
-          python -m unittest discover -s services/voice_service/tests -p "test_*.py" -v
+          pip install pytest
+          PYTHONPATH=services/voice_service python -m unittest discover -s services/voice_service/tests -p "test_*.py" -v
+          PYTHONPATH=services/voice_service pytest services/voice_service/tests -q -m "not live"

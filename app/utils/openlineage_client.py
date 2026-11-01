@@ -260,6 +260,65 @@ class OpenLineageClient:
         except Exception as e:
             logger.error(f"Failed to complete run: {e}")
             return {"status": "error", "error": str(e)}
+
+    def fail_run(
+        self,
+        namespace: str,
+        job_name: str,
+        run_id: str,
+        error_message: str = None,
+    ) -> Dict:
+        """Mark a job run as FAILED and emit OpenLineage FAIL to Marquez."""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            cursor.execute(
+                """
+                SELECT j.id FROM jobs j
+                JOIN namespaces n ON j.namespace_id = n.id
+                WHERE n.name = ? AND j.name = ?
+                """,
+                (namespace, job_name),
+            )
+            job_row = cursor.fetchone()
+            if not job_row:
+                conn.close()
+                return {"status": "error", "error": "Job not found"}
+
+            job_id = job_row[0]
+            end_time = datetime.now(timezone.utc).isoformat()
+            cursor.execute(
+                """
+                UPDATE runs
+                SET state = ?, end_time = ?
+                WHERE id = ? AND job_id = ?
+                """,
+                ("FAILED", end_time, run_id, job_id),
+            )
+            conn.commit()
+            conn.close()
+
+            facets = {}
+            if error_message:
+                facets["errorMessage"] = {
+                    "_producer": "https://github.com/DataKru/DataKru",
+                    "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/ErrorMessageRunFacet.json",
+                    "message": str(error_message)[:2000],
+                }
+            self._send_to_marquez(
+                namespace,
+                job_name,
+                run_id,
+                None,
+                None,
+                "FAIL",
+                run_facets=facets,
+            )
+            return {"status": "success", "run_id": run_id}
+        except Exception as e:
+            logger.error(f"Failed to fail run: {e}")
+            return {"status": "error", "error": str(e)}
     
     def get_lineage_data(self, namespace: str = "datakru") -> Dict:
         """Get all lineage data for a namespace"""
@@ -392,9 +451,16 @@ class OpenLineageClient:
             logger.error(f"Failed to export OpenLineage events: {e}")
             return []
     
-    def _send_to_marquez(self, namespace: str, job_name: str, run_id: str, 
-                        outputs: List[Dict] = None, inputs: List[Dict] = None, 
-                        event_type: str = "COMPLETE") -> bool:
+    def _send_to_marquez(
+        self,
+        namespace: str,
+        job_name: str,
+        run_id: str,
+        outputs: List[Dict] = None,
+        inputs: List[Dict] = None,
+        event_type: str = "COMPLETE",
+        run_facets: Dict = None,
+    ) -> bool:
         """Send lineage event to Marquez"""
         try:
             event = {
@@ -402,7 +468,7 @@ class OpenLineageClient:
                 "eventTime": datetime.now(timezone.utc).isoformat(),
                 "run": {
                     "runId": run_id,
-                    "facets": {}
+                    "facets": run_facets or {},
                 },
                 "job": {
                     "namespace": namespace,

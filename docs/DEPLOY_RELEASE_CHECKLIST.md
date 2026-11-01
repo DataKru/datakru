@@ -19,14 +19,25 @@ export TAG=jobs-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
 echo "TAG=$TAG"
 ```
 
-## 2. Build and push (Apple Silicon → amd64 nodes)
+## 2. Pre-ship checks (prod-first — no dev host)
+
+No separate staging website. Verify locally and/or manually on prod after rollout.
+
+```bash
+# Optional quick unit tests
+.venv/bin/python -m unittest tests.test_stranger_activation -q
+```
+
+See [ops/DEV_ENVIRONMENT_DEFERRED.md](ops/DEV_ENVIRONMENT_DEFERRED.md) if you later add `datakru-dev` / a team staging URL.
+
+## 3. Build and push (Apple Silicon → amd64 nodes)
 
 ```bash
 docker build --platform linux/amd64 -f Dockerfile.prod -t ${REGISTRY}/datakru-app:${TAG} .
 docker push ${REGISTRY}/datakru-app:${TAG}
 ```
 
-## 3. Roll out on Kubernetes (this is still “direct” deploy — by image tag)
+## 4. Roll out on Kubernetes (this is still “direct” deploy — by image tag)
 
 ```bash
 kubectl -n datakru-prod set image deployment/datakru-app \
@@ -39,7 +50,7 @@ Optional: update `k8s/overlays/prod/kustomization.yaml` `newTag` and `kubectl ap
 
 **You are not blocked from deploying.** You deploy by **changing the image tag** on the Deployment, not by SSH-ing to the server and running `docker run`.
 
-## 4. Confirm the pod is Running (required before `exec`)
+## 5. Confirm the pod is Running (required before `exec`)
 
 ```bash
 kubectl -n datakru-prod get pods -l app=datakru-app
@@ -52,7 +63,7 @@ If **STATUS is Pending** and you see **“pod does not have a host assigned”**
 - Fix scheduling first (see `k8s/TROUBLESHOOTING.md` → Pods stuck in Pending).
 - Do **not** run migrations until at least one pod is **Running**.
 
-## 5. Job tables migration (once per environment)
+## 6. Job tables migration (once per environment)
 
 Only when `datakru-app` pod is **Running** and the new image includes `migrations/create_job_tables.py`:
 
@@ -74,7 +85,14 @@ kubectl -n datakru-prod run job-migrate-$(date +%s) \
 
 (Adjust if your deployment name/env differ.)
 
-## 6. Smoke tests
+## 7. Smoke tests
+
+```bash
+bash scripts/smoke_prod.sh
+bash scripts/smoke_stranger_public.sh
+```
+
+Or manually:
 
 ```bash
 curl -fsS https://datakru.com/health
@@ -85,7 +103,7 @@ In browser (logged in):
 - https://datakru.com/tools/jobs — list runs, start quality/pipeline job
 - https://datakru.com/auth/dashboard — Assistant still works
 
-## 7. Rollback
+## 8. Rollback
 
 ```bash
 kubectl -n datakru-prod rollout undo deployment/datakru-app
@@ -109,6 +127,11 @@ kubectl -n datakru-prod rollout status deployment/datakru-app
 ## Related docs
 
 - [DEPLOY_WORKFLOW.md](DEPLOY_WORKFLOW.md) — full local → Git → Docker → cluster flow  
+- [GIT_AND_GITHUB.md](GIT_AND_GITHUB.md) — **DataKru/datakru** only; do not use `iamadityapadhi/datakru`  
 - [APP-IMAGE-AND-SECRETS.md](APP-IMAGE-AND-SECRETS.md) — ghcr.io and secrets  
 - [k8s/TROUBLESHOOTING.md](../k8s/TROUBLESHOOTING.md) — Pending, ImagePullBackOff  
+- [ops/MYSQL_BACKUP_RESTORE.md](ops/MYSQL_BACKUP_RESTORE.md) — backups + restore drill log  
+- [ops/UPTIME_MONITORING.md](ops/UPTIME_MONITORING.md) — `/health` monitor  
+- [ops/DEPLOY_LOG.md](ops/DEPLOY_LOG.md) — prod rollout history  
+- [ops/DEV_ENVIRONMENT_DEFERRED.md](ops/DEV_ENVIRONMENT_DEFERRED.md) — no dev.datakru.com in release path  
 - [DATA_AGENT_ROADMAP.md](DATA_AGENT_ROADMAP.md) — jobs feature scope  

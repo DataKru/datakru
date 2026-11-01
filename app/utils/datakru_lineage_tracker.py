@@ -167,7 +167,8 @@ class DataKruLineageTracker:
                 run_args={
                     "file_name": file_name,
                     "quality_checks": quality_checks,
-                    "user_id": user_id
+                    "user_id": user_id,
+                    "datakru_job_id": run_id,
                 }
             )
             
@@ -176,6 +177,61 @@ class DataKruLineageTracker:
         except Exception as e:
             logger.error(f"Quality check lineage tracking failed: {e}")
             return f"failed_{uuid.uuid4()}"
+
+    def complete_data_quality_check(
+        self,
+        file_name: str,
+        run_id: str,
+        input_dataset: str = None,
+        output_dataset: str = None,
+    ) -> None:
+        """Complete quality-check lineage (OpenLineage COMPLETE)."""
+        if not run_id or str(run_id).startswith("failed_"):
+            return
+        try:
+            job_name = f"quality_check_{file_name.replace('.', '_')}"
+            safe = file_name.replace(".", "_")
+            inputs = [{
+                "name": input_dataset or f"processed_{safe}",
+                "namespace": self.namespace,
+                "type": "DB_TABLE",
+            }]
+            outputs = [{
+                "name": output_dataset or f"quality_results_{safe}",
+                "namespace": self.namespace,
+                "type": "DB_TABLE",
+            }]
+            result = self.client.complete_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                inputs=inputs,
+                outputs=outputs,
+            )
+            if result.get("status") == "success":
+                logger.info(f"Quality check lineage completed: {run_id}")
+            else:
+                logger.warning(
+                    f"Quality check lineage completion warning: {result.get('error', 'Unknown error')}"
+                )
+        except Exception as e:
+            logger.error(f"Failed to complete quality check lineage: {e}")
+
+    def fail_data_quality_check(
+        self, file_name: str, run_id: str, error_message: str = None
+    ) -> None:
+        if not run_id or str(run_id).startswith("failed_"):
+            return
+        try:
+            job_name = f"quality_check_{file_name.replace('.', '_')}"
+            self.client.fail_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                error_message=error_message,
+            )
+        except Exception as e:
+            logger.error(f"Failed to emit quality FAIL lineage: {e}")
     
     def track_data_transformation(self, file_name: str, transformation_type: str,
                                  user_id: str, run_id: str = None) -> str:
@@ -211,7 +267,8 @@ class DataKruLineageTracker:
                 run_args={
                     "file_name": file_name,
                     "transformation_type": transformation_type,
-                    "user_id": user_id
+                    "user_id": user_id,
+                    "datakru_job_id": run_id,
                 }
             )
             
@@ -220,6 +277,67 @@ class DataKruLineageTracker:
         except Exception as e:
             logger.error(f"Transformation lineage tracking failed: {e}")
             return f"failed_{uuid.uuid4()}"
+
+    def complete_data_transformation(
+        self,
+        file_name: str,
+        transformation_type: str,
+        run_id: str,
+        input_dataset: str = None,
+        output_dataset: str = None,
+    ) -> None:
+        """Complete transformation/pipeline lineage (OpenLineage COMPLETE)."""
+        if not run_id or str(run_id).startswith("failed_"):
+            return
+        try:
+            job_name = f"transformation_{transformation_type}_{file_name.replace('.', '_')}"
+            safe = file_name.replace(".", "_")
+            inputs = [{
+                "name": input_dataset or f"processed_{safe}",
+                "namespace": self.namespace,
+                "type": "DB_TABLE",
+            }]
+            outputs = [{
+                "name": output_dataset
+                or f"transformed_{transformation_type}_{safe}",
+                "namespace": self.namespace,
+                "type": "DB_TABLE",
+            }]
+            result = self.client.complete_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                inputs=inputs,
+                outputs=outputs,
+            )
+            if result.get("status") == "success":
+                logger.info(f"Transformation lineage completed: {run_id}")
+            else:
+                logger.warning(
+                    f"Transformation lineage completion warning: {result.get('error', 'Unknown error')}"
+                )
+        except Exception as e:
+            logger.error(f"Failed to complete transformation lineage: {e}")
+
+    def fail_data_transformation(
+        self,
+        file_name: str,
+        transformation_type: str,
+        run_id: str,
+        error_message: str = None,
+    ) -> None:
+        if not run_id or str(run_id).startswith("failed_"):
+            return
+        try:
+            job_name = f"transformation_{transformation_type}_{file_name.replace('.', '_')}"
+            self.client.fail_run(
+                namespace=self.namespace,
+                job_name=job_name,
+                run_id=run_id,
+                error_message=error_message,
+            )
+        except Exception as e:
+            logger.error(f"Failed to emit transformation FAIL lineage: {e}")
     
     def get_lineage_summary(self) -> Dict:
         """Get lineage summary for the datakru namespace"""

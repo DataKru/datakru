@@ -185,6 +185,25 @@
             color: var(--dk-fg-muted);
             max-width: 560px;
         }
+        .dk-dash-panel-lede a,
+        .dk-dash-panel a:not(.dk-btn) {
+            color: var(--dk-accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .dk-dash-panel-lede a:hover,
+        .dk-dash-panel a:not(.dk-btn):hover {
+            color: var(--dk-fg);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .dk-disha-msg a {
+            color: var(--dk-accent);
+            font-weight: 500;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .dk-disha-msg a:hover { color: var(--dk-fg); }
         .dk-dash-lang { min-width: 160px; }
         .dk-dash-label {
             display: block;
@@ -217,6 +236,513 @@
             padding: var(--dk-space-5);
             font-size: var(--dk-text-sm);
             color: var(--dk-fg-muted);
+        }
+        /* Disha agent shell */
+        .dk-disha {
+            padding: 0;
+            overflow: hidden;
+            border-color: var(--dk-border-strong);
+        }
+        .dk-disha-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--dk-space-8);
+            padding: var(--dk-space-8);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+            background: linear-gradient(180deg, var(--dk-bg-elevated) 0%, var(--dk-bg) 100%);
+        }
+        .dk-disha-identity {
+            display: flex;
+            gap: var(--dk-space-5);
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .dk-disha-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+            display: grid;
+            place-items: center;
+            font-family: var(--dk-font-display);
+            font-weight: 600;
+            font-size: 18px;
+            letter-spacing: -0.03em;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .dk-disha-avatar::after {
+            content: "";
+            position: absolute;
+            right: -2px;
+            bottom: -2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--dk-accent);
+            border: 2px solid var(--dk-bg-elevated);
+        }
+        .dk-disha-title {
+            margin: 0 0 4px;
+            font-family: var(--dk-font-display);
+            font-size: var(--dk-text-h3);
+            font-weight: 500;
+            letter-spacing: var(--dk-tracking-heading);
+        }
+        .dk-disha-sub {
+            margin: 0;
+            font-size: var(--dk-text-sm);
+            color: var(--dk-fg-muted);
+            line-height: 1.5;
+            max-width: 42rem;
+        }
+        .dk-disha-controls {
+            display: flex;
+            align-items: end;
+            gap: var(--dk-space-5);
+            flex-wrap: wrap;
+            padding: var(--dk-space-4) var(--dk-space-8);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+            background: var(--dk-bg-elevated);
+        }
+        .dk-disha-control {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .dk-disha-control.is-mode {
+            margin-right: auto;
+        }
+        .dk-disha-control.is-status {
+            align-self: center;
+        }
+        .dk-disha-mode {
+            display: inline-flex;
+            padding: 3px;
+            border: 0.5px solid var(--dk-border-strong);
+            border-radius: var(--dk-radius-pill);
+            background: var(--dk-bg);
+            gap: 2px;
+        }
+        .dk-disha-mode button {
+            border: 0;
+            background: transparent;
+            color: var(--dk-fg-muted);
+            font-size: var(--dk-text-xs);
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: var(--dk-radius-pill);
+            cursor: pointer;
+            font-family: var(--dk-font-body);
+        }
+        .dk-disha-mode button.is-active {
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+        }
+        :root[data-theme="dark"] .dk-disha-mode button.is-active {
+            background: var(--dk-bone);
+            color: var(--dk-ink);
+        }
+        .dk-disha-status-pill {
+            font-family: var(--dk-font-mono);
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            padding: 4px 10px;
+            border-radius: var(--dk-radius-pill);
+            border: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-status-pill.is-live { color: var(--dk-accent); border-color: color-mix(in srgb, var(--dk-accent) 40%, transparent); }
+        .dk-disha-chat {
+            min-height: 220px;
+            max-height: 340px;
+            overflow-y: auto;
+            padding: var(--dk-space-6) var(--dk-space-8);
+            display: flex;
+            flex-direction: column;
+            gap: var(--dk-space-4);
+            background: var(--dk-bg);
+        }
+        .dk-disha-msg {
+            max-width: min(520px, 92%);
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: var(--dk-text-sm);
+            line-height: 1.55;
+        }
+        .dk-disha-msg.is-agent {
+            align-self: flex-start;
+            background: var(--dk-bg-elevated);
+            border: 0.5px solid var(--dk-ash-soft);
+            color: var(--dk-fg);
+            border-bottom-left-radius: 4px;
+        }
+        .dk-disha-msg.is-user {
+            align-self: flex-end;
+            background: var(--dk-ink);
+            color: var(--dk-bone);
+            border-bottom-right-radius: 4px;
+        }
+        :root[data-theme="dark"] .dk-disha-msg.is-user {
+            background: var(--dk-bone);
+            color: var(--dk-ink);
+        }
+        .dk-disha-msg strong { font-weight: 600; }
+        .dk-disha-msg code {
+            font-family: var(--dk-font-mono);
+            font-size: 12px;
+            background: color-mix(in srgb, var(--dk-fg) 8%, transparent);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        .dk-disha-composer {
+            padding: var(--dk-space-6) var(--dk-space-8) var(--dk-space-8);
+            border-top: 0.5px solid var(--dk-ash-soft);
+            background: var(--dk-bg-elevated);
+        }
+        .dk-disha-composer textarea.dk-input {
+            min-height: 72px;
+            resize: vertical;
+        }
+        .dk-disha-hint {
+            margin: var(--dk-space-4) 0 0;
+            font-size: var(--dk-text-xs);
+            color: var(--dk-fg-subtle);
+            line-height: 1.45;
+        }
+        .dk-disha-voice-only { display: none; }
+        .dk-disha[data-mode="voice"] .dk-disha-voice-only { display: inline-flex; }
+        .dk-disha-exchange {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            min-height: 360px;
+            background: var(--dk-bg);
+        }
+        .dk-disha-exchange .dk-disha-chat {
+            min-height: 360px;
+            max-height: 480px;
+            border-right: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-orb-panel {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: var(--dk-space-4);
+            flex: 0 0 300px;
+            padding: 0;
+            overflow: hidden;
+            background: transparent;
+        }
+        .dk-disha-orb-stage {
+            --voice-level: 0;
+            width: 184px;
+            height: 184px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            isolation: isolate;
+        }
+        .dk-disha-orb {
+            width: 116px;
+            height: 116px;
+            position: relative;
+            border-radius: 50%;
+            border: 1px solid color-mix(in srgb, var(--dk-fg) 38%, transparent);
+            background:
+                radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--dk-accent) 22%, transparent), transparent 30%),
+                radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--dk-fg) 8%, transparent), transparent 68%);
+            box-shadow:
+                inset 0 0 24px color-mix(in srgb, var(--dk-fg) 8%, transparent),
+                0 0 34px color-mix(in srgb, var(--dk-accent) 10%, transparent);
+            animation: dk-orb-breathe 4.8s ease-in-out infinite;
+            transition: border-color 220ms ease, box-shadow 220ms ease, transform 120ms ease;
+        }
+        .dk-disha-orb::before,
+        .dk-disha-orb::after {
+            content: "";
+            position: absolute;
+            inset: 12px -1px;
+            border: 0.5px solid color-mix(in srgb, var(--dk-fg) 26%, transparent);
+            border-radius: 50%;
+        }
+        .dk-disha-orb::before { transform: rotate(62deg); }
+        .dk-disha-orb::after { transform: rotate(-62deg); }
+        .dk-disha-orb-latitude {
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            height: 32px;
+            top: 41px;
+            border-top: 0.5px solid color-mix(in srgb, var(--dk-fg) 24%, transparent);
+            border-bottom: 0.5px solid color-mix(in srgb, var(--dk-fg) 24%, transparent);
+            border-radius: 50%;
+        }
+        .dk-disha-orb-core {
+            position: absolute;
+            width: 19px;
+            height: 19px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) scale(calc(1 + (var(--voice-level) * 0.7)));
+            border-radius: 50%;
+            background: var(--dk-accent);
+            box-shadow: 0 0 22px color-mix(in srgb, var(--dk-accent) 70%, transparent);
+            transition: transform 60ms linear;
+        }
+        .dk-disha-wave {
+            position: absolute;
+            width: 116px;
+            height: 116px;
+            border-radius: 50%;
+            border: 1px solid transparent;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .dk-disha-wave.is-front {
+            border-color: color-mix(in srgb, var(--dk-accent) 64%, transparent);
+            box-shadow: 0 0 18px color-mix(in srgb, var(--dk-accent) 18%, transparent);
+        }
+        .dk-disha-wave.is-back {
+            border-color: color-mix(in srgb, #3b82f6 68%, transparent);
+            border-style: dashed;
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-wave.is-front {
+            animation: dk-wave-out 1.55s ease-out infinite;
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-wave.is-front.is-delay {
+            animation-delay: 0.72s;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-wave.is-back {
+            animation: dk-wave-in 1.35s ease-in infinite;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-wave.is-back.is-delay {
+            animation-delay: 0.62s;
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-orb {
+            animation: none;
+            transform: scale(calc(1 + (var(--voice-level) * 0.08)));
+            border-color: color-mix(in srgb, #3b82f6 72%, transparent);
+            box-shadow: 0 0 34px color-mix(in srgb, #3b82f6 22%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="listening"] .dk-disha-orb-core {
+            background: #3b82f6;
+            box-shadow: 0 0 24px color-mix(in srgb, #3b82f6 76%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="speaking"] .dk-disha-orb {
+            border-color: var(--dk-accent);
+            animation-duration: 1.15s;
+        }
+        .dk-disha-orb-stage[data-state="processing"] .dk-disha-orb {
+            animation-play-state: paused;
+            border-color: var(--dk-fg-subtle);
+            filter: saturate(0.45);
+        }
+        .dk-disha-orb-stage[data-state="success"] .dk-disha-orb {
+            border-color: color-mix(in srgb, #22a06b 78%, transparent);
+            box-shadow: 0 0 36px color-mix(in srgb, #22a06b 24%, transparent);
+            animation: dk-success-settle 700ms ease-out both;
+        }
+        .dk-disha-orb-stage[data-state="success"] .dk-disha-orb-core {
+            background: #22a06b;
+            box-shadow: 0 0 24px color-mix(in srgb, #22a06b 76%, transparent);
+        }
+        .dk-disha-orb-stage[data-state="error"] .dk-disha-orb {
+            border-color: color-mix(in srgb, #d64545 82%, transparent);
+            box-shadow: 0 0 34px color-mix(in srgb, #d64545 22%, transparent);
+            animation: dk-error-pulse 1.6s ease-in-out infinite;
+        }
+        .dk-disha-orb-stage[data-state="error"] .dk-disha-orb-core {
+            background: #d64545;
+            box-shadow: 0 0 24px color-mix(in srgb, #d64545 76%, transparent);
+        }
+        .dk-disha-compute-node {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--dk-accent);
+            opacity: 0;
+        }
+        .dk-disha-orb-stage[data-state="processing"] .dk-disha-compute-node {
+            opacity: 1;
+            animation: dk-compute-orbit 1.25s linear infinite;
+        }
+        .dk-disha-compute-node.is-two { animation-delay: -0.42s !important; }
+        .dk-disha-compute-node.is-three { animation-delay: -0.84s !important; }
+        .dk-disha-flow-label {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: var(--dk-font-mono);
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+            opacity: 0.55;
+        }
+        .dk-disha-flow-label.is-disha { left: -1px; }
+        .dk-disha-flow-label.is-you { right: 8px; }
+        .dk-disha-orb-copy { text-align: center; }
+        .dk-disha-orb-state {
+            display: block;
+            font-family: var(--dk-font-mono);
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--dk-fg);
+        }
+        .dk-disha-orb-detail {
+            display: block;
+            margin-top: 4px;
+            font-size: 11px;
+            color: var(--dk-fg-subtle);
+        }
+        .dk-disha-inspector {
+            min-width: 0;
+            background: var(--dk-bg-elevated);
+            display: flex;
+            flex-direction: column;
+        }
+        .dk-disha-inspector-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--dk-space-3);
+            padding: var(--dk-space-5);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-inspector-title {
+            margin: 0;
+            font-size: var(--dk-text-sm);
+            font-weight: 600;
+        }
+        .dk-disha-run-state {
+            font-family: var(--dk-font-mono);
+            font-size: 9px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+        }
+        .dk-disha-run-state.is-live { color: var(--dk-accent); }
+        .dk-disha-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            margin: 0;
+            padding: var(--dk-space-4) var(--dk-space-5);
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-metric {
+            min-width: 0;
+            padding: 8px 0;
+        }
+        .dk-disha-metric dt {
+            margin: 0 0 4px;
+            font-family: var(--dk-font-mono);
+            font-size: 9px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+        }
+        .dk-disha-metric dd {
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 12px;
+            color: var(--dk-fg);
+        }
+        .dk-disha-result {
+            min-height: 140px;
+            max-height: 280px;
+            overflow: auto;
+            padding: var(--dk-space-5);
+        }
+        .dk-disha-result-empty {
+            margin: 0;
+            color: var(--dk-fg-subtle);
+            font-size: 12px;
+            line-height: 1.55;
+        }
+        .dk-disha-result-card {
+            padding: 10px 0;
+            border-bottom: 0.5px solid var(--dk-ash-soft);
+        }
+        .dk-disha-result-card:first-child { padding-top: 0; }
+        .dk-disha-result-card:last-child { border-bottom: 0; }
+        .dk-disha-result-key {
+            display: block;
+            margin-bottom: 5px;
+            font-family: var(--dk-font-mono);
+            font-size: 9px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--dk-fg-subtle);
+        }
+        .dk-disha-result-value {
+            margin: 0;
+            font-size: 11px;
+            line-height: 1.5;
+            color: var(--dk-fg);
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .dk-disha-result-link {
+            color: var(--dk-accent);
+            font-size: 12px;
+        }
+        @keyframes dk-orb-breathe {
+            0%, 100% { transform: scale(0.98) rotate(0deg); }
+            50% { transform: scale(1.02) rotate(4deg); }
+        }
+        @keyframes dk-wave-out {
+            0% { transform: scale(0.62); opacity: 0.68; }
+            100% { transform: scale(1.48); opacity: 0; }
+        }
+        @keyframes dk-wave-in {
+            0% { transform: scale(1.48); opacity: 0; }
+            25% { opacity: 0.58; }
+            100% { transform: scale(0.62); opacity: 0; }
+        }
+        @keyframes dk-compute-orbit {
+            from { transform: rotate(0deg) translateX(72px) rotate(0deg); }
+            to { transform: rotate(360deg) translateX(72px) rotate(-360deg); }
+        }
+        @keyframes dk-success-settle {
+            0% { transform: scale(0.94); }
+            55% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        @keyframes dk-error-pulse {
+            0%, 100% { transform: scale(0.98); }
+            50% { transform: scale(1.02); }
+        }
+        @media (max-width: 800px) {
+            .dk-disha-top {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+            .dk-disha-orb-panel {
+                align-self: stretch;
+                flex-basis: auto;
+            }
+            .dk-disha-controls { align-items: stretch; }
+            .dk-disha-control.is-mode { width: 100%; }
+            .dk-disha-exchange { grid-template-columns: 1fr; }
+            .dk-disha-exchange .dk-disha-chat {
+                border-right: 0;
+                border-bottom: 0.5px solid var(--dk-ash-soft);
+            }
+            .dk-disha-inspector { min-height: 280px; }
+            .dk-disha-orb-stage { transform: scale(0.82); margin: -18px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .dk-disha-orb,
+            .dk-disha-wave,
+            .dk-disha-compute-node { animation: none !important; }
         }
         .dk-dash-grid-2 {
             display: grid;
@@ -366,18 +892,52 @@
                     Signed in — workspace
                 </div>
                 <h1>Welcome back, {{ user.full_name or user.username }}</h1>
-                <p>One surface for ingest, quality, and exploration. Pick a tool below or use the assistant to run a command.</p>
+                <p>Your workspace is ready. Meet <strong>Disha</strong> below, then run your first 15 minutes when you want.</p>
             </div>
             <div class="dk-dash-avatar" aria-hidden="true">{{ ((user.full_name or user.username)|trim)|first|upper }}</div>
         </section>
 
-        <section class="dk-dash-panel" aria-labelledby="voice-heading">
-            <div class="dk-dash-panel-head">
-                <div>
-                    <h2 id="voice-heading" class="dk-dash-panel-title">Assistant</h2>
-                    <p class="dk-dash-panel-lede">Type or dictate a command, review the transcript, and confirm any side-effect actions before they run.</p>
+        <section class="dk-dash-panel dk-disha" id="dk-disha" aria-labelledby="voice-heading" data-mode="text">
+            <div class="dk-disha-top">
+                <div class="dk-disha-identity">
+                    <div class="dk-disha-avatar" aria-hidden="true">D</div>
+                    <div>
+                        <h2 id="voice-heading" class="dk-disha-title">DataKru’s Disha</h2>
+                        <p class="dk-disha-sub">Your data agent for quality checks, pipelines, and lineage. Sarvam-powered understanding — you confirm before anything runs.</p>
+                    </div>
                 </div>
-                <div class="dk-dash-lang">
+                <aside class="dk-disha-orb-panel" aria-label="Disha activity">
+                    <div id="disha-orb-stage" class="dk-disha-orb-stage" data-state="ready" aria-hidden="true">
+                        <span class="dk-disha-flow-label is-disha">Disha</span>
+                        <span class="dk-disha-flow-label is-you">You</span>
+                        <span class="dk-disha-wave is-front"></span>
+                        <span class="dk-disha-wave is-front is-delay"></span>
+                        <span class="dk-disha-wave is-back"></span>
+                        <span class="dk-disha-wave is-back is-delay"></span>
+                        <span class="dk-disha-orb">
+                            <span class="dk-disha-orb-latitude"></span>
+                            <span class="dk-disha-orb-core"></span>
+                        </span>
+                        <span class="dk-disha-compute-node"></span>
+                        <span class="dk-disha-compute-node is-two"></span>
+                        <span class="dk-disha-compute-node is-three"></span>
+                    </div>
+                    <div class="dk-disha-orb-copy" aria-live="polite">
+                        <span id="disha-orb-state" class="dk-disha-orb-state">Ready</span>
+                        <span id="disha-orb-detail" class="dk-disha-orb-detail">Voice channel standing by</span>
+                    </div>
+                </aside>
+            </div>
+
+            <div class="dk-disha-controls" aria-label="Disha controls">
+                <div class="dk-disha-control is-mode">
+                    <span class="dk-dash-label">Mode</span>
+                    <div class="dk-disha-mode" role="group" aria-label="Disha mode">
+                        <button type="button" id="disha-mode-text" class="is-active" data-mode="text">Text</button>
+                        <button type="button" id="disha-mode-voice" data-mode="voice">Voice</button>
+                    </div>
+                </div>
+                <div class="dk-disha-control">
                     <label class="dk-dash-label" for="voice-language">Language</label>
                     <select id="voice-language" class="dk-input">
                         <option value="">Auto detect</option>
@@ -386,26 +946,91 @@
                         <option value="hinglish">Hinglish</option>
                     </select>
                 </div>
+                <div class="dk-disha-control dk-disha-voice-only">
+                    <label class="dk-dash-label" for="voice-speaker">Voice</label>
+                    <select id="voice-speaker" class="dk-input">
+                        <option value="ritu">Ritu · Warm</option>
+                        <option value="priya">Priya · Clear</option>
+                        <option value="shubh">Shubh · Neutral</option>
+                    </select>
+                </div>
+                <div class="dk-disha-control is-status">
+                    <span id="disha-status-pill" class="dk-disha-status-pill">Text</span>
+                </div>
             </div>
-            <label class="dk-dash-label" for="voice-transcript">Transcript or command</label>
-            <textarea id="voice-transcript" class="dk-input" rows="4" style="resize:vertical;min-height:100px;" placeholder="Example: run quality on uploads/sample.csv"></textarea>
-            <div class="dk-dash-actions">
-                <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">
-                    Send command
-                </button>
-                <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost">
-                    Start recording
-                </button>
-                <button type="button" id="voice-stop-btn" class="dk-btn dk-btn-ghost" disabled>
-                    Stop recording
-                </button>
-                <button type="button" id="voice-confirm-btn" class="dk-btn dk-btn-signal d-none">
-                    Confirm action
-                </button>
+
+            <div class="dk-disha-exchange">
+                <div id="voice-response" class="dk-disha-chat" role="log" aria-live="polite" aria-relevant="additions"></div>
+                <aside class="dk-disha-inspector" aria-label="Disha run details">
+                    <div class="dk-disha-inspector-head">
+                        <h3 class="dk-disha-inspector-title">Run details</h3>
+                        <span id="disha-run-state" class="dk-disha-run-state">Waiting</span>
+                    </div>
+                    <dl class="dk-disha-metrics">
+                        <div class="dk-disha-metric">
+                            <dt>Intent</dt>
+                            <dd id="disha-run-intent">—</dd>
+                        </div>
+                        <div class="dk-disha-metric">
+                            <dt>Latency</dt>
+                            <dd id="disha-run-latency">—</dd>
+                        </div>
+                        <div class="dk-disha-metric">
+                            <dt>Confidence</dt>
+                            <dd id="disha-run-confidence">—</dd>
+                        </div>
+                        <div class="dk-disha-metric">
+                            <dt>Engine</dt>
+                            <dd id="disha-run-provider">—</dd>
+                        </div>
+                        <div class="dk-disha-metric">
+                            <dt>Mode</dt>
+                            <dd id="disha-run-mode">—</dd>
+                        </div>
+                        <div class="dk-disha-metric">
+                            <dt>Request</dt>
+                            <dd id="disha-run-request">—</dd>
+                        </div>
+                    </dl>
+                    <div id="disha-run-result" class="dk-disha-result">
+                        <p class="dk-disha-result-empty">Ask Disha a question. Returned data, links and action details will appear here without leaving the conversation.</p>
+                    </div>
+                </aside>
             </div>
-            <p id="voice-status-text" class="small text-muted mb-0" style="margin-top:var(--dk-space-5);">Idle. You can type a command now or use the microphone.</p>
-            <div id="voice-response" class="dk-dash-voice-out d-none"></div>
+
+            <div class="dk-disha-composer">
+                <label class="dk-dash-label" for="voice-transcript">Message or command</label>
+                <textarea id="voice-transcript" class="dk-input" rows="3" placeholder="Example: help · run quality on uploads/sample.csv"></textarea>
+                <div class="dk-dash-actions">
+                    <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">Send to Disha</button>
+                    <button type="button" id="voice-play-greeting-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only">Play greeting</button>
+                    <button type="button" id="voice-start-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only">Start recording</button>
+                    <button type="button" id="voice-stop-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only" disabled>Stop</button>
+                    <button type="button" id="voice-confirm-btn" class="dk-btn dk-btn-signal d-none">Confirm action</button>
+                </div>
+                <p id="voice-status-text" class="dk-disha-hint">Text mode — type anytime. Switch to Voice to hear Disha.</p>
+            </div>
         </section>
+
+        <section class="dk-dash-panel" aria-labelledby="onboard-heading" style="border-color: var(--dk-accent);" id="dk-dash-first-pipeline">
+            <h2 id="onboard-heading" class="dk-dash-panel-title" style="margin-bottom:var(--dk-space-3);">First 15 minutes</h2>
+            <p class="dk-dash-panel-lede" style="margin-bottom:var(--dk-space-5);">Upload a CSV, run a pipeline, confirm the job, then check lineage.</p>
+            {% set guide_step = '' %}
+            {% include "partials/first_pipeline_checklist.html" %}
+            <p class="dk-dash-panel-lede" style="margin-top:var(--dk-space-4);margin-bottom:0;">
+              <a href="/docs#get-started">Full 15-minute guide</a> · <a href="/support">Support</a>
+            </p>
+        </section>
+        <script>
+        (function () {
+          try {
+            if (localStorage.getItem("dk-first-pipeline-done") === "1") {
+              var el = document.getElementById("dk-dash-first-pipeline");
+              if (el) el.style.display = "none";
+            }
+          } catch (e) {}
+        })();
+        </script>
 
         <div class="dk-dash-grid-2">
             <section class="dk-dash-panel" aria-labelledby="profile-heading">
@@ -536,7 +1161,11 @@
     </script>
     {% endif %}
 
+    <script>
+      window.DISHA_USER_NAME = {{ (user.full_name or user.username)|tojson }};
+      window.VOICE_SERVICE_BASE_URL = {{ (voice_service_base_url or "")|tojson }};
+    </script>
     <script src="/static/js/analytics.js"></script>
-    <script src="/static/js/voice_widget.js"></script>
+    <script src="/static/js/voice_widget.js?v=20261023"></script>
 </body>
 </html>

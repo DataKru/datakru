@@ -25,6 +25,10 @@ COPY --from=builder /root/.local /home/appuser/.local
 
 WORKDIR /app
 COPY services/voice_service /app
+COPY static/voice/disha /app/static/voice/disha
+
+RUN mkdir -p /app/data/voice_cache \
+    && chown -R appuser:appuser /app/data
 
 USER appuser
 ENV PATH=/home/appuser/.local/bin:$PATH

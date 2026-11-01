@@ -37,6 +37,11 @@ httpx==0.25.2
 # Lineage tracking
 openlineage-python==0.30.0
 
+# Job queue (Redis + RQ). Optional locally; required in prod with worker.
+redis>=5.0.0
+rq>=1.16.0
+fakeredis>=2.21.0  # RQ smoke tests without a Redis daemon
+
 # Blog
 markdown>=3.5.0
 python-frontmatter>=1.1.0

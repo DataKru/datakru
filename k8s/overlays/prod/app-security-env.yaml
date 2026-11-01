@@ -1,0 +1,17 @@
+# Production security env (CORS, cookies). Secrets stay in mysql-secret / app-secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+spec:
+  template:
+    spec:
+      containers:
+        - name: datakru-app
+          env:
+            - name: ENVIRONMENT
+              value: "production"
+            - name: COOKIE_SECURE
+              value: "true"
+            - name: CORS_ALLOW_ORIGINS
+              value: "https://datakru.com,https://www.datakru.com"

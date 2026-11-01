@@ -26,10 +26,11 @@ build
 node_modules
 npm-debug.log
 
-# Docs; exclude stray markdown but keep post sources under blogs/
+# Docs; exclude stray markdown but keep post sources under blogs/ and changelog/
 docs/
 **/*.md
 !blogs/**/*.md
+!changelog/**/*.md
 .marketing/
 .pytest_cache
 .coverage

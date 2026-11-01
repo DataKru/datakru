@@ -9,6 +9,7 @@ from typing import Optional
 import logging
 
 from app.services.metabase_auth_service import metabase_auth
+from app.utils.runtime_security import metabase_session_cookie_params
 
 logger = logging.getLogger(__name__)
 
@@ -95,10 +96,7 @@ async def login_to_metabase(request: MetabaseLoginRequest, response: Response):
     response.set_cookie(
         key="metabase.SESSION",
         value=session_token,
-        httponly=True,
-        secure=False,  # Set to True in production with HTTPS
-        samesite="lax",
-        max_age=86400 * 14  # 14 days
+        **metabase_session_cookie_params(),
     )
     
     return {
@@ -127,10 +125,7 @@ async def redirect_to_metabase(email: str, password: str):
     response.set_cookie(
         key="metabase.SESSION",
         value=session_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=86400 * 14
+        **metabase_session_cookie_params(),
     )
     
     return response

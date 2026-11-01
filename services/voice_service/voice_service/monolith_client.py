@@ -90,3 +90,36 @@ class MonolithClient:
             request_id=request_id,
             params={"theme": "transparent"},
         )
+
+    async def list_recent_files(self, request_id: str) -> dict[str, Any]:
+        return await self._request("GET", "/api/ingestion/recent-files", request_id=request_id)
+
+    async def create_job(
+        self,
+        job_type: str,
+        parameters: dict[str, Any],
+        request_id: str,
+        triggered_by: str = "agent",
+    ) -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            "/api/jobs",
+            request_id=request_id,
+            json_body={
+                "job_type": job_type,
+                "parameters": parameters,
+                "run_async": True,
+                "triggered_by": triggered_by,
+            },
+        )
+
+    async def get_job(self, job_id: str, request_id: str) -> dict[str, Any]:
+        return await self._request("GET", f"/api/jobs/{job_id}", request_id=request_id)
+
+    async def list_jobs(self, request_id: str, limit: int = 10) -> dict[str, Any]:
+        return await self._request(
+            "GET",
+            "/api/jobs",
+            request_id=request_id,
+            params={"limit": limit},
+        )

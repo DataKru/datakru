@@ -1,5 +1,6 @@
 from datetime import timedelta
 import logging
+import os
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Request, Form, Cookie, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.responses import RedirectResponse, HTMLResponse
@@ -18,7 +19,9 @@ from app.services.auth import (
 )
 from app.models.user import User as UserModel
 from app.services.metabase_auth_service import metabase_auth
+from app.utils.runtime_security import metabase_session_cookie_params, session_cookie_params
 from app.utils.templates import templates  # Use shared templates with GA4 support
+from app.services.welcome_email import send_welcome_email
 
 logger = logging.getLogger(__name__)
 
@@ -142,10 +145,7 @@ async def login(
     response.set_cookie(
         key="session_token",
         value=access_token,
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        httponly=True,
-        secure=True,
-        samesite="lax"
+        **session_cookie_params(max_age_seconds=ACCESS_TOKEN_EXPIRE_MINUTES * 60),
     )
     
     # Sync user to Metabase and set session cookie (best-effort, non-blocking)
@@ -154,11 +154,7 @@ async def login(
         response.set_cookie(
             key="metabase.SESSION",
             value=mb_result["session_token"],
-            httponly=True,
-            secure=True,
-            samesite="lax",
-            max_age=86400 * 14,
-            domain=".datakru.com",
+            **metabase_session_cookie_params(),
         )
     
     return response
@@ -200,6 +196,12 @@ async def register(
         user = create_user(db, username, email, password, full_name or "")
         # Pre-provision Metabase account in the background
         background_tasks.add_task(_sync_user_to_metabase, user, password)
+        background_tasks.add_task(
+            send_welcome_email,
+            user.username,
+            user.email,
+            user.full_name or "",
+        )
         return RedirectResponse(url="/auth/login?message=Registration successful", status_code=status.HTTP_302_FOUND)
     except Exception as e:
         return templates.TemplateResponse(
@@ -208,7 +210,11 @@ async def register(
         )
 
 @router.post("/api/register", response_model=User)
-async def api_register(user: UserCreate, db: Session = Depends(get_db)):
+async def api_register(
+    user: UserCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """API endpoint for user registration"""
     # Check if user already exists
     if get_user(db, user.username):
@@ -225,6 +231,12 @@ async def api_register(user: UserCreate, db: Session = Depends(get_db)):
     
     try:
         db_user = create_user(db, user.username, user.email, user.password, user.full_name)
+        background_tasks.add_task(
+            send_welcome_email,
+            db_user.username,
+            db_user.email,
+            db_user.full_name or "",
+        )
         return db_user
     except Exception as e:
         raise HTTPException(
@@ -245,8 +257,12 @@ async def dashboard(request: Request, current_user: UserModel = Depends(get_curr
         return RedirectResponse(url="/auth/login?message=Please log in to access the dashboard", status_code=status.HTTP_302_FOUND)
     
     return templates.TemplateResponse(
-        "auth/dashboard.html", 
-        {"request": request, "user": current_user}
+        "auth/dashboard.html",
+        {
+            "request": request,
+            "user": current_user,
+            "voice_service_base_url": os.getenv("VOICE_SERVICE_BASE_URL", ""),
+        },
     )
 
 @router.post("/logout")
