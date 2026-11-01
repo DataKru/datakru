@@ -1,4 +1,5 @@
-# Set app-level observability URLs for production environment
+# Public URLs for browser redirects; internal URLs for in-cluster API calls.
+# Admin creds come from metabase-admin-secret (never commit the password).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,7 +10,35 @@ spec:
       containers:
         - name: datakru-app
           env:
+            - name: METABASE_URL
+              value: "https://metabase.datakru.com"
+            - name: METABASE_INTERNAL_URL
+              value: "http://metabase:3000"
+            - name: METABASE_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: metabase-admin-secret
+                  key: email
+            - name: METABASE_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: metabase-admin-secret
+                  key: password
+            - name: METABASE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: metabase-admin-secret
+                  key: email
+            - name: METABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: metabase-admin-secret
+                  key: password
             - name: MARQUEZ_UI_URL
               value: "https://marquez.datakru.com"
             - name: MARQUEZ_API_URL
               value: "https://api.marquez.datakru.com"
+            - name: MARQUEZ_INTERNAL_URL
+              value: "http://marquez:5000"
+            - name: LINEAGE_STORAGE_PATH
+              value: "/app/uploads/lineage_data"

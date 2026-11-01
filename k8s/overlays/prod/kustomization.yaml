@@ -12,6 +12,10 @@ patches:
     target:
       kind: Deployment
       name: datakru-app
+  - path: worker-observability.yaml
+    target:
+      kind: Deployment
+      name: datakru-worker
   - path: app-mlflow-env.yaml
     target:
       kind: Deployment

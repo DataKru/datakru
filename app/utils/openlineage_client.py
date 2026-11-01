@@ -501,6 +501,17 @@ class OpenLineageClient:
         except Exception as e:
             logger.error(f"Error sending to Marquez: {e}")
             return False
+
+    def ping_marquez(self) -> bool:
+        """Return True when the Marquez API answers /api/v1/namespaces."""
+        try:
+            response = requests.get(
+                f"{self.marquez_url}/api/v1/namespaces",
+                timeout=5,
+            )
+            return response.status_code == 200
+        except requests.exceptions.RequestException:
+            return False
     
     def sync_existing_data_to_marquez(self, namespace: str = "datakru") -> Dict:
         """Sync existing lineage data to Marquez"""

@@ -5,19 +5,21 @@ Replaces the problematic Marquez integration with direct OpenLineage tracking
 
 import logging
 import uuid
-import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 from .openlineage_client import OpenLineageClient
+from .observability_urls import lineage_storage_path, marquez_api_url, marquez_ui_url
 
 logger = logging.getLogger(__name__)
 
 class DataKruLineageTracker:
     """High-level lineage tracker for DataKru operations using OpenLineage"""
     
-    def __init__(self, storage_path: str = "lineage_data", marquez_url: Optional[str] = None):
+    def __init__(self, storage_path: Optional[str] = None, marquez_url: Optional[str] = None):
+        if not storage_path:
+            storage_path = lineage_storage_path()
         if not marquez_url:
-            marquez_url = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
+            marquez_url = marquez_api_url()
         self.client = OpenLineageClient(storage_path, marquez_url)
         self.namespace = "datakru"
         logger.info("DataKru Lineage Tracker initialized with OpenLineage and Marquez integration")
@@ -369,6 +371,68 @@ class DataKruLineageTracker:
             logger.error(f"Failed to export lineage events: {e}")
             return []
     
+    def get_data_lineage(self, file_name: str) -> Dict:
+        """Search local OpenLineage records (and Marquez, when reachable) for a file."""
+        needle = (file_name or "").strip()
+        if not needle:
+            return {"status": "error", "error": "file_name is required", "matches": []}
+
+        summary = self.get_lineage_summary()
+        if summary.get("status") != "success":
+            return {
+                "status": summary.get("status", "error"),
+                "error": summary.get("error", "Failed to load lineage"),
+                "file_name": needle,
+                "matches": [],
+                "datasets": [],
+                "jobs": [],
+                "runs": [],
+                "marquez_connected": self.client.ping_marquez(),
+                "marquez_ui_url": marquez_ui_url(),
+            }
+
+        lowered = needle.lower()
+        safe = needle.replace(".", "_").lower()
+
+        datasets = [
+            item for item in summary.get("datasets", [])
+            if lowered in (item.get("name") or "").lower()
+            or safe in (item.get("name") or "").lower()
+            or lowered in (item.get("description") or "").lower()
+        ]
+        jobs = [
+            item for item in summary.get("jobs", [])
+            if lowered in (item.get("name") or "").lower()
+            or safe in (item.get("name") or "").lower()
+            or lowered in (item.get("description") or "").lower()
+        ]
+        job_ids = {item.get("id") for item in jobs}
+        runs = []
+        for run in summary.get("runs", []):
+            args = run.get("run_args") or {}
+            run_file = str(args.get("file_name") or "").lower()
+            if run.get("job_id") in job_ids or lowered in run_file or safe in run_file:
+                runs.append(run)
+
+        matches = []
+        for item in datasets + jobs:
+            name = item.get("name")
+            if name and name not in matches:
+                matches.append(name)
+        if needle not in matches:
+            matches.insert(0, needle)
+
+        return {
+            "status": "success",
+            "file_name": needle,
+            "matches": matches,
+            "datasets": datasets,
+            "jobs": jobs,
+            "runs": runs,
+            "marquez_connected": self.client.ping_marquez(),
+            "marquez_ui_url": marquez_ui_url(),
+        }
+
     def get_user_activity(self, user_id: str) -> List[Dict]:
         """Get recent activity for a specific user"""
         try:

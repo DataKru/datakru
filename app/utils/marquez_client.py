@@ -155,7 +155,8 @@ class DataKruLineageTracker:
     
     def __init__(self, marquez_url: Optional[str] = None):
         if not marquez_url:
-            marquez_url = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
+            from app.utils.observability_urls import marquez_api_url
+            marquez_url = marquez_api_url()
         self.client = MarquezClient(marquez_url)
         self.namespace = "datakru"
         self._test_connection()

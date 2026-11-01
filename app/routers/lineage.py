@@ -17,11 +17,12 @@ import traceback
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+from app.utils.observability_urls import marquez_api_url, marquez_ui_url
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Data Lineage"])
-MARQUEZ_UI_URL = os.getenv("MARQUEZ_UI_URL", "https://marquez.datakru.com")
+MARQUEZ_UI_URL = marquez_ui_url()
 MARQUEZ_API_URL = os.getenv("MARQUEZ_API_URL", "https://api.marquez.datakru.com")
 
 # Initialize lineage tracker
@@ -143,9 +144,13 @@ async def get_marquez_ui_url():
 async def lineage_health_check():
     """Health check for lineage service"""
     try:
-        # Try to connect to Marquez
-        test_response = lineage_tracker.client._make_request("GET", "namespaces/datakru")
-        return JSONResponse(content={"status": "healthy", "marquez_connected": True})
+        connected = lineage_tracker.client.ping_marquez()
+        return JSONResponse(content={
+            "status": "healthy" if connected else "degraded",
+            "marquez_connected": connected,
+            "marquez_api_url": marquez_api_url(),
+            "marquez_ui_url": MARQUEZ_UI_URL,
+        })
     except Exception as e:
         return JSONResponse(content={"status": "unhealthy", "marquez_connected": False, "error": str(e)})
 
