@@ -407,6 +407,24 @@
             min-height: 72px;
             resize: vertical;
         }
+        .dk-disha-prompts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0 0;
+        }
+        .dk-disha-prompt {
+            appearance: none;
+            border: 0.5px solid var(--dk-border-strong);
+            background: var(--dk-bg);
+            color: var(--dk-fg);
+            border-radius: var(--dk-radius-pill);
+            padding: 7px 12px;
+            font-size: var(--dk-text-xs);
+            line-height: 1;
+            cursor: pointer;
+        }
+        .dk-disha-prompt:hover { background: var(--dk-ash-soft); }
         .dk-disha-hint {
             margin: var(--dk-space-4) 0 0;
             font-size: var(--dk-text-xs);
@@ -1000,7 +1018,11 @@
 
             <div class="dk-disha-composer">
                 <label class="dk-dash-label" for="voice-transcript">Message or command</label>
-                <textarea id="voice-transcript" class="dk-input" rows="3" placeholder="Example: help · run quality on uploads/sample.csv"></textarea>
+                <textarea id="voice-transcript" class="dk-input" rows="3" placeholder="Example: help · run eda on my latest file"></textarea>
+                <div class="dk-disha-prompts" role="group" aria-label="Quick Disha actions">
+                    <button type="button" class="dk-disha-prompt" data-disha-prompt="run eda on my latest file">Show analytics</button>
+                    <button type="button" class="dk-disha-prompt" data-disha-prompt="show my dashboards">Open dashboards</button>
+                </div>
                 <div class="dk-dash-actions">
                     <button type="button" id="voice-send-btn" class="dk-btn dk-btn-primary">Send to Disha</button>
                     <button type="button" id="voice-play-greeting-btn" class="dk-btn dk-btn-ghost dk-disha-voice-only">Play greeting</button>
