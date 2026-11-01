@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>{% if single and entries %}{{ entries[0].title }} — Changelog — DataKru{% else %}Changelog — DataKru{% endif %}</title>
+  {% set seo_title = "Changelog — DataKru" %}
+  {% set seo_description = "Dated public notes on what changed on DataKru.com. Newest first. Product limits stay as shipped." %}
+  {% set seo_canonical_path = "/changelog" %}
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-change { margin: 0 0 var(--dk-space-12); padding-bottom: var(--dk-space-10); border-bottom: 0.5px solid var(--dk-ash-soft); }
+    .dk-change:last-child { border-bottom: 0; }
+    .dk-change-date { font-family: var(--dk-font-mono); font-size: var(--dk-text-xs); letter-spacing: 0.08em; color: var(--dk-fg-subtle); margin: 0 0 var(--dk-space-3); }
+    .dk-change h2 { margin-top: 0; }
+    .dk-change h2 a { color: var(--dk-fg); text-decoration: none; }
+    .dk-change h2 a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main">
+    <p class="dk-overline" style="margin:0 0 var(--dk-space-4);">Updates</p>
+    <h1>Changelog</h1>
+    <p>What changed on the public site, newest first. Pricing, auth, and product features are not silently rewritten here.</p>
+
+    {% if not entries %}
+    <p>No published entries yet.</p>
+    {% endif %}
+
+    {% for entry in entries %}
+    <article class="dk-change" id="{{ entry.slug }}">
+      <p class="dk-change-date"><time datetime="{{ entry.date.strftime('%Y-%m-%d') }}">{{ entry.date.strftime('%Y-%m-%d') }}</time></p>
+      <h2><a href="/changelog/{{ entry.slug }}">{{ entry.title }}</a></h2>
+      {{ entry.html | safe }}
+    </article>
+    {% endfor %}
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+</body>
+</html>
