@@ -41,7 +41,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, testing, seo, jobs, ml, platform, leads, health
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, platform, leads, health
 import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
 from app.services.mlflow_config import ensure_tracking_experiment
 
@@ -107,16 +107,18 @@ app = FastAPI(
 from app.utils.runtime_security import cors_allow_origins
 from app.utils.security_headers import SecurityHeadersMiddleware
 from app.utils.rate_limit import enforce_rate_limit
+from app.utils.head_method import HeadAsGetMiddleware
 
 # Configure CORS (tight on production via CORS_ALLOW_ORIGINS or defaults)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_allow_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(HeadAsGetMiddleware)
 
 
 @app.middleware("http")
@@ -222,6 +224,7 @@ app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platfor
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
 app.include_router(seo.router, tags=["SEO"])
 app.include_router(blogs.router, tags=["Blog"])
+app.include_router(changelog.router, tags=["Changelog"])
 
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)
@@ -313,6 +316,44 @@ async def home(request: Request):
 async def dashboard_redirect():
     """Redirect /dashboard to /auth/dashboard"""
     return RedirectResponse(url="/auth/dashboard", status_code=302)
+
+
+def _og_image_response() -> FileResponse:
+    path = _STATIC_DIR / "web-assets" / "og-image.png"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="OG image missing")
+    return FileResponse(
+        path=str(path),
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/web-assets/og-image.png")
+async def web_assets_og_image():
+    """Social preview image referenced by og:image / twitter:image."""
+    return _og_image_response()
+
+
+@app.get("/og-image.png")
+async def root_og_image():
+    """Alias so leftover /og-image.png references resolve."""
+    return _og_image_response()
+
+
+@app.get("/blog")
+async def blog_alias():
+    return RedirectResponse(url="/blogs", status_code=301)
+
+
+@app.get("/signup")
+async def signup_alias():
+    return RedirectResponse(url="/auth/register", status_code=301)
+
+
+@app.get("/login")
+async def login_alias():
+    return RedirectResponse(url="/auth/login", status_code=301)
 
 if __name__ == "__main__":
     uvicorn.run(
