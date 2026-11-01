@@ -13,7 +13,7 @@
     })();
   </script>
   <title>DataKru — Data and AI, democratized</title>
-  <meta name="description" content="DataKru — give every builder the power to ship with data. Six composable tools on one surface for teams who want practical workflows and clear ownership.">
+  <meta name="description" content="Upload a messy CSV and Disha, DataKru's data agent, flags duplicates, nulls and format issues in about a minute. Free beta for solo builders.">
 
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -29,15 +29,51 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://datakru.com/">
   <meta property="og:title" content="DataKru — Data and AI, democratized">
-  <meta property="og:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
+  <meta property="og:description" content="Upload a messy CSV and Disha, DataKru's data agent, flags duplicates, nulls and format issues in about a minute. Free beta for solo builders.">
   <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:alt" content="DataKru: Upload a messy CSV. Disha flags what's broken in 60 seconds.">
   <meta property="og:site_name" content="DataKru">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@datakruHQ">
   <meta name="twitter:title" content="DataKru — Data and AI, democratized">
-  <meta name="twitter:description" content="DataKru — give every builder the power to ship with data. Composable tools for ingestion, quality, and exploration.">
+  <meta name="twitter:description" content="Upload a messy CSV and Disha, DataKru's data agent, flags duplicates, nulls and format issues in about a minute. Free beta for solo builders.">
   <meta name="twitter:image" content="https://datakru.com/web-assets/og-image.png">
   <link rel="canonical" href="https://datakru.com/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "DataKru",
+        "url": "https://datakru.com",
+        "logo": "https://datakru.com/static/android-chrome-512x512.png",
+        "sameAs": [
+          "https://x.com/datakruHQ",
+          "https://www.linkedin.com/company/datakruhq"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "DataKru",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "url": "https://datakru.com",
+        "description": "Upload a messy CSV and Disha, DataKru's data agent, flags duplicates, nulls and format issues in about a minute. Free beta for solo builders.",
+        "image": "https://datakru.com/web-assets/og-image.png",
+        "offers": {
+          "@type": "Offer",
+          "price": 0,
+          "priceCurrency": "USD",
+          "description": "Free beta"
+        }
+      }
+    ]
+  }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -111,10 +147,25 @@
     .dk-btn-secondary { border-color: var(--dk-border-strong); color: var(--dk-fg); background: transparent; }
     .dk-btn-secondary:hover { background: var(--dk-ash-soft); }
 
-    .dk-hero-visual {
+    .dk-hero-demo {
       border: 0.5px solid var(--dk-ash-soft);
       border-radius: var(--dk-radius-lg);
       background: var(--dk-bg-elevated);
+      overflow: hidden;
+      min-height: 320px;
+    }
+    .dk-hero-video {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 320px;
+      object-fit: cover;
+      background: var(--dk-bg-elevated);
+    }
+    .dk-hero-visual {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
       padding: var(--dk-space-8);
       min-height: 320px;
       display: flex;
@@ -274,7 +325,20 @@
           </div>
         </div>
         <div>
-          <div class="dk-hero-visual" role="img" aria-label="Schematic: sources flow into DataKru, then into charts and answers.">
+          <div class="dk-hero-demo">
+            <video
+              class="dk-hero-video"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              poster="/static/demo/disha-demo-poster.png"
+              aria-label="20 to 30 second DataKru demo: upload a messy CSV and Disha flags what is broken."
+            >
+              <source src="/static/demo/disha-demo.webm" type="video/webm">
+              <source src="/static/demo/disha-demo.mp4" type="video/mp4">
+              <div class="dk-hero-visual" role="img" aria-label="Schematic: sources flow into DataKru, then into charts and answers.">
             <svg viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <!-- Sources row -->
               <rect x="24" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
@@ -295,6 +359,8 @@
               <line x1="120" y1="288" x2="320" y2="288" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
               <text x="210" y="318" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.22em">INSIGHT</text>
             </svg>
+              </div>
+            </video>
           </div>
           <p class="dk-hero-visual-cap">From raw inputs to answers — without leaving the workspace</p>
         </div>
@@ -474,6 +540,7 @@
           <h3>Company</h3>
           <ul>
             <li><a href="/blogs">Blog</a></li>
+            <li><a href="/changelog">Changelog</a></li>
             <li><a href="/careers">Careers</a></li>
             <li><a href="/support">Support</a></li>
           </ul>
