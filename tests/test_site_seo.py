@@ -109,9 +109,14 @@ class SiteSeoTests(unittest.TestCase):
         self.assertIn(f'<meta property="og:description" content="{HOME_DESCRIPTION}">', r.text)
         self.assertIn(f'<meta name="twitter:description" content="{HOME_DESCRIPTION}">', r.text)
         self.assertIn("Give every builder the power to ship with data.", r.text)
+        self.assertIn("Explore your data with built-in dashboards.", r.text)
+        self.assertIn("Map columns across the files you uploaded.", r.text)
+        self.assertNotIn("Ask questions. Get charts. No SQL required.", r.text)
+        self.assertNotIn("Connect what was never meant to talk.", r.text)
         self.assertIn("<video", r.text)
         self.assertIn("autoplay", r.text)
         self.assertIn("playsinline", r.text)
+        self.assertIn('preload="metadata"', r.text)
         self.assertIn("/static/demo/disha-demo.mp4", r.text)
         self.assertIn("/static/demo/disha-demo.webm", r.text)
         blocks = re.findall(
@@ -136,6 +141,7 @@ class SiteSeoTests(unittest.TestCase):
         r = self.client.get("/changelog")
         self.assertEqual(r.status_code, 200)
         self.assertIn("Honest platform copy", r.text)
+        self.assertIn("Homepage Explore and Mapping copy matches what is live", r.text)
         self.assertIn("/changelog", self.client.get("/").text)
 
     def test_head_is_allowed_on_public_urls(self):
