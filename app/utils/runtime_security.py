@@ -37,6 +37,22 @@ def metabase_session_cookie_params(*, max_age_seconds: int = 86400 * 14) -> dict
     return params
 
 
+def attach_metabase_session_cookie(response, session_token: str) -> None:
+    response.set_cookie(
+        key="metabase.SESSION",
+        value=session_token,
+        **metabase_session_cookie_params(),
+    )
+
+
+def clear_metabase_session_cookie(response) -> None:
+    params = metabase_session_cookie_params()
+    kwargs = {}
+    if params.get("domain"):
+        kwargs["domain"] = params["domain"]
+    response.delete_cookie(key="metabase.SESSION", **kwargs)
+
+
 def cors_allow_origins() -> list[str]:
     raw = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
     if raw:

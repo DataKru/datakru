@@ -2,6 +2,8 @@
 Metabase Authentication Service
 Handles automatic user creation and session management for seamless DataKru-Metabase integration
 """
+import hashlib
+import hmac
 import os
 import requests
 import logging
@@ -129,6 +131,35 @@ class MetabaseAuthService:
         except Exception as e:
             logger.error(f"Error creating user: {e}")
             return None
+
+    def _bridge_password(self, datakru_user_id: int, email: str) -> str:
+        """Password Metabase accepts, derived from the app secret. Not the user's DataKru password."""
+        material = f"metabase-bridge:{int(datakru_user_id)}:{(email or '').strip().lower()}"
+        digest = hmac.new(
+            os.getenv("SECRET_KEY", "").encode(),
+            material.encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        return f"Dk{digest[:22]}9!"
+
+    def set_user_password(self, user_id: int, password: str) -> bool:
+        admin_token = self._get_admin_session()
+        if not admin_token or not user_id:
+            return False
+        try:
+            response = requests.put(
+                f"{self.api_url}/api/user/{user_id}/password",
+                headers={"X-Metabase-Session": admin_token, "Content-Type": "application/json"},
+                json={"password": password},
+                timeout=10,
+            )
+            if response.status_code in (200, 204):
+                return True
+            logger.error("Failed to set Metabase password: %s", response.status_code)
+            return False
+        except Exception as e:
+            logger.error("Error setting Metabase password: %s", e)
+            return False
     
     def get_user_session(self, email: str, password: str) -> Optional[str]:
         """Get a session token for a user (login)"""
@@ -154,45 +185,67 @@ class MetabaseAuthService:
             logger.error(f"Error getting user session: {e}")
             return None
     
-    def sync_datakru_user(
+    def ensure_user_session(
         self,
         datakru_user_id: int,
         email: str,
         first_name: str,
         last_name: str,
-        password: str
     ) -> Dict[str, Any]:
-        """
-        Sync a DataKru user to Metabase
-        Creates user if doesn't exist, then returns session token
+        """Create or update the Metabase user and return a browser session.
+
+        Uses a derived Metabase password so dashboards can open later without
+        the user's DataKru password.
         """
         result = {
             "success": False,
             "metabase_user_id": None,
             "session_token": None,
             "redirect_url": None,
-            "error": None
+            "error": None,
         }
-        
-        # Step 1: Create user if doesn't exist
+        if not email:
+            result["error"] = "Email is required"
+            return result
+
+        password = self._bridge_password(datakru_user_id, email)
         user_data = self.create_metabase_user(email, first_name, last_name, password)
         if not user_data:
             result["error"] = "Failed to create/find Metabase user"
             return result
-        
-        result["metabase_user_id"] = user_data.get("id")
-        
-        # Step 2: Get session token
+
+        user_id = user_data.get("id")
+        result["metabase_user_id"] = user_id
+        if user_data.get("already_exists"):
+            if not self.set_user_password(user_id, password):
+                result["error"] = "Failed to refresh Metabase password"
+                return result
+
         session_token = self.get_user_session(email, password)
         if not session_token:
             result["error"] = "Failed to get Metabase session"
             return result
-        
+
         result["session_token"] = session_token
         result["success"] = True
-        result["redirect_url"] = f"{self.base_url}?token={session_token}"
-        
+        result["redirect_url"] = self.base_url
         return result
+
+    def sync_datakru_user(
+        self,
+        datakru_user_id: int,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password: str = "",
+    ) -> Dict[str, Any]:
+        """Sync a DataKru user to Metabase and return a session token."""
+        return self.ensure_user_session(
+            datakru_user_id=datakru_user_id,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+        )
     
     def get_metabase_redirect_url(self, session_token: str) -> str:
         """Get the URL to redirect user to Metabase with their session"""

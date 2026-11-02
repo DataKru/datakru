@@ -154,6 +154,7 @@ class SiteSeoTests(unittest.TestCase):
         self.assertIn("Homepage hero now plays a real product demo", r.text)
         self.assertIn("Disha chat now has a Show analytics option", r.text)
         self.assertIn("Analytics and lineage now reach Metabase and Marquez", r.text)
+        self.assertIn("DataKru login now opens Metabase already signed in", r.text)
         self.assertIn("/changelog", self.client.get("/").text)
 
     def test_head_is_allowed_on_public_urls(self):
