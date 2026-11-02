@@ -19,7 +19,11 @@ from app.services.auth import (
 )
 from app.models.user import User as UserModel
 from app.services.metabase_auth_service import metabase_auth
-from app.utils.runtime_security import metabase_session_cookie_params, session_cookie_params
+from app.utils.runtime_security import (
+    attach_metabase_session_cookie,
+    clear_metabase_session_cookie,
+    session_cookie_params,
+)
 from app.utils.templates import templates  # Use shared templates with GA4 support
 from app.services.welcome_email import send_welcome_email
 
@@ -68,19 +72,22 @@ async def get_current_user_from_cookie(session_token: Optional[str] = Cookie(Non
     
     return user
 
-def _sync_user_to_metabase(user: UserModel, plaintext_password: str):
-    """Background task: create/sync user in Metabase and return session token."""
-    try:
-        name_parts = (user.full_name or user.username).split(None, 1)
-        first_name = name_parts[0] if name_parts else user.username
-        last_name = name_parts[1] if len(name_parts) > 1 else ""
+def _metabase_name_parts(user: UserModel) -> tuple[str, str]:
+    name_parts = (user.full_name or user.username).split(None, 1)
+    first_name = name_parts[0] if name_parts else user.username
+    last_name = name_parts[1] if len(name_parts) > 1 else ""
+    return first_name, last_name
 
-        result = metabase_auth.sync_datakru_user(
+
+def _sync_user_to_metabase(user: UserModel, plaintext_password: str = ""):
+    """Create/sync the Metabase user and return a browser session token."""
+    try:
+        first_name, last_name = _metabase_name_parts(user)
+        result = metabase_auth.ensure_user_session(
             datakru_user_id=user.id,
             email=user.email,
             first_name=first_name,
             last_name=last_name,
-            password=plaintext_password,
         )
         if result["success"]:
             logger.info("Metabase sync OK for user %s (mb_id=%s)", user.username, result["metabase_user_id"])
@@ -149,13 +156,9 @@ async def login(
     )
     
     # Sync user to Metabase and set session cookie (best-effort, non-blocking)
-    mb_result = _sync_user_to_metabase(user, password)
+    mb_result = _sync_user_to_metabase(user)
     if mb_result and mb_result.get("session_token"):
-        response.set_cookie(
-            key="metabase.SESSION",
-            value=mb_result["session_token"],
-            **metabase_session_cookie_params(),
-        )
+        attach_metabase_session_cookie(response, mb_result["session_token"])
     
     return response
 
@@ -195,7 +198,7 @@ async def register(
         # Create user
         user = create_user(db, username, email, password, full_name or "")
         # Pre-provision Metabase account in the background
-        background_tasks.add_task(_sync_user_to_metabase, user, password)
+        background_tasks.add_task(_sync_user_to_metabase, user)
         background_tasks.add_task(
             send_welcome_email,
             user.username,
@@ -275,5 +278,5 @@ async def logout_web():
     """Web logout - clear session and Metabase cookies, then redirect"""
     response = RedirectResponse(url="/auth/login?message=Successfully logged out", status_code=status.HTTP_302_FOUND)
     response.delete_cookie(key="session_token")
-    response.delete_cookie(key="metabase.SESSION", domain=".datakru.com")
+    clear_metabase_session_cookie(response)
     return response

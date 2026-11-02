@@ -2,11 +2,13 @@ import logging
 import os
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
-from app.routers.auth import get_current_user_from_cookie, _sync_user_to_metabase
+from app.routers.auth import get_current_user_from_cookie, _metabase_name_parts
 from app.models.user import User
 from app.database import get_db
 from sqlalchemy.orm import Session
 from typing import Optional
+from app.utils.observability_urls import metabase_public_url
+from app.utils.runtime_security import attach_metabase_session_cookie
 from app.utils.templates import templates  # Use shared templates with GA4 support
 
 logger = logging.getLogger(__name__)
@@ -251,38 +253,25 @@ async def mlflow_ui_redirect():
 
 @router.get("/visualization")
 async def visualization_redirect(request: Request, db: Session = Depends(get_db)):
-    """Redirect to Metabase using the existing cookie-based session.
-    
-    If the browser already carries a metabase.SESSION cookie we just redirect.
-    Otherwise we attempt a lightweight sync (needs the user's DataKru session)
-    so they land in Metabase already authenticated.
-    """
+    """Open Metabase already signed in as the DataKru user."""
     user_or_redirect = await get_user_or_redirect(request, db)
     if isinstance(user_or_redirect, RedirectResponse):
         return user_or_redirect
 
-    metabase_url = os.getenv("METABASE_URL", "https://metabase.datakru.com")
-
-    existing_mb_session = request.cookies.get("metabase.SESSION")
-    if existing_mb_session:
-        return RedirectResponse(url=metabase_url, status_code=302)
-
-    # No Metabase cookie — the user logged in before we added the sync,
-    # or the cookie expired. Try to get a fresh session via admin API.
     from app.services.metabase_auth_service import metabase_auth
-    from app.utils.runtime_security import metabase_session_cookie_params
-    user = user_or_redirect
-    session_token = metabase_auth.get_user_session(user.email, "")
-    if not session_token:
-        # Cannot auto-login (password not available outside login flow).
-        # Redirect anyway; Metabase will show its own login page.
-        logger.info("No Metabase session for %s; redirecting without cookie.", user.username)
-        return RedirectResponse(url=metabase_url, status_code=302)
 
-    response = RedirectResponse(url=metabase_url, status_code=302)
-    response.set_cookie(
-        key="metabase.SESSION",
-        value=session_token,
-        **metabase_session_cookie_params(),
+    user = user_or_redirect
+    first_name, last_name = _metabase_name_parts(user)
+    result = metabase_auth.ensure_user_session(
+        datakru_user_id=user.id,
+        email=user.email,
+        first_name=first_name,
+        last_name=last_name,
     )
+    metabase_url = metabase_public_url()
+    response = RedirectResponse(url=metabase_url, status_code=302)
+    if result.get("session_token"):
+        attach_metabase_session_cookie(response, result["session_token"])
+    else:
+        logger.info("No Metabase session for %s; redirecting without cookie.", user.username)
     return response
