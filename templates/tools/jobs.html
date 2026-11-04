@@ -3,7 +3,7 @@
 {% block title %}Job runs{% endblock %}
 {% block page_title %}Job runs{% endblock %}
 {% block page_description %}
-Start pipeline, quality, or ML jobs; track status and artifacts in one place.
+Start pipeline, quality, ML, or dbt Models jobs; track status and artifacts in one place.
 {% endblock %}
 
 {% block page_actions %}
@@ -43,7 +43,16 @@ Start pipeline, quality, or ML jobs; track status and artifacts in one place.
                         <option value="ml_split">ML train/test split</option>
                         <option value="ml_train">ML train (single recipe)</option>
                         <option value="ml_experiment">ML experiment (compare recipes)</option>
+                        <option value="dbt_run">Models (dbt run)</option>
                     </select>
+                    <div class="form-text">For dbt, set project path below (e.g. uploads/user_1/models/sample) or use <a href="/tools/models">Models</a>.</div>
+                </div>
+
+                <div id="jobs-dbt-fields" class="border rounded p-3 mb-3 bg-light" style="display: none;">
+                    <div class="mb-0">
+                        <label for="jobs-project-path" class="form-label">dbt project path</label>
+                        <input type="text" id="jobs-project-path" class="form-control form-control-sm font-monospace" placeholder="uploads/user_1/models/sample">
+                    </div>
                 </div>
 
                 <div id="jobs-ml-fields" class="border rounded p-3 mb-3 bg-light" style="display: none;">

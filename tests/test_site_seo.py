@@ -36,6 +36,7 @@ TOOL_PATHS = (
     "/tools/standardization",
     "/tools/mapping",
     "/tools/transformation",
+    "/tools/models",
     "/tools/eda",
     "/tools/pipeline",
     "/tools/ml",
@@ -155,6 +156,7 @@ class SiteSeoTests(unittest.TestCase):
         self.assertIn("Disha chat now has a Show analytics option", r.text)
         self.assertIn("Analytics and lineage now reach Metabase and Marquez", r.text)
         self.assertIn("DataKru login now opens Metabase already signed in", r.text)
+        self.assertIn("Models brings company-grade dbt to the workspace", r.text)
         self.assertIn("/changelog", self.client.get("/").text)
 
     def test_head_is_allowed_on_public_urls(self):
