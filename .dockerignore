@@ -44,3 +44,15 @@ redesign/
 *.zip
 *.log
 .DS_Store
+
+# Runtime data / local artifacts — never bake into the image
+uploads/
+output/
+models/
+mlartifacts/
+static/reports/
+static/demo/
+qa-bot/
+roadmap/
+tests/*.sqlite
+*.duckdb
