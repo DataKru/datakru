@@ -11,6 +11,8 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 | 24/7 SLA / managed ops | Not shipped | Enterprise = consulting sprint, not product SLA |
 | Scheduled pipelines (cron) | Not shipped | Pipeline UI: manual only; Pro lists “as they ship” |
 | CDC / live DB/API ingestion | Not shipped | Homepage copy scoped to file upload |
+| Warehouse dbt (Snowflake/BigQuery/Postgres adapters) | Not shipped | Models = dbt Core on DuckDB over uploaded projects/files |
+| dbt Cloud / git sync / agent-written models | Not shipped | Models is deterministic company tooling; Disha does not run dbt in v1 |
 
 ## Voice / assistant
 
@@ -35,6 +37,7 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 - `templates/pages/pricing.html` — Pro/Enterprise wording
 - `templates/tools/pipeline.html` — schedule = manual only
 - `templates/auth/dashboard.html` — Disha panel copy
+- `templates/tools/models.html` / marketing tools — Models = dbt Core on DuckDB; not warehouse/agentic dbt
 
 ## Re-audit triggers
 
@@ -42,5 +45,6 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 - New `/blogs` posts that mention enterprise features
 - Before Product Hunt or paid ads
 - Before Dussehra open / when festival forecast ships (update this doc when forecast is live)
+- Models / warehouse / dbt Cloud claims
 
-**Last audit:** 2026-09-18 — **pass** for post-Ganesh public copy (forecast still teaser / coming-next; no Ganesh-dated or Independence Day-relative festival language on homepage).
+**Last audit:** 2026-11-04 — **pass** for Models v1 (DuckDB + dbt Core only; no warehouse adapters, dbt Cloud, git sync, or Disha-run dbt).

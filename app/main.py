@@ -41,7 +41,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, platform, leads, health
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, models, platform, leads, health
 import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
 from app.services.mlflow_config import ensure_tracking_experiment
 
@@ -219,6 +219,7 @@ app.include_router(transformation.router, prefix="/api/transformation", tags=["D
 app.include_router(pipeline.router, prefix="/api/pipeline", tags=["Data Pipeline API"])
 app.include_router(jobs.router, prefix="/api/jobs", tags=["Jobs API"])
 app.include_router(ml.router, prefix="/api/ml", tags=["ML API"])
+app.include_router(models.router, prefix="/api/models", tags=["Models API"])
 app.include_router(platform.router, prefix="/api/platform", tags=["Platform"])
 app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platform API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])

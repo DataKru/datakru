@@ -7,6 +7,8 @@
     const tableBody = document.getElementById("jobs-table-body");
     const detailCard = document.getElementById("jobs-detail-card");
     const mlFields = document.getElementById("jobs-ml-fields");
+    const dbtFields = document.getElementById("jobs-dbt-fields");
+    const projectPathInput = document.getElementById("jobs-project-path");
     const targetColumnInput = document.getElementById("jobs-target-column");
     const recipeSelect = document.getElementById("jobs-recipe-select");
     const recipeRow = document.getElementById("jobs-recipe-row");
@@ -70,13 +72,21 @@
         return type === "ml_split" || type === "ml_train" || type === "ml_experiment";
     }
 
+    function isDbtJobType(type) {
+        return type === "dbt_run";
+    }
+
     function updateMlFieldsVisibility() {
-        if (!typeSelect || !mlFields) {
+        if (!typeSelect) {
             return;
         }
         const t = typeSelect.value;
-        const show = isMlJobType(t);
-        mlFields.style.display = show ? "block" : "none";
+        if (mlFields) {
+            mlFields.style.display = isMlJobType(t) ? "block" : "none";
+        }
+        if (dbtFields) {
+            dbtFields.style.display = isDbtJobType(t) ? "block" : "none";
+        }
         if (recipeRow) {
             recipeRow.style.display = t === "ml_split" ? "none" : "block";
         }
@@ -106,6 +116,13 @@
 
     function buildJobParameters(file_path) {
         const jobType = typeSelect.value;
+        if (isDbtJobType(jobType)) {
+            const project_path = (projectPathInput && projectPathInput.value || "").trim() || file_path;
+            if (!project_path) {
+                throw new Error("Enter a dbt project path (or use Models).");
+            }
+            return { project_path: project_path, run_tests: true };
+        }
         if (!isMlJobType(jobType)) {
             return { file_path: file_path };
         }
@@ -326,8 +343,9 @@
     }
 
     async function startJob() {
+        const jobType = typeSelect.value;
         const file_path = resolveFilePath();
-        if (!file_path) {
+        if (!isDbtJobType(jobType) && !file_path) {
             if (typeof showAlert === "function") {
                 showAlert("Select a file or enter a path.", "warning");
             }

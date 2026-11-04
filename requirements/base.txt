@@ -22,6 +22,11 @@ pyarrow>=14.0.1
 ydata-profiling>=4.17.0
 scipy>=1.11.4
 
+# Models (dbt Core on DuckDB) — company-grade SQL transforms
+dbt-core>=1.8.0,<1.10.0
+dbt-duckdb>=1.8.0,<1.10.0
+duckdb>=1.0.0
+
 # Visualization
 plotly==5.18.0
 

@@ -1,0 +1,87 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Models{% endblock %}
+{% block page_title %}Models{% endblock %}
+{% block page_description %}
+Company-grade dbt Core models on DuckDB. Deterministic runs — not an agent. Upload a project or start the sample, then run via Jobs.
+{% endblock %}
+
+{% block page_actions %}
+<a href="/tools/jobs" class="btn btn-outline-secondary btn-sm"><i class="fas fa-tasks me-1"></i>Job runs</a>
+<a href="/tools/lineage" class="btn btn-outline-success btn-sm"><i class="fas fa-project-diagram me-1"></i>Lineage</a>
+<a href="/tools/transformation" class="btn btn-outline-secondary btn-sm">Transformation</a>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border small mb-4">
+    <strong>For companies:</strong> Models is a reviewable SQL layer (dbt Core + DuckDB over your workspace files).
+    Disha stays assistive for file quality and pipelines — not everything is agentic.
+    Warehouse connectors and dbt Cloud are not in this beta.
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-folder-plus text-primary me-2"></i>Project</h5>
+                <p class="text-muted small mb-3">Start with a sample or upload a <code>.zip</code> that contains <code>dbt_project.yml</code>.</p>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" id="models-sample-btn" class="btn btn-primary btn-sm">
+                        <i class="fas fa-vial me-1"></i>Start sample project
+                    </button>
+                </div>
+
+                <div class="mb-3">
+                    <label for="models-zip" class="form-label">Upload dbt project zip</label>
+                    <input type="file" id="models-zip" class="form-control form-control-sm" accept=".zip,application/zip">
+                </div>
+                <button type="button" id="models-upload-btn" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-upload me-1"></i>Upload zip
+                </button>
+                <pre id="models-project-output" class="border rounded p-2 small mt-3 mb-0 text-body-secondary bg-body-tertiary" style="white-space: pre-wrap; min-height: 3rem;">Ready.</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card tool-card h-100">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="card-title mb-0"><i class="fas fa-cube text-secondary me-2"></i>Your projects</h5>
+                    <button type="button" id="models-refresh-btn" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-sync-alt me-1"></i>Refresh
+                    </button>
+                </div>
+
+                <div class="mb-3">
+                    <label for="models-project-select" class="form-label">Project</label>
+                    <select id="models-project-select" class="form-select form-select-sm">
+                        <option value="">Loading…</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="models-select" class="form-label">dbt <code>--select</code> (optional)</label>
+                    <input type="text" id="models-select" class="form-control form-control-sm font-monospace" placeholder="orders_summary">
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="models-full-refresh">
+                    <label class="form-check-label" for="models-full-refresh">Full refresh</label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="models-run-tests" checked>
+                    <label class="form-check-label" for="models-run-tests">Run tests after models</label>
+                </div>
+                <button type="button" id="models-run-btn" class="btn btn-primary">
+                    <i class="fas fa-rocket me-2"></i>Run dbt job
+                </button>
+                <pre id="models-run-output" class="border rounded p-2 small mt-3 mb-0 text-body-secondary bg-body-tertiary" style="white-space: pre-wrap; min-height: 4rem;">Pick a project, then Run dbt job.</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/models_ui.js"></script>
+{% endblock %}

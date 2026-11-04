@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-JobType = Literal["pipeline", "quality", "ml_split", "ml_train", "ml_experiment"]
+JobType = Literal["pipeline", "quality", "ml_split", "ml_train", "ml_experiment", "dbt_run"]
 JobStatus = Literal["pending", "running", "succeeded", "failed", "cancelled"]
 
 

@@ -12,13 +12,14 @@ from app.services.mlflow_config import get_experiments_url, get_tracking_uri, no
 from app.services.ml_recipes import get_recipe, list_recipe_names
 from app.services.ml_split_executor import execute_ml_split_for_user
 from app.services.ml_train_executor import execute_ml_experiment_for_user, execute_ml_train_for_user
+from app.services.dbt_executor import execute_dbt_run_for_user
 from app.services.pipeline_executor import execute_pipeline_for_user
 from app.services.quality_executor import execute_quality_for_user
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_JOB_TYPES = frozenset(
-    {"pipeline", "quality", "ml_split", "ml_train", "ml_experiment"}
+    {"pipeline", "quality", "ml_split", "ml_train", "ml_experiment", "dbt_run"}
 )
 
 
@@ -44,6 +45,16 @@ def validate_job_parameters(job_type: str, parameters: Dict[str, Any]) -> None:
 
     if job_type in ("pipeline", "quality"):
         _require_file_path(parameters)
+        return
+
+    if job_type == "dbt_run":
+        project_path = parameters.get("project_path")
+        if not project_path or not isinstance(project_path, str):
+            raise ValueError("parameters.project_path is required")
+        if not os.path.isdir(project_path):
+            raise ValueError(f"Project not found: {project_path}")
+        if not os.path.isfile(os.path.join(project_path, "dbt_project.yml")):
+            raise ValueError("parameters.project_path must contain dbt_project.yml")
         return
 
     target = parameters.get("target_column")
@@ -298,6 +309,42 @@ def run_job_by_id(job_id: str) -> None:
                     }
                     for row in payload.get("leaderboard", [])
                 ],
+            }
+            service.mark_succeeded(job_id, summary)
+
+        elif job.job_type == "dbt_run":
+            service.set_progress(job_id, "Running dbt models")
+            payload = execute_dbt_run_for_user(
+                job.user_id,
+                params["project_path"],
+                select=params.get("select"),
+                full_refresh=bool(params.get("full_refresh", False)),
+                run_tests=bool(params.get("run_tests", True)),
+                job_id=job_id,
+                job_service=service,
+            )
+            service.add_artifact(
+                job_id,
+                name="dbt_results",
+                kind="results_json",
+                uri=payload["results_file"],
+                media_type="application/json",
+            )
+            duckdb_path = payload.get("duckdb_path")
+            if duckdb_path and os.path.isfile(duckdb_path):
+                service.add_artifact(
+                    job_id,
+                    name="duckdb",
+                    kind="output_file",
+                    uri=duckdb_path,
+                )
+            summary = {
+                "project_path": payload["project_path"],
+                "project_name": payload["project_name"],
+                "results_file": payload["results_file"],
+                "duckdb_path": duckdb_path,
+                "lineage_run_id": payload.get("lineage_run_id"),
+                "seed_copies": len(payload.get("seed_copies") or []),
             }
             service.mark_succeeded(job_id, summary)
 

@@ -3,7 +3,7 @@
 <head>
   <title>Tools — DataKru</title>
   {% set seo_title = "Tools — DataKru" %}
-  {% set seo_description = "Six composable DataKru tools on one surface: Ingestion, Quality, Standardize, Mapping, Transform, and Explore. Upload files, clean data, and ship insight." %}
+  {% set seo_description = "DataKru tools on one surface: Ingestion, Quality, Standardize, Mapping, Transform, Models (dbt), and Explore. Upload files, clean data, and ship durable models." %}
   {% set seo_canonical_path = "/tools" %}
   {% include "partials/dk_seo_meta.html" %}
   {% include "partials/dk_site_head.html" %}
@@ -61,8 +61,9 @@
     <p class="dk-overline" style="margin:0 0 var(--dk-space-4);">Product</p>
     <h1>Tools</h1>
     <p class="dk-tools-intro">
-      Six composable tools on one surface. Upload files today; run quality, standardize, map, transform, and explore —
-      without leaving the workspace. Sign in to open any tool.
+      Composable tools on one surface. Upload files today; run quality, standardize, map, transform, explore —
+      and company-grade Models with dbt. Not everything is agentic: Models is deterministic SQL you can review.
+      Sign in to open any tool.
     </p>
 
     <div class="dk-tools-list">
@@ -98,6 +99,12 @@
       </article>
       <article class="dk-tools-item">
         <div class="dk-tool-label">06</div>
+        <h2>Models</h2>
+        <p>dbt Core on DuckDB for durable, reviewable SQL models. Built for companies — not an agent writing silent transforms.</p>
+        <a class="dk-tool-link" href="/tools/models">Open Models →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">07</div>
         <h2>Explore</h2>
         <p>Ask questions and get charts. Exploratory views and Metabase-backed dashboards without writing SQL to start.</p>
         <a class="dk-tool-link" href="/tools/eda">Open Explore →</a>
