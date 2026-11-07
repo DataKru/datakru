@@ -19,9 +19,34 @@ from app.utils.templates import templates  # Use shared templates with GA4 suppo
 
 router = APIRouter(prefix="/blogs", tags=["blogs"])
 
+LIST_PAGE_TITLE = "DataKru Blog: Fix Messy CSVs, Data Quality and Pipeline Guides"
 LIST_SEO_DESCRIPTION = (
-    "Practical notes on data engineering, BI, AI, and building DataKru — guides and product updates "
-    "for teams who want reliable data without enterprise gatekeeping."
+    "Short, practical answers for cleaning CSVs, finding duplicates, missing values and bad dates, "
+    "and building your first data pipeline. From the DataKru team."
+)
+BLOG_SCHEMA_AUTHOR = "Aditya Narayan Padhi"
+SITE_OG_IMAGE_PATH = "web-assets/og-image.png"
+SIGNUP_PATH = "/auth/register"
+
+# Filter only shows these, and only when at least one published post uses them.
+ALLOWED_CATEGORIES = (
+    "Data Quality",
+    "Getting Started",
+    "Pipelines",
+    "Product Updates",
+)
+_ALLOWED_BY_KEY = {name.lower(): name for name in ALLOWED_CATEGORIES}
+
+# Existing posts keep their slugs and body. The listing category is remapped here.
+_CATEGORY_BY_SLUG = {
+    "first-data-pipeline-15-minutes-free-beta": "Getting Started",
+    "what-is-data-engineering-why-business-needs-it": "Pipelines",
+    "introducing-datakru": "Product Updates",
+}
+_CATEGORY_BY_TITLE_PREFIX = (
+    ("your first data pipeline in 15 minutes", "Getting Started"),
+    ("what is data engineering", "Pipelines"),
+    ("introducing datakru", "Product Updates"),
 )
 
 
@@ -50,6 +75,9 @@ class BlogPost:
         featured: bool = False,
         featured_image: Optional[str] = None,
         date_modified: Optional[datetime] = None,
+        category: Optional[str] = None,
+        quick_answer: str = "",
+        faqs: Optional[List[Dict[str, str]]] = None,
     ):
         self.slug = slug
         self.title = title
@@ -61,6 +89,9 @@ class BlogPost:
         self.featured = featured
         self.featured_image = featured_image
         self.date_modified = date_modified or published_date
+        self.category = category
+        self.quick_answer = (quick_answer or "").strip()
+        self.faqs = faqs or []
 
 
 def _reading_minutes(html: str) -> int:
@@ -77,14 +108,70 @@ def _enrich_posts(posts_list: List[BlogPost]) -> List[BlogPost]:
     return posts_list
 
 
-def _all_unique_tags(posts_list: List[BlogPost]) -> List[str]:
-    tags = {t for p in posts_list for t in _normalize_tags(p.tags)}
-    return sorted(tags, key=lambda x: x.lower())
-
-
 def _slugify_tag_label(s: str) -> str:
     """Match URL segment to tag (e.g. data-democratization ↔ 'Data Democratization')."""
     return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")
+
+
+def _canonical_category(label: Any) -> Optional[str]:
+    key = _to_safe_text(label).lower()
+    return _ALLOWED_BY_KEY.get(key)
+
+
+def _resolve_category(slug: str, title: str, raw_category: Any, tags: List[str]) -> Optional[str]:
+    """One listing category per post. Explicit remaps win over leftover tags."""
+    mapped = _CATEGORY_BY_SLUG.get(slug)
+    if mapped:
+        return mapped
+    title_l = (title or "").strip().lower()
+    for prefix, category in _CATEGORY_BY_TITLE_PREFIX:
+        if title_l.startswith(prefix):
+            return category
+    explicit = _canonical_category(raw_category)
+    if explicit:
+        return explicit
+    for tag in tags:
+        canon = _canonical_category(tag)
+        if canon:
+            return canon
+    return None
+
+
+def categories_with_posts(posts_list: List[BlogPost]) -> List[str]:
+    """Allowed categories that have at least one published post, in display order."""
+    present = {p.category for p in posts_list if getattr(p, "category", None)}
+    return [name for name in ALLOWED_CATEGORIES if name in present]
+
+
+def _category_for_slug(tag: str) -> Optional[str]:
+    slug = _slugify_tag_label(tag)
+    for name in ALLOWED_CATEGORIES:
+        if _slugify_tag_label(name) == slug:
+            return name
+    return None
+
+
+def _filter_posts_by_tag(tag: str, posts_list: List[BlogPost]) -> List[BlogPost]:
+    """Canonical category URLs use the remapped category. Older tag URLs still resolve."""
+    canonical = _category_for_slug(tag)
+    if canonical:
+        return [p for p in posts_list if p.category == canonical]
+    slug = _slugify_tag_label(tag)
+    return [p for p in posts_list if any(_slugify_tag_label(t) == slug for t in (p.tags or []))]
+
+
+def _parse_faqs(raw: Any) -> List[Dict[str, str]]:
+    if not isinstance(raw, list):
+        return []
+    faqs: List[Dict[str, str]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        question = _to_safe_text(item.get("question") or item.get("q") or item.get("name"))
+        answer = _to_safe_text(item.get("answer") or item.get("a") or item.get("text"))
+        if question and answer:
+            faqs.append({"question": question, "answer": answer})
+    return faqs
 
 
 def _to_safe_text(value: Any) -> str:
@@ -134,7 +221,21 @@ def _get_blog_base_url() -> str:
 
 
 def _default_og_image_url() -> str:
-    return urljoin(_get_blog_base_url() + "/", "static/android-chrome-512x512.png")
+    return urljoin(_get_blog_base_url() + "/", SITE_OG_IMAGE_PATH)
+
+
+def _og_image_dimensions(url: str) -> Dict[str, Optional[int]]:
+    """Width and height only for the 1200×630 site card. Cover art may differ."""
+    path = (url or "").split("?", 1)[0].rstrip("/")
+    if path.endswith("/web-assets/og-image.png") or path.endswith("/og-image.png"):
+        return {"og_image_width": 1200, "og_image_height": 630}
+    return {"og_image_width": None, "og_image_height": None}
+
+
+def _iso_utc(dt: datetime) -> str:
+    if dt.tzinfo:
+        dt = dt.replace(tzinfo=None)
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _absolute_image_url(path_or_url: str) -> str:
@@ -163,18 +264,18 @@ def _meta_description(text: str, max_len: int = 160) -> str:
 
 def _article_json_ld(post: BlogPost, canonical_url: str, og_image: str) -> Dict[str, Any]:
     base = _get_blog_base_url()
-    pub = post.published_date.strftime("%Y-%m-%d")
-    mod = (post.date_modified or post.published_date).strftime("%Y-%m-%d")
+    published = post.published_date
+    modified = post.date_modified or published
     desc = _meta_description(post.excerpt or "", 300)
     return {
         "@context": "https://schema.org",
-        "@type": "Article",
+        "@type": "BlogPosting",
         "headline": post.title,
         "description": desc,
-        "image": {"@type": "ImageObject", "url": og_image},
-        "datePublished": pub,
-        "dateModified": mod,
-        "author": {"@type": "Person", "name": post.author},
+        "image": [og_image],
+        "datePublished": _iso_utc(published),
+        "dateModified": _iso_utc(modified),
+        "author": {"@type": "Person", "name": BLOG_SCHEMA_AUTHOR},
         "publisher": {
             "@type": "Organization",
             "name": "DataKru",
@@ -185,6 +286,24 @@ def _article_json_ld(post: BlogPost, canonical_url: str, og_image: str) -> Dict[
             },
         },
         "mainEntityOfPage": {"@type": "WebPage", "@id": canonical_url},
+        "url": canonical_url,
+    }
+
+
+def _faq_json_ld(faqs: List[Dict[str, str]]) -> Optional[Dict[str, Any]]:
+    if not faqs:
+        return None
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": item["question"],
+                "acceptedAnswer": {"@type": "Answer", "text": item["answer"]},
+            }
+            for item in faqs
+        ],
     }
 
 
@@ -199,8 +318,8 @@ def _breadcrumb_json_ld(post: BlogPost, canonical_url: str) -> Dict[str, Any]:
         }
     ]
     pos = 2
-    if post.tags:
-        tag = post.tags[0]
+    if post.category:
+        tag = post.category
         slug = _slugify_tag_label(tag)
         items.append(
             {
@@ -239,7 +358,7 @@ def _blog_index_json_ld() -> Dict[str, Any]:
         "@context": "https://schema.org",
         "@type": "Blog",
         "name": "DataKru Blog",
-        "description": "Notes on data engineering, democratization, AI, and product — practical guides and updates from DataKru.",
+        "description": LIST_SEO_DESCRIPTION,
         "url": f"{base}/blogs",
         "publisher": {"@type": "Organization", "name": "DataKru", "url": base},
         "blogPost": blog_posts,
@@ -333,6 +452,9 @@ def _load_posts_from_markdown() -> List[BlogPost]:
             continue
         tags = _normalize_tags(meta.get("tags") or [])
         excerpt = _to_safe_text(meta.get("excerpt") or "")
+        category = _resolve_category(slug, title, meta.get("category"), tags)
+        quick_answer = _to_safe_text(meta.get("quick_answer") or meta.get("quickAnswer") or "")
+        faqs = _parse_faqs(meta.get("faq") or meta.get("faqs"))
         featured = bool(meta.get("featured", False))
         featured_image = _to_safe_text(meta.get("featured_image") or meta.get("image") or meta.get("hero_image") or "")
         if not featured_image:
@@ -356,6 +478,9 @@ def _load_posts_from_markdown() -> List[BlogPost]:
                 featured=featured,
                 featured_image=featured_image,
                 date_modified=date_modified,
+                category=category,
+                quick_answer=quick_answer,
+                faqs=faqs,
             )
         )
     return posts
@@ -413,18 +538,13 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
     
     # Sort posts by date (newest first)
     posts = _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
-    all_tags = _all_unique_tags(posts)
+    categories = categories_with_posts(posts)
     hero_post = next((p for p in posts if p.featured), posts[0] if posts else None)
+    # Latest posts is the only list under the feature. The featured post is not repeated.
     grid_posts = [p for p in posts if hero_post is None or p.slug != hero_post.slug]
-    whats_new_posts: List[BlogPost] = []
-    for p in posts:
-        if hero_post and p.slug == hero_post.slug:
-            continue
-        whats_new_posts.append(p)
-        if len(whats_new_posts) >= 3:
-            break
 
     base = _get_blog_base_url()
+    og_image = _default_og_image_url()
     return templates.TemplateResponse(
         "blogs/list.html",
         {
@@ -432,17 +552,18 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
             "posts": posts,
             "hero_post": hero_post,
             "grid_posts": grid_posts,
-            "whats_new_posts": whats_new_posts,
             "user": user,
             "title": "Blog",
-            "page_title": "Blog | DataKru - Data Engineering for Everyone",
+            "page_title": LIST_PAGE_TITLE,
             "meta_description": LIST_SEO_DESCRIPTION,
             "site_base": base,
             "canonical_url": f"{base}/blogs",
-            "og_image": _default_og_image_url(),
+            "og_image": og_image,
             "blog_json_ld": _blog_index_json_ld(),
-            "all_tags": all_tags,
+            "categories": categories,
             "current_tag": None,
+            "current_tag_label": None,
+            **_og_image_dimensions(og_image),
         },
     )
 
@@ -456,44 +577,38 @@ async def blog_by_tag(tag: str, request: Request, db: Session = Depends(get_db))
     except Exception:
         pass
 
-    tag_norm = _slugify_tag_label(tag)
-    posts = [
-        p
-        for p in _get_posts()
-        if any(_slugify_tag_label(t) == tag_norm for t in (p.tags or []))
-    ]
-    posts = _enrich_posts(sorted(posts, key=lambda x: x.published_date, reverse=True))
     all_posts = _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
-    all_tags = _all_unique_tags(all_posts)
-    hero_post = None
-    grid_posts = posts
-    whats_new_posts = posts[1:4] if len(posts) > 1 else []
+    posts = _enrich_posts(
+        sorted(_filter_posts_by_tag(tag, all_posts), key=lambda x: x.published_date, reverse=True)
+    )
+    categories = categories_with_posts(all_posts)
+    canonical = _category_for_slug(tag)
+    tag_label = canonical or tag.replace("-", " ").title()
 
     base = _get_blog_base_url()
-    tag_label = tag.replace("-", " ").title()
     page_title = f"{tag_label} | DataKru Blog"
-    meta_description = (
-        f"Articles tagged “{tag_label}” on the DataKru blog — data engineering, AI, democratization, and product notes."
-    )
+    meta_description = f"Articles in {tag_label} on the DataKru blog."
+    og_image = _default_og_image_url()
 
     return templates.TemplateResponse(
         "blogs/list.html",
         {
             "request": request,
             "posts": posts,
-            "hero_post": hero_post,
-            "grid_posts": grid_posts,
-            "whats_new_posts": whats_new_posts,
+            "hero_post": None,
+            "grid_posts": posts,
             "user": user,
-            "title": f"Blog — {tag}",
+            "title": f"Blog — {tag_label}",
             "page_title": page_title,
             "meta_description": meta_description,
             "site_base": base,
             "canonical_url": f"{base}/blogs/tag/{tag}",
-            "og_image": _default_og_image_url(),
+            "og_image": og_image,
             "blog_json_ld": _blog_index_json_ld(),
             "current_tag": tag,
-            "all_tags": all_tags,
+            "current_tag_label": tag_label,
+            "categories": categories,
+            **_og_image_dimensions(og_image),
         },
     )
 
@@ -539,6 +654,7 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     meta_description = _meta_description(post.excerpt or "", 160)
     article_json_ld = _article_json_ld(post, canonical_url, og_image)
     breadcrumb_json_ld = _breadcrumb_json_ld(post, canonical_url)
+    faq_json_ld = _faq_json_ld(post.faqs)
 
     return templates.TemplateResponse(
         "blogs/post.html",
@@ -554,7 +670,11 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
             "og_image": og_image,
             "article_json_ld": article_json_ld,
             "breadcrumb_json_ld": breadcrumb_json_ld,
+            "faq_json_ld": faq_json_ld,
             "share_url_q": share_url_q,
             "share_title_q": share_title_q,
+            "signup_url": SIGNUP_PATH,
+            "published_iso": _iso_utc(post.published_date),
+            **_og_image_dimensions(og_image),
         },
     )

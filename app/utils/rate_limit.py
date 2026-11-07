@@ -17,6 +17,7 @@ DEFAULT_LIMITS: Dict[str, Tuple[int, int]] = {
     "/auth/token": (20, 300),
     "/api/auth/token": (20, 300),
     "/api/beta-signup": (10, 600),
+    "/api/newsletter-subscribe": (10, 600),
 }
 
 _store: Dict[str, Deque[float]] = defaultdict(deque)

@@ -236,6 +236,7 @@ os.makedirs("mlartifacts", exist_ok=True)
 os.makedirs("output", exist_ok=True)
 os.makedirs("config", exist_ok=True)
 BETA_SIGNUPS_FILE = "data/beta_signups.json"
+NEWSLETTER_SUBSCRIBERS_FILE = "data/newsletter_subscribers.json"
 
 # Initialize default configurations
 from app.utils.config_loader import ConfigLoader
@@ -260,32 +261,78 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in accept or xrw == "xmlhttprequest"
 
 
-@app.post("/api/beta-signup")
-async def beta_signup(request: Request, email: str = Form(...)):
-    """Capture email for beta/early adopter list. JSON for AJAX; redirect for plain form POST."""
-    import re
+def _read_json_list(path: str) -> list:
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _write_json_list(path: str, rows: list) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=2)
+
+
+def _store_email(path: str, email: str, extra: dict | None = None) -> None:
+    """Append an email once. `extra` is stored with the row (newsletter source, etc.)."""
     from datetime import datetime
+
+    rows = _read_json_list(path)
+    if any(isinstance(row, dict) and row.get("email") == email for row in rows):
+        return
+    record = {"email": email, "created_at": datetime.utcnow().isoformat()}
+    if extra:
+        record.update(extra)
+    rows.append(record)
+    _write_json_list(path, rows)
+
+
+def _capture_email_response(request: Request, email: str, path: str, extra: dict | None = None):
+    import re
 
     email = email.strip().lower()
     if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
         if _wants_json(request):
             raise HTTPException(status_code=400, detail="Invalid email address")
         return RedirectResponse(url="/blogs?signup=invalid", status_code=303)
-    os.makedirs(os.path.dirname(BETA_SIGNUPS_FILE) or ".", exist_ok=True)
-    signups = []
-    if os.path.exists(BETA_SIGNUPS_FILE):
-        try:
-            with open(BETA_SIGNUPS_FILE, "r") as f:
-                signups = json.load(f)
-        except (json.JSONDecodeError, IOError):
-            signups = []
-    if not any(s.get("email") == email for s in signups):
-        signups.append({"email": email, "created_at": datetime.utcnow().isoformat()})
-        with open(BETA_SIGNUPS_FILE, "w") as f:
-            json.dump(signups, f, indent=2)
+    _store_email(path, email, extra)
     if _wants_json(request):
         return {"status": "success", "message": "Thanks! You're on the list."}
     return RedirectResponse(url="/blogs?signup=success", status_code=303)
+
+
+@app.post("/api/beta-signup")
+async def beta_signup(request: Request, email: str = Form(...), source: str = Form("")):
+    """Beta list only. Blog newsletter posts are stored separately so they do not inflate this count."""
+    if (source or "").strip() == "blog_newsletter":
+        return _capture_email_response(
+            request,
+            email,
+            NEWSLETTER_SUBSCRIBERS_FILE,
+            {"source": "blog_newsletter"},
+        )
+    return _capture_email_response(request, email, BETA_SIGNUPS_FILE)
+
+
+@app.post("/api/newsletter-subscribe")
+async def newsletter_subscribe(
+    request: Request,
+    email: str = Form(...),
+    source: str = Form("blog_newsletter"),
+):
+    """Blog subscribers. Never written to the beta sign-up file."""
+    src = (source or "").strip() or "blog_newsletter"
+    return _capture_email_response(
+        request,
+        email,
+        NEWSLETTER_SUBSCRIBERS_FILE,
+        {"source": src},
+    )
 
 
 @app.get("/")

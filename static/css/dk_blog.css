@@ -166,17 +166,11 @@
   min-width: 2rem;
 }
 
-/* Featured + sidebar */
+/* Featured post sits above Latest posts. One column so it is not paired with a second list. */
 .dk-blog-featured-wrap {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--dk-space-12);
+  display: block;
   margin-bottom: var(--dk-space-16);
-}
-@media (min-width: 1024px) {
-  .dk-blog-featured-wrap {
-    grid-template-columns: 2fr 1fr;
-  }
+  max-width: 48rem;
 }
 
 .dk-blog-catbar {
@@ -361,6 +355,12 @@
   background: var(--dk-bg-elevated);
   font-size: var(--dk-text-sm);
 }
+.dk-blog-newsletter-status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+}
 
 /* ——— Article (post) ——— */
 .dk-article-wrap {
@@ -519,6 +519,48 @@
   width: 100%;
   height: auto;
   display: block;
+}
+
+.dk-quick-answer {
+  margin: var(--dk-space-8) 0 var(--dk-space-10);
+  padding: var(--dk-space-5) var(--dk-space-6);
+  border: 0.5px solid var(--dk-border-strong);
+  border-left: 2px solid var(--dk-fg);
+  border-radius: var(--dk-radius-md);
+  background: var(--dk-ash-softer);
+}
+.dk-quick-answer .dk-overline { margin: 0 0 var(--dk-space-3); }
+.dk-quick-answer p:last-child {
+  margin: 0;
+  color: var(--dk-fg);
+  white-space: pre-wrap;
+}
+
+.dk-faq {
+  margin-top: var(--dk-space-12);
+  padding-top: var(--dk-space-10);
+  border-top: 0.5px solid var(--dk-ash-soft);
+}
+.dk-faq h2 {
+  font-family: var(--dk-font-display);
+  font-size: var(--dk-text-h3);
+  font-weight: 500;
+  margin: 0 0 var(--dk-space-6);
+}
+.dk-faq h3 {
+  font-size: var(--dk-text-base);
+  font-weight: 500;
+  color: var(--dk-fg);
+  margin: var(--dk-space-6) 0 var(--dk-space-2);
+}
+.dk-faq p {
+  margin: 0;
+  color: var(--dk-fg-muted);
+  white-space: pre-wrap;
+}
+
+.dk-article-cta {
+  margin: var(--dk-space-12) 0 0;
 }
 
 details.dk-toc-mobile {
