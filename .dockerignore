@@ -51,7 +51,9 @@ output/
 models/
 mlartifacts/
 static/reports/
-static/demo/
+# Keep public hero demo assets; exclude only local capture scratch
+static/demo/social-capture/
+static/demo/social-out/
 qa-bot/
 roadmap/
 tests/*.sqlite
