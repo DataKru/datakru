@@ -18,7 +18,7 @@ faq:
     answer: "Duplicates and missing values on the file you uploaded."
   - question: "Is DataKru free?"
     answer: "Yes, free beta with fair-use limits. One account per person."
-featured: true
+featured: false
 featured_image: "/static/blog/diwali-sales-csv-cover.png"
 ---
 

@@ -78,6 +78,7 @@ class BlogPost:
         category: Optional[str] = None,
         quick_answer: str = "",
         faqs: Optional[List[Dict[str, str]]] = None,
+        seo_title: Optional[str] = None,
     ):
         self.slug = slug
         self.title = title
@@ -92,6 +93,7 @@ class BlogPost:
         self.category = category
         self.quick_answer = (quick_answer or "").strip()
         self.faqs = faqs or []
+        self.seo_title = (seo_title or "").strip() or None
 
 
 def _reading_minutes(html: str) -> int:
@@ -309,36 +311,30 @@ def _faq_json_ld(faqs: List[Dict[str, str]]) -> Optional[Dict[str, Any]]:
 
 def _breadcrumb_json_ld(post: BlogPost, canonical_url: str) -> Dict[str, Any]:
     base = _get_blog_base_url()
-    items: List[Dict[str, Any]] = [
-        {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Blog",
-            "item": f"{base}/blogs",
-        }
-    ]
-    pos = 2
-    if post.category:
-        tag = post.category
-        slug = _slugify_tag_label(tag)
-        items.append(
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
             {
                 "@type": "ListItem",
-                "position": pos,
-                "name": tag,
-                "item": f"{base}/blogs/tag/{slug}",
-            }
-        )
-        pos += 1
-    items.append(
-        {
-            "@type": "ListItem",
-            "position": pos,
-            "name": post.title,
-            "item": canonical_url,
-        }
-    )
-    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}
+                "position": 1,
+                "name": "Home",
+                "item": base,
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": f"{base}/blogs",
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": post.title,
+                "item": canonical_url,
+            },
+        ],
+    }
 
 
 def _blog_index_json_ld() -> Dict[str, Any]:
@@ -455,6 +451,7 @@ def _load_posts_from_markdown() -> List[BlogPost]:
         category = _resolve_category(slug, title, meta.get("category"), tags)
         quick_answer = _to_safe_text(meta.get("quick_answer") or meta.get("quickAnswer") or "")
         faqs = _parse_faqs(meta.get("faq") or meta.get("faqs"))
+        seo_title = _to_safe_text(meta.get("seo_title") or meta.get("seoTitle") or "") or None
         featured = bool(meta.get("featured", False))
         featured_image = _to_safe_text(meta.get("featured_image") or meta.get("image") or meta.get("hero_image") or "")
         if not featured_image:
@@ -481,6 +478,7 @@ def _load_posts_from_markdown() -> List[BlogPost]:
                 category=category,
                 quick_answer=quick_answer,
                 faqs=faqs,
+                seo_title=seo_title,
             )
         )
     return posts
@@ -539,7 +537,8 @@ async def blog_list(request: Request, db: Session = Depends(get_db)):
     # Sort posts by date (newest first)
     posts = _enrich_posts(sorted(_get_posts(), key=lambda x: x.published_date, reverse=True))
     categories = categories_with_posts(posts)
-    hero_post = next((p for p in posts if p.featured), posts[0] if posts else None)
+    # Only an explicitly featured post becomes the hero. Otherwise Latest posts shows all.
+    hero_post = next((p for p in posts if p.featured), None)
     # Latest posts is the only list under the feature. The featured post is not repeated.
     grid_posts = [p for p in posts if hero_post is None or p.slug != hero_post.slug]
 
@@ -675,6 +674,7 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
             "share_title_q": share_title_q,
             "signup_url": SIGNUP_PATH,
             "published_iso": _iso_utc(post.published_date),
+            "page_title": post.seo_title or f"{post.title} | DataKru Blog",
             **_og_image_dimensions(og_image),
         },
     )

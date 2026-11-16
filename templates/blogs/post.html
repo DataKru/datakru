@@ -1,13 +1,13 @@
 {% extends "blog_base.html" %}
 
-{% block title %}{{ post.title }} | DataKru Blog{% endblock %}
+{% block title %}{{ page_title|default(post.title ~ ' | DataKru Blog') }}{% endblock %}
 
 {% block head_meta %}
 <meta name="description" content="{{ meta_description|e }}">
 <link rel="canonical" href="{{ canonical_url }}">
 <link rel="alternate" type="application/rss+xml" title="DataKru Blog" href="{{ site_base }}/blogs/feed">
 
-<meta property="og:title" content="{{ post.title|e }}">
+<meta property="og:title" content="{{ page_title|default(post.title)|e }}">
 <meta property="og:description" content="{{ meta_description|e }}">
 <meta property="og:url" content="{{ canonical_url }}">
 <meta property="og:type" content="article">
@@ -22,7 +22,7 @@
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@datakruHQ">
-<meta name="twitter:title" content="{{ post.title|e }}">
+<meta name="twitter:title" content="{{ page_title|default(post.title)|e }}">
 <meta name="twitter:description" content="{{ meta_description|e }}">
 <meta name="twitter:image" content="{{ og_image }}">
 
@@ -225,7 +225,8 @@
       if (typeof gtag === 'function') {
         gtag('event', 'blog_cta_click', {
           link_url: cta.getAttribute('href') || '',
-          page_path: window.location.pathname
+          page_path: window.location.pathname,
+          post_slug: '{{ post.slug|e }}'
         });
       }
     });
