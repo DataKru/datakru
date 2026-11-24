@@ -13,13 +13,22 @@ from app.services.ml_recipes import get_recipe, list_recipe_names
 from app.services.ml_split_executor import execute_ml_split_for_user
 from app.services.ml_train_executor import execute_ml_experiment_for_user, execute_ml_train_for_user
 from app.services.dbt_executor import execute_dbt_run_for_user
+from app.atlas.executor import execute_atlas_refresh_for_user
 from app.services.pipeline_executor import execute_pipeline_for_user
 from app.services.quality_executor import execute_quality_for_user
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_JOB_TYPES = frozenset(
-    {"pipeline", "quality", "ml_split", "ml_train", "ml_experiment", "dbt_run"}
+    {
+        "pipeline",
+        "quality",
+        "ml_split",
+        "ml_train",
+        "ml_experiment",
+        "dbt_run",
+        "atlas_refresh",
+    }
 )
 
 
@@ -55,6 +64,21 @@ def validate_job_parameters(job_type: str, parameters: Dict[str, Any]) -> None:
             raise ValueError(f"Project not found: {project_path}")
         if not os.path.isfile(os.path.join(project_path, "dbt_project.yml")):
             raise ValueError("parameters.project_path must contain dbt_project.yml")
+        return
+
+    if job_type == "atlas_refresh":
+        pack_id = parameters.get("pack_id", "auto_v0")
+        if not isinstance(pack_id, str) or not pack_id:
+            raise ValueError("parameters.pack_id must be a non-empty string")
+        source_dir = parameters.get("source_dir")
+        use_synthetic = parameters.get("use_synthetic", True)
+        if source_dir is not None:
+            if not isinstance(source_dir, str) or not source_dir:
+                raise ValueError("parameters.source_dir must be a path string")
+            if not os.path.isdir(source_dir):
+                raise ValueError(f"source_dir not found: {source_dir}")
+        elif not use_synthetic:
+            raise ValueError("atlas_refresh requires use_synthetic=true or source_dir")
         return
 
     target = parameters.get("target_column")
@@ -345,6 +369,42 @@ def run_job_by_id(job_id: str) -> None:
                 "duckdb_path": duckdb_path,
                 "lineage_run_id": payload.get("lineage_run_id"),
                 "seed_copies": len(payload.get("seed_copies") or []),
+            }
+            service.mark_succeeded(job_id, summary)
+
+        elif job.job_type == "atlas_refresh":
+            service.set_progress(job_id, "Refreshing Atlas graph")
+            payload = execute_atlas_refresh_for_user(
+                job.user_id,
+                pack_id=str(params.get("pack_id") or "auto_v0"),
+                use_synthetic=bool(params.get("use_synthetic", True)),
+                source_dir=params.get("source_dir"),
+                job_id=job_id,
+                job_service=service,
+            )
+            service.add_artifact(
+                job_id,
+                name="atlas_results",
+                kind="results_json",
+                uri=payload["results_file"],
+                media_type="application/json",
+            )
+            atlas_db = payload.get("duckdb_path")
+            if atlas_db and os.path.isfile(atlas_db):
+                service.add_artifact(
+                    job_id,
+                    name="atlas_duckdb",
+                    kind="output_file",
+                    uri=atlas_db,
+                )
+            summary = {
+                "pack_id": payload["pack_id"],
+                "duckdb_path": payload.get("duckdb_path"),
+                "node_count": payload.get("node_count"),
+                "edge_count": payload.get("edge_count"),
+                "lead_count": payload.get("lead_count"),
+                "results_file": payload["results_file"],
+                "lineage_run_id": payload.get("lineage_run_id"),
             }
             service.mark_succeeded(job_id, summary)
 

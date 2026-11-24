@@ -1,0 +1,17 @@
+# Atlas v1 local QA — no deploy required.
+# Run from qa-bot/:
+#   ./run.sh --pack scenarios/atlas_local.yaml --atlas-local
+# Or from dataengineeringapp/:
+#   .venv/bin/python -m unittest tests.test_atlas tests.test_atlas_api -v
+name: datakru_atlas_local
+atlas_local: true
+base_url: ${DATAKRU_BASE_URL}
+voice_url: ${DATAKRU_VOICE_URL}
+
+# Remote API steps (only when Atlas is deployed AND DATAKRU_SESSION_COOKIE is set).
+# Prefer --atlas-local until the image with /api/atlas is live.
+api: []
+pages_public: []
+pages_auth: []
+disha_text: []
+disha_ui: false

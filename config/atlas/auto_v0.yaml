@@ -1,0 +1,107 @@
+# DataKru Atlas — auto-v0 ontology pack (frozen for v1)
+pack_id: auto_v0
+domain: auto
+version: 1
+description: Car and bike dealer context graph. Lead = a path, not a row.
+
+entities:
+  Person:
+    table: person
+    key: id
+    attributes: [email_hash, phone_hash, consent, last_seen, household_id, geo_id]
+  Household:
+    table: household
+    key: id
+    attributes: [geo_id]
+  Vehicle:
+    table: vehicle
+    key: id
+    attributes: [make, model, segment, age_years, odometer_km]
+  Listing:
+    table: listing
+    key: id
+    attributes: [model, segment, price_band, dealer_id]
+  Dealer:
+    table: dealer
+    key: id
+    attributes: [brand, location, geo_id, territory]
+  GeoArea:
+    table: geo_area
+    key: id
+    attributes: [pincode, name]
+  LoanInquiry:
+    table: loan_inquiry
+    key: id
+    attributes: [person_id, amount_band, model_interest, status]
+  ServiceVisit:
+    table: service_visit
+    key: id
+    attributes: [vehicle_id, workshop, visited_on]
+  AdClick:
+    table: ad_click
+    key: id
+    attributes: [person_id, campaign, landing_model, clicked_at]
+  Campaign:
+    table: campaign
+    key: id
+    attributes: [channel, offer]
+  SearchSession:
+    table: search_session
+    key: id
+    attributes: [person_id, models_viewed, duration_sec, channel, started_at]
+
+edges:
+  OWNS:
+    table: owns
+    from: Person
+    to: Vehicle
+    attributes: [observed_at]
+  VIEWED:
+    table: viewed
+    from: Person
+    to: Listing
+    attributes: [view_count, observed_at]
+  LIVES_IN:
+    table: lives_in
+    from: Person
+    to: GeoArea
+    attributes: [observed_at]
+  INQUIRED:
+    table: inquired
+    from: Person
+    to: LoanInquiry
+    attributes: [observed_at]
+  HAS_MEMBER:
+    table: has_member
+    from: Household
+    to: Person
+    attributes: [observed_at]
+  STOCKED_AT:
+    table: stocked_at
+    from: Listing
+    to: Dealer
+    attributes: [observed_at]
+  CLICKED:
+    table: clicked
+    from: Person
+    to: AdClick
+    attributes: [observed_at]
+  SERVICED_AT:
+    table: serviced_at
+    from: Vehicle
+    to: ServiceVisit
+    attributes: [observed_at]
+
+motifs:
+  - id: replacement_cycle
+    label: Replacement cycle
+    starter: Who owns an aging bike and recently looked at a newer model?
+    why_template: "{person_id} owns a {age_years}-year {segment} ({make} {model}) and viewed {listing_model} {view_count} times."
+  - id: stock_match
+    label: Stock match
+    starter: Who keeps viewing a model we have in stock nearby?
+    why_template: "{person_id} viewed {listing_model} {view_count} times; {dealer_id} has it in {location}."
+  - id: finance_ready
+    label: Finance-ready
+    starter: Who asked about a loan and still has no closed deal?
+    why_template: "{person_id} inquired about {model_interest} financing and viewed matching listings; inquiry status is {status}."

@@ -1,0 +1,67 @@
+# QA scenario pack — run: python -m qa_bot.runner --pack scenarios/full_smoke.yaml
+name: datakru_full_smoke
+base_url: ${DATAKRU_BASE_URL}
+voice_url: ${DATAKRU_VOICE_URL}
+
+api:
+  - id: health
+    method: GET
+    path: /health
+    expect_status: 200
+    expect_json:
+      status: healthy
+  - id: voice_status
+    method: GET
+    path: /voice-api/status
+    expect_status: 200
+    expect_json_keys:
+      - brain
+      - asr
+      - tts
+    expect_json:
+      brain.enabled: true
+
+pages_public:
+  - id: marketing_home
+    path: /
+    vision_criteria:
+      - Page looks like a professional product landing page, not broken layout
+      - Primary CTA to sign up or start is visible
+      - No obvious overlapping text or unreadable contrast on main hero
+  - id: docs_hub
+    path: /docs
+    expect_text:
+      - First 15 minutes
+      - get-started
+
+pages_auth:
+  - id: dashboard
+    path: /auth/dashboard
+    expect_text:
+      - Disha
+      - Send to Disha
+    vision_criteria:
+      - Disha section is visible with chat area and run details panel
+      - Link and button text in First 15 minutes section is readable on dark background
+      - No default browser blue links invisible on dark background
+
+disha_text:
+  - command: help
+    expect_substrings:
+      - quality
+    expect_no_confirm: true
+  - command: mera data analyze karo
+    language_hint: hi
+    expect_substrings:
+      - file
+    expect_no_confirm: true
+  - command: what is the weather in Mumbai
+    expect_ok: true
+
+disha_ui: true
+
+# After Atlas is deployed, set DATAKRU_SESSION_COOKIE and uncomment:
+# api_atlas (auth POST) lives in scenarios/atlas_local.yaml via --atlas-local.
+# Local gate before push:
+#   ./run.sh --pack scenarios/atlas_local.yaml --atlas-local
+

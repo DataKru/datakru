@@ -1,0 +1,29 @@
+{
+  "comment": "Example PuppyGraph schema over Atlas DuckDB tables. Point PuppyGraph at output/user_<id>/atlas/auto_v0.duckdb, then map these labels.",
+  "catalogs": [
+    {
+      "name": "atlas",
+      "type": "duckdb",
+      "jdbc": {
+        "jdbcUri": "jdbc:duckdb:./output/user_1/atlas/auto_v0.duckdb"
+      }
+    }
+  ],
+  "graph": {
+    "vertices": [
+      { "label": "Person", "tableSource": { "catalog": "atlas", "schema": "main", "table": "person" }, "id": { "fields": [{ "name": "id" }] } },
+      { "label": "Vehicle", "tableSource": { "catalog": "atlas", "schema": "main", "table": "vehicle" }, "id": { "fields": [{ "name": "id" }] } },
+      { "label": "Listing", "tableSource": { "catalog": "atlas", "schema": "main", "table": "listing" }, "id": { "fields": [{ "name": "id" }] } },
+      { "label": "Dealer", "tableSource": { "catalog": "atlas", "schema": "main", "table": "dealer" }, "id": { "fields": [{ "name": "id" }] } },
+      { "label": "GeoArea", "tableSource": { "catalog": "atlas", "schema": "main", "table": "geo_area" }, "id": { "fields": [{ "name": "id" }] } },
+      { "label": "LoanInquiry", "tableSource": { "catalog": "atlas", "schema": "main", "table": "loan_inquiry" }, "id": { "fields": [{ "name": "id" }] } }
+    ],
+    "edges": [
+      { "label": "OWNS", "from": "Person", "to": "Vehicle", "tableSource": { "catalog": "atlas", "schema": "main", "table": "owns" }, "fromId": { "fields": [{ "name": "person_id" }] }, "toId": { "fields": [{ "name": "vehicle_id" }] } },
+      { "label": "VIEWED", "from": "Person", "to": "Listing", "tableSource": { "catalog": "atlas", "schema": "main", "table": "viewed" }, "fromId": { "fields": [{ "name": "person_id" }] }, "toId": { "fields": [{ "name": "listing_id" }] } },
+      { "label": "LIVES_IN", "from": "Person", "to": "GeoArea", "tableSource": { "catalog": "atlas", "schema": "main", "table": "lives_in" }, "fromId": { "fields": [{ "name": "person_id" }] }, "toId": { "fields": [{ "name": "geo_id" }] } },
+      { "label": "INQUIRED", "from": "Person", "to": "LoanInquiry", "tableSource": { "catalog": "atlas", "schema": "main", "table": "inquired" }, "fromId": { "fields": [{ "name": "person_id" }] }, "toId": { "fields": [{ "name": "loan_inquiry_id" }] } },
+      { "label": "STOCKED_AT", "from": "Listing", "to": "Dealer", "tableSource": { "catalog": "atlas", "schema": "main", "table": "stocked_at" }, "fromId": { "fields": [{ "name": "listing_id" }] }, "toId": { "fields": [{ "name": "dealer_id" }] } }
+    ]
+  }
+}

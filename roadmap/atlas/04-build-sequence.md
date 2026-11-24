@@ -1,54 +1,76 @@
 # Atlas — build sequence
 
-**As of:** 2026-07-29
+**Locked:** 2026-11-24  
+**Status:** Locked for build. No Atlas code yet.
 
 ## Principle
 
-Ship **one vertical + one hero UX** (lead board with explain-why).  
-Defer full ontology workbench until a paid auto pilot proves the motif loop.
+v1 is one screen: a question in English, an answer that is a path.
+
+Text-to-Cypher is the interface. The three auto motifs are starter questions, so the box is never empty. They are not the product. A board of saved queries with no question box is not a v1.
+
+PuppyGraph is in v1. It is the engine that runs the generated openCypher and rejects labels that are not in the schema.
+
+## Rules for the question box
+
+- The prompt contains only `auto-v0` labels and edges. The model does not invent the ontology.
+- Generated queries are read-only.
+- PuppyGraph rejects an unknown label. On failure, one retry with the error text, then ask the user to rephrase.
+- No path, no answer. The screen shows the people and the edges that got there, plus one sentence.
+- Log the question, the Cypher, and pass or fail.
 
 ## Timeline
 
-### Week 0–2 — Ontology + synthetic graph
+### Week 1 — Tables
 
-- [ ] Freeze `auto-v0` entities/edges ([03-ontology-auto.md](03-ontology-auto.md)).
-- [ ] Generate synthetic CSV: people, vehicles, listings, sessions, dealers.
-- [ ] DataKru jobs (or scripts) load → `atlas_nodes` / `atlas_edges` tables.
-- [ ] Doc: column → ontology mapping example.
+- [x] Freeze `auto-v0` entities and edges (`config/atlas/auto_v0.yaml`, [03-ontology-auto.md](03-ontology-auto.md)).
+- [x] Generate synthetic CSV: people, vehicles, listings, sessions, dealers (`app/atlas/synthetic.py`).
+- [x] DataKru job `atlas_refresh` loads typed tables plus `atlas_nodes` / `atlas_edges` into DuckDB.
+- [x] That job emits OpenLineage. Marquez stays the lineage view.
 
-### Week 2–4 — PuppyGraph + motifs
+### Week 2 — Cypher that already works
 
-- [ ] Run PuppyGraph (Docker) against those tables.
-- [ ] Implement 3 Cypher motifs → scored lead rows API.
-- [ ] Materialize `atlas_leads` (batch OK for MVP).
+- [ ] Run PuppyGraph in Docker against those tables. Schema sketch: `app/atlas/puppygraph-schema.example.json`.
+- [x] Hand-write the three motif queries in openCypher (`app/atlas/cypher/`).
+- [x] Each query returns an evidence path (DuckDB SQL runner ships now; PuppyGraph executes the Cypher twins next).
+- [x] These three queries are the bar the model has to match.
 
-### Week 4–6 — Lead UI
+### Week 3 — Text-to-Cypher
 
-- [ ] Atlas lead board: rank, score, evidence path snippet, status (new / contacted / won / lost).
-- [ ] Export CSV or webhook stub for CRM.
-- [ ] Nightly refresh job in DataKru for edge tables.
+- [x] Starter chips → motif leads via `/api/atlas/ask` (`app/atlas/text2cypher.py`).
+- [x] Free-text path: schema validation + one retry; LLM optional via `ATLAS_LLM_API_KEY` / `OPENAI_API_KEY`.
+- [ ] PuppyGraph executes validated free-text Cypher (starters already return paths without it).
+- [ ] Done when each starter question succeeds 4 times out of 5 on the synthetic graph.
 
-### Pilot — 1–2 dealers
+### Week 4 — The screen
 
-- [ ] Real CRM + site events and/or inventory (minimum viable sources).
-- [ ] Map via wizard/YAML; run motifs; salesperson weekly use.
-- [ ] Capture feedback → case note ([06-dealer-pilot-pitch.md](06-dealer-pilot-pitch.md)).
+- [ ] Question box, path, why-sentence, lead rows, status, CSV export.
+- [ ] PuppyGraph’s own console is not linked from the product.
+- [ ] Demo is upload → refresh job → ask a question → read the path. Synthetic data only.
 
-### After proof — Pack #2
+### Pilot — one dealer
 
-- [ ] Real estate ontology pack ([05-real-estate-pack.md](05-real-estate-pack.md)).
-- [ ] Same engine, new labels/motifs/UI copy.
+- [ ] Their CRM and inventory as files. A row with no consent flag is dropped.
+- [ ] A salesperson asks their own question and can read the path.
+- [ ] One written note ([06-dealer-pilot-pitch.md](06-dealer-pilot-pitch.md)).
 
-## Definition of done (MVP)
+### After that note — Pack #2
 
-- Demo works on synthetic data end-to-end.
-- PuppyGraph not exposed to end users.
-- One motif explanation readable by a non-engineer salesperson.
-- Core DataKru prod trust gates **not** blocked by Atlas infra (sidecar only when piloting).
+- [ ] Real estate ontology ([05-real-estate-pack.md](05-real-estate-pack.md)).
+- [ ] Same question box, new labels.
 
-## Explicit non-goals for MVP
+## Definition of done (v1)
 
-- Full Palantir-style ontology studio for arbitrary domains.
+- A person who does not know Cypher asks one of the three starter questions and gets a path they can read.
+- The same person can ask a fourth question in their own words, and a failed query does not invent an answer.
+- PuppyGraph is not exposed in the UI.
+- Core DataKru production is unchanged. Atlas is a sidecar.
+
+## Explicit non-goals for v1
+
+- Ontology studio for arbitrary domains.
 - Petabyte lakehouse story.
-- Agent / text-to-Cypher as primary UX.
-- Replacing Marquez lineage UI.
+- A Cypher editor for the end user.
+- Writes, deletes, or CRM updates from generated queries.
+- Replacing the Marquez lineage UI.
+- Text-to-Cypher over Core lineage. Atlas questions hit the context graph only.

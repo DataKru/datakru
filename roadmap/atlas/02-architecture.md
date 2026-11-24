@@ -1,25 +1,28 @@
 # Atlas — architecture
 
-**As of:** 2026-07-29
+**As of:** 2026-11-24
 
-## Palantir-style stack (Foundry-lite)
+## Stack
 
 ```text
 Sources → DataKru pipelines (quality, jobs, lineage)
                 ↓
-     Clean node / edge tables (Postgres or Iceberg later)
+     Clean node / edge tables (MySQL or DuckDB first)
                 ↓
-           PuppyGraph (Cypher / Gremlin)
+           PuppyGraph (openCypher over those tables)
                 ↓
-      Atlas Lead App (scores + explanations + export)
+     Text-to-Cypher (schema-bound, read-only, one retry)
+                ↓
+      Atlas (question, path, why-sentence, export)
 ```
 
 | Layer | Role | Owner |
 |-------|------|--------|
-| **1. Ingest & trust** | Upload/connectors, quality, jobs, OpenLineage | DataKru Core |
-| **2. Ontology** | Domain objects + mapping from source columns | Atlas config (YAML/UI) |
-| **3. Context graph** | Multi-hop “paths that mean intent” | **PuppyGraph** |
-| **4. Applications** | Lead inbox, explain-why, alerts, CRM export | Atlas UI / API |
+| **1. Ingest & trust** | Upload, quality, jobs, OpenLineage | DataKru Core |
+| **2. Ontology** | `auto-v0` objects and the column mapping | Atlas YAML |
+| **3. Context graph** | Multi-hop paths | **PuppyGraph** |
+| **4. Text-to-Cypher** | English question → openCypher, checked against the schema | Atlas API |
+| **5. Screen** | Question box, path, why-sentence, CSV export | Atlas UI |
 
 ## Why PuppyGraph here (not for Core lineage)
 
@@ -27,7 +30,7 @@ Sources → DataKru pipelines (quality, jobs, lineage)
 |-----|-----|
 | Multi-hop lead finding | Person → sessions → models → inventory → dealer |
 | Zero-ETL graph | Node/edge stay as tables DataKru already writes |
-| Hide graph literacy | Atlas UI wraps Cypher; dealers never see it |
+| Hide graph literacy | The user types English. Text-to-Cypher writes the query. The screen shows the path. |
 | Scale later | Aggregator on a lakehouse can point PuppyGraph at their tables |
 
 **Not used as:** OpenLineage store, job orchestrator, glossary/CRM of record.
@@ -46,9 +49,9 @@ Core lineage still tracks the **jobs that refresh** these tables.
 ## Runtime sketch
 
 1. Nightly (or hourly) DataKru jobs: normalize CRM/events/inventory → nodes/edges.
-2. PuppyGraph connected to that store; motifs run as saved queries or batch materializations into `atlas_leads`.
-3. Atlas API serves lead list + path payload; UI renders evidence graph snippet.
-4. Sales feedback writes back → optional reweight job.
+2. PuppyGraph connected to that store. Three motif queries exist as known-good openCypher.
+3. A question is turned into openCypher with only the `auto-v0` schema in the prompt. PuppyGraph runs it. The API returns the path and one sentence, or a rephrase message.
+4. The screen renders that path. Sales feedback writes back later. It is not part of v1.
 
 ## Repo / deploy note (future)
 

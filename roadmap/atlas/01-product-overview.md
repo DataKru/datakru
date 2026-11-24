@@ -1,6 +1,6 @@
 # Atlas — product overview
 
-**As of:** 2026-07-29
+**As of:** 2026-11-24. v1 interface locked: text-to-Cypher. Build order is in [04-build-sequence.md](04-build-sequence.md).
 
 ## What it is
 
@@ -11,8 +11,8 @@ A vertical intelligence product on top of DataKru’s data plane:
 1. Connect CRM, website/app events, inventory (CSV first, connectors later).
 2. Map columns → domain ontology (wizard / YAML).
 3. Keep node/edge as normal tables; **PuppyGraph** runs multi-hop queries.
-4. **Lead board:** ranked people/households, evidence path (“why”), export to CRM/WhatsApp.
-5. Feedback: sold / not sold → reweight intent motifs.
+4. **Ask:** text-to-Cypher over that ontology. The user types a question and gets the people plus the evidence path. Three starter questions ship as chips.
+5. Feedback: sold / not sold → reweight intent motifs. After the first pilot, not in v1.
 
 ## What it is not
 
@@ -58,5 +58,5 @@ A vertical intelligence product on top of DataKru’s data plane:
 ## Success for v0
 
 - One dealer pilot with real CRM + site events (or inventory).
-- Lead board used weekly; at least one motif path shown to a salesperson as “why.”
+- A salesperson asks a question in their own words each week and can read the path.
 - Written case note → feeds commercial kit later.

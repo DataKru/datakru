@@ -1,0 +1,168 @@
+# Thorough beta-release pack for QA agents.
+# Run: ./run.sh --pack scenarios/beta_release.yaml
+#      ./run.sh --pack scenarios/beta_release.yaml --vision
+name: datakru_beta_release
+base_url: ${DATAKRU_BASE_URL}
+voice_url: ${DATAKRU_VOICE_URL}
+
+api:
+  - id: health
+    method: GET
+    path: /health
+    expect_status: 200
+    expect_json:
+      status: healthy
+
+  - id: health_db
+    method: GET
+    path: /health/db
+    expect_status: 200
+    expect_json:
+      status: healthy
+      database: connected
+
+  - id: voice_status
+    method: GET
+    path: /voice-api/status
+    expect_status: 200
+    expect_json_keys:
+      - asr
+      - tts
+      - agent
+
+  - id: www_redirect
+    method: GET
+    path: https://www.datakru.com/
+    expect_status: 200
+
+  - id: register_page
+    method: GET
+    path: /auth/register
+    expect_status: 200
+
+  - id: login_page
+    method: GET
+    path: /auth/login
+    expect_status: 200
+
+  - id: privacy
+    method: GET
+    path: /privacy
+    expect_status: 200
+
+  - id: terms
+    method: GET
+    path: /terms
+    expect_status: 200
+
+  - id: support
+    method: GET
+    path: /support
+    expect_status: 200
+
+  - id: pricing
+    method: GET
+    path: /pricing
+    expect_status: 200
+
+  - id: tools
+    method: GET
+    path: /tools
+    expect_status: 200
+
+  - id: blogs_index
+    method: GET
+    path: /blogs
+    expect_status: 200
+
+pages_public:
+  - id: marketing_home
+    path: /
+    expect_text:
+      - Free beta
+      - Coming next
+      - Try the beta
+    vision_criteria:
+      - Professional landing page; hero readable; primary CTA visible
+      - No overlapping text or broken layout in first viewport
+      - Beta / fair-use honesty is visible somewhere on the page
+
+  - id: docs_hub
+    path: /docs
+    expect_text:
+      - First 15 minutes
+      - get-started
+
+  - id: docs_faq
+    path: /docs#faq
+    expect_text:
+      - faq
+
+  - id: tools_page
+    path: /tools
+    expect_text:
+      - tools
+    vision_criteria:
+      - Page lists multiple tools; not an empty or error page
+
+  - id: platform_page
+    path: /platform
+    expect_text:
+      - DataKru
+
+  - id: pricing_page
+    path: /pricing
+    expect_text:
+      - Pricing
+
+  - id: support_page
+    path: /support
+    expect_text:
+      - Support
+
+  - id: register_page
+    path: /auth/register
+    expect_text:
+      - Register
+    vision_criteria:
+      - Registration form is usable; labels readable
+
+  - id: login_page
+    path: /auth/login
+    expect_text:
+      - Login
+
+  - id: blogs_index
+    path: /blogs
+    expect_text:
+      - blog
+
+pages_auth:
+  - id: dashboard
+    path: /auth/dashboard
+    expect_text:
+      - Disha
+    vision_criteria:
+      - Disha section visible with chat / send control
+      - First 15 minutes or onboarding nudge readable on dark UI
+      - No broken overlapping panels
+
+  - id: jobs_tool
+    path: /tools/jobs
+    expect_text:
+      - Jobs
+
+disha_text:
+  - command: help
+    expect_substrings:
+      - quality
+    expect_no_confirm: true
+  - command: mera data analyze karo
+    language_hint: hi
+    expect_substrings:
+      - file
+    expect_no_confirm: true
+  - command: what is the weather in Mumbai
+    expect_ok: true
+
+disha_ui: true

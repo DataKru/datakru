@@ -1,19 +1,19 @@
 # DataKru Atlas
 
-**Status:** Concept / pre-build  
-**As of:** 2026-07-29  
+**Status:** Building. Week 1 + motif runners + ask API live in `app/atlas/`. PuppyGraph execute for free-text still open.  
+**As of:** 2026-11-24  
 **Parent product:** [DataKru Core](../01-product-state.md) (pipelines → jobs → OpenLineage → MLflow)
 
 ## One sentence
 
-Ingest messy market + CRM + intent data → map to a domain ontology → multi-hop **context graph** finds **who is about to buy** and **why**.
+Ingest CRM, events, and inventory → map them to a domain ontology → ask in English → text-to-Cypher returns **who** and **the path that shows why**.
 
 ## Positioning
 
 | | DataKru Core | DataKru Atlas |
 |--|--------------|---------------|
 | Job | Governed pipelines without a lakehouse | High-intent leads via link analysis |
-| Hero path | Upload → pipeline → jobs → lineage | Sources → ontology → graph → lead board |
+| Hero path | Upload → pipeline → jobs → lineage | Sources → ontology → ask in English → path |
 | Tech accent | OpenLineage / Marquez / MLflow | **PuppyGraph** (query tables as graph) |
 | First ICP | Lone data person / small team | Car & bike dealers, aggregators |
 | Next vertical | — | Real estate brokers / aggregators |
