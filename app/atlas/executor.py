@@ -64,11 +64,12 @@ def execute_atlas_refresh_for_user(
         leads = materialize_leads(user_id, pack_id=pack_id, base=base)
         _log(f"Materialized {leads['lead_count']} leads across motifs")
 
-        reports_dir = os.path.join("static", "reports", f"user_{user_id}")
-        os.makedirs(reports_dir, exist_ok=True)
-        results_file = os.path.join(
-            reports_dir,
-            f"atlas_refresh_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json",
+        from app.atlas.paths import atlas_root
+
+        reports_dir = atlas_root(user_id, base) / "reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        results_file = str(
+            reports_dir / f"atlas_refresh_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
         )
         payload = {
             "pack_id": pack_id,
