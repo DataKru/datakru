@@ -26,6 +26,12 @@ from app.utils.runtime_security import (
 )
 from app.utils.templates import templates  # Use shared templates with GA4 support
 from app.services.welcome_email import send_welcome_email
+from app.services.password_reset import (
+    MIN_PASSWORD_LEN,
+    consume_reset_token,
+    lookup_valid_token,
+    request_password_reset,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +127,108 @@ async def login_page(request: Request):
     next_url = _safe_next_path(request.query_params.get("next"))
     return templates.TemplateResponse(
         "auth/login.html", {"request": request, "next_url": next_url or ""}
+    )
+
+
+@router.get("/forgot-password", response_class=HTMLResponse)
+async def forgot_password_page(request: Request):
+    return templates.TemplateResponse(
+        "auth/forgot_password.html",
+        {"request": request, "sent": False},
+    )
+
+
+@router.post("/forgot-password", response_class=HTMLResponse)
+async def forgot_password_submit(
+    request: Request,
+    email: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    request_password_reset(db, email)
+    # Same page either way — no email enumeration.
+    return templates.TemplateResponse(
+        "auth/forgot_password.html",
+        {"request": request, "sent": True},
+    )
+
+
+@router.get("/reset-password", response_class=HTMLResponse)
+async def reset_password_page(
+    request: Request,
+    token: str = "",
+    db: Session = Depends(get_db),
+):
+    valid = bool(token and lookup_valid_token(db, token))
+    return templates.TemplateResponse(
+        "auth/reset_password.html",
+        {
+            "request": request,
+            "token": token if valid else "",
+            "invalid": not valid,
+            "done": False,
+        },
+    )
+
+
+@router.post("/reset-password", response_class=HTMLResponse)
+async def reset_password_submit(
+    request: Request,
+    token: str = Form(...),
+    password: str = Form(...),
+    confirm_password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    if not lookup_valid_token(db, token):
+        return templates.TemplateResponse(
+            "auth/reset_password.html",
+            {
+                "request": request,
+                "token": "",
+                "invalid": True,
+                "done": False,
+            },
+        )
+    if password != confirm_password:
+        return templates.TemplateResponse(
+            "auth/reset_password.html",
+            {
+                "request": request,
+                "token": token,
+                "invalid": False,
+                "done": False,
+                "error": "Passwords do not match",
+            },
+        )
+    if len(password) < MIN_PASSWORD_LEN:
+        return templates.TemplateResponse(
+            "auth/reset_password.html",
+            {
+                "request": request,
+                "token": token,
+                "invalid": False,
+                "done": False,
+                "error": f"Password must be at least {MIN_PASSWORD_LEN} characters",
+            },
+        )
+    user = consume_reset_token(db, token, password)
+    if not user:
+        return templates.TemplateResponse(
+            "auth/reset_password.html",
+            {
+                "request": request,
+                "token": "",
+                "invalid": True,
+                "done": False,
+            },
+        )
+    return templates.TemplateResponse(
+        "auth/reset_password.html",
+        {
+            "request": request,
+            "token": "",
+            "invalid": False,
+            "done": True,
+        },
     )
 
 @router.get("/register", response_class=HTMLResponse)

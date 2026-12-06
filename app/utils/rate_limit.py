@@ -19,6 +19,8 @@ DEFAULT_LIMITS: Dict[str, Tuple[int, int]] = {
     "/api/beta-signup": (10, 600),
     "/api/newsletter-subscribe": (10, 600),
     "/api/atlas-waitlist": (10, 600),
+    "/auth/forgot-password": (5, 600),
+    "/auth/reset-password": (10, 600),
 }
 
 _store: Dict[str, Deque[float]] = defaultdict(deque)

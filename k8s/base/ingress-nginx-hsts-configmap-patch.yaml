@@ -1,0 +1,21 @@
+# Apply to the cluster ingress controller so public HSTS matches the app:
+#   kubectl -n ingress-nginx apply -f k8s/base/ingress-nginx-hsts-configmap-patch.yaml
+# Then restart the controller if needed:
+#   kubectl -n ingress-nginx rollout restart deploy/ingress-nginx-controller
+#
+# Do NOT submit to hstspreload.org until curl shows this header live and
+# every subdomain serves HTTPS.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-nginx-controller
+  namespace: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+    app.kubernetes.io/part-of: ingress-nginx
+data:
+  allow-snippet-annotations: "false"
+  hsts: "true"
+  hsts-max-age: "63072000"
+  hsts-include-subdomains: "true"
+  hsts-preload: "true"

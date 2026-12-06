@@ -34,12 +34,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=()")
-        # HSTS only when request is HTTPS (or behind TLS-terminating proxy)
+        # HSTS only when request is HTTPS (or behind TLS-terminating proxy).
+        # Always set (do not setdefault) so a weaker edge default cannot win via omission.
         forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
         if request.url.scheme == "https" or forwarded_proto == "https":
-            response.headers.setdefault(
-                "Strict-Transport-Security",
-                "max-age=63072000; includeSubDomains; preload",
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=63072000; includeSubDomains; preload"
             )
         csp = os.getenv("CONTENT_SECURITY_POLICY", DEFAULT_CSP)
         if csp and csp.lower() not in ("off", "false", "0"):

@@ -43,6 +43,7 @@ class NumpyEncoder(json.JSONEncoder):
 # Import routers - add auth and web pages
 from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, models, platform, leads, health, atlas
 import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
+import app.models.password_reset  # noqa: F401 — register ORM model for create_all
 from app.services.mlflow_config import ensure_tracking_experiment
 
 

@@ -10,7 +10,7 @@
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | camera/geolocation off (no deprecated `interest-cohort`) |
-| `Strict-Transport-Security` | when request is HTTPS / `X-Forwarded-Proto: https` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` when HTTPS / `X-Forwarded-Proto: https` (always set, not setdefault) |
 | `Content-Security-Policy` | baseline allowing self, GA4, Google Fonts, Turnstile, jsDelivr (Swagger UI), cdnjs (highlight.js); override via `CONTENT_SECURITY_POLICY` env (`off` to disable) |
 
 Slash redirects: `ProxyHeadersMiddleware` + `HttpsLocationMiddleware` keep `Location` on HTTPS and use `308` for trailing-slash canonicalisation.
@@ -21,7 +21,8 @@ Slash redirects: `ProxyHeadersMiddleware` + `HttpsLocationMiddleware` keep `Loca
 
 ## Founder / edge TODO (cannot finish from repo alone)
 
-- [ ] **Cloudflare / k8s ingress:** Confirm production traffic hits HTTPS with HSTS. Optional: mirror headers in Cloudflare Transform Rules or ingress annotations so they apply even if a path bypasses the app.
+- [x] **k8s ingress-nginx HSTS:** ConfigMap patch in `k8s/base/ingress-nginx-hsts-configmap-patch.yaml` (`hsts-max-age=63072000`, `hsts-preload=true`). Apply on the cluster; do **not** submit to hstspreload.org until founder confirms every subdomain stays on HTTPS.
+- [ ] **Cloudflare:** If Cloudflare sits in front later, mirror the same HSTS string there.
 - [ ] **CSP tighten:** After launch, review browser console for blocked Metabase embeds / third-party scripts; set `CONTENT_SECURITY_POLICY` in k8s if needed.
 - [ ] **Turnstile:** Create Cloudflare Turnstile site keys → set `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` on the app. Until then, app-level rate limits protect register/login/beta-signup.
 

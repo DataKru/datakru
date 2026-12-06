@@ -48,6 +48,13 @@ class PublicSiteQaFixesTests(unittest.TestCase):
         self.assertIn("https://cdnjs.cloudflare.com", csp)
         self.assertNotIn("interest-cohort", r.headers.get("permissions-policy", ""))
 
+    def test_hsts_includes_preload_behind_https_proxy(self):
+        r = self.client.get("/", headers={"X-Forwarded-Proto": "https"})
+        hsts = r.headers.get("strict-transport-security", "")
+        self.assertIn("max-age=63072000", hsts)
+        self.assertIn("includeSubDomains", hsts)
+        self.assertIn("preload", hsts)
+
     def test_careers_is_html_404_not_coming_soon(self):
         r = self.client.get("/careers")
         self.assertEqual(r.status_code, 404)
