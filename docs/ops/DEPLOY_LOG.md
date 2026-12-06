@@ -19,3 +19,10 @@ kubectl -n datakru-prod get deployment datakru-app \
 ## 2026-11-24 — Atlas v1 API on prod
 - Image: `iamaditya010/datakru-app:release-20261124-5d2b330` (loaded via k3s ctr; Hub push not used — Mac not logged in)
 - Verified: `/health` healthy, `/api/atlas/pack` → 401
+
+## 2026-12-06 — Public site QA + Atlas waitlist
+- Image: `iamaditya010/datakru-app:release-20261206-bf8488f` (git `bf8488f`; loaded via k3s ctr; Docker Hub push denied on Mac)
+- First candidate `17277b1` CrashLoopBackOff on `swagger_favicon_url` (unsupported FastAPI kwarg); rolled back to `5d2b330`, then shipped hotfix
+- Ingress: `datakru-www-redirect` created for `www.datakru.com` → `https://datakru.com$request_uri`
+- Prod smoke: `/health` 200, `/atlas` 200, careers 404 HTML, contact→support, CSP allows jsDelivr/cdnjs, robots Disallow `/auth/` + `/health`, waitlist POST 303
+- Note: live HSTS is `max-age=31536000; includeSubDomains` (no `preload` yet)
