@@ -26,3 +26,8 @@ kubectl -n datakru-prod get deployment datakru-app \
 - Ingress: `datakru-www-redirect` created for `www.datakru.com` → `https://datakru.com$request_uri`
 - Prod smoke: `/health` 200, `/atlas` 200, careers 404 HTML, contact→support, CSP allows jsDelivr/cdnjs, robots Disallow `/auth/` + `/health`, waitlist POST 303
 - Note: live HSTS is `max-age=31536000; includeSubDomains` (no `preload` yet)
+
+## 2026-12-06 — Lead JSON on uploads PVC
+- Image: `iamaditya010/datakru-app:release-20261206-c8bd14a` (git `c8bd14a`; k3s ctr import)
+- Paths: `uploads/site_leads/{atlas_waitlist,beta_signups,newsletter_subscribers}.json` on `app-uploads-pvc`
+- Migrated existing `/app/data/atlas_waitlist.json` + `beta_signups.json` onto PVC before rollout; verified new waitlist write (`pvc.verify@example.com`) landed on PVC
