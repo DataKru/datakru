@@ -31,3 +31,9 @@ kubectl -n datakru-prod get deployment datakru-app \
 - Image: `iamaditya010/datakru-app:release-20261206-c8bd14a` (git `c8bd14a`; k3s ctr import)
 - Paths: `uploads/site_leads/{atlas_waitlist,beta_signups,newsletter_subscribers}.json` on `app-uploads-pvc`
 - Migrated existing `/app/data/atlas_waitlist.json` + `beta_signups.json` onto PVC before rollout; verified new waitlist write (`pvc.verify@example.com`) landed on PVC
+
+## 2026-12-06 — Password reset (H4) + HSTS preload header (L2)
+- Image: `iamaditya010/datakru-app:release-20261206-2775798` (git `2775798`; k3s ctr import)
+- `/auth/forgot-password` + `/auth/reset-password`; table `password_reset_tokens` via create_all; Brevo SMTP
+- ingress-nginx ConfigMap: `hsts-max-age=63072000`, `hsts-preload=true`; live header verified with `preload`
+- **Not** submitted to hstspreload.org (needs founder yes after subdomain review)
