@@ -95,19 +95,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="DataKru - Data Engineering Portal",
+    title="DataKru",
     description="A modern data engineering platform for data ingestion, quality checks, standardization, mapping, transformation, and automated EDA with user authentication",
     version="1.1.0",
     lifespan=lifespan,
     docs_url="/api/reference",
     redoc_url=None,
     openapi_url="/api/openapi.json",
+    swagger_ui_parameters={"persistAuthorization": True},
+    swagger_favicon_url="/static/favicon-32x32.png",
 )
 
 from app.utils.runtime_security import cors_allow_origins
 from app.utils.security_headers import SecurityHeadersMiddleware
+from app.utils.https_redirects import HttpsLocationMiddleware
 from app.utils.rate_limit import enforce_rate_limit
 from app.utils.head_method import HeadAsGetMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 # Configure CORS (tight on production via CORS_ALLOW_ORIGINS or defaults)
 app.add_middleware(
@@ -119,6 +123,9 @@ app.add_middleware(
 )
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(HeadAsGetMiddleware)
+app.add_middleware(HttpsLocationMiddleware)
+# Outermost: honour X-Forwarded-Proto/Host so slash redirects stay on HTTPS.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
 
 @app.middleware("http")
@@ -143,6 +150,29 @@ async def global_exception_handler(request: Request, exc: Exception):
         }
     )
 
+
+
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """Branded HTML 404 for browsers; JSON detail for API clients (audit M3)."""
+    accept = (request.headers.get("accept") or "").lower()
+    path = request.url.path
+    if (
+        exc.status_code == 404
+        and "text/html" in accept
+        and not path.startswith(("/api/", "/static/", "/auth/token"))
+    ):
+        return templates.TemplateResponse(
+            "pages/not_found.html", {"request": request}, status_code=404
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=getattr(exc, "headers", None),
+    )
 
 
 # Custom JSON response class to handle NumPy types
@@ -238,6 +268,7 @@ os.makedirs("output", exist_ok=True)
 os.makedirs("config", exist_ok=True)
 BETA_SIGNUPS_FILE = "data/beta_signups.json"
 NEWSLETTER_SUBSCRIBERS_FILE = "data/newsletter_subscribers.json"
+ATLAS_WAITLIST_FILE = "data/atlas_waitlist.json"
 
 # Initialize default configurations
 from app.utils.config_loader import ConfigLoader
@@ -334,6 +365,82 @@ async def newsletter_subscribe(
         NEWSLETTER_SUBSCRIBERS_FILE,
         {"source": src},
     )
+
+
+@app.get("/atlas")
+async def atlas_waitlist_page(request: Request):
+    """Public Atlas early-access waitlist (marketing)."""
+    return templates.TemplateResponse("pages/atlas.html", {"request": request})
+
+
+@app.post("/api/atlas-waitlist")
+async def atlas_waitlist(
+    request: Request,
+    name: str = Form(...),
+    email: str = Form(...),
+    question: str = Form(...),
+    source: str = Form("atlas_waitlist"),
+):
+    """Atlas waitlist only — separate from beta and newsletter lists."""
+    import re
+    from datetime import datetime
+
+    name = (name or "").strip()
+    email = (email or "").strip().lower()
+    question = (question or "").strip()
+    src = (source or "").strip() or "atlas_waitlist"
+
+    if not name or not question:
+        if _wants_json(request):
+            raise HTTPException(status_code=400, detail="Name and question are required")
+        return RedirectResponse(url="/atlas?signup=invalid", status_code=303)
+    if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
+        if _wants_json(request):
+            raise HTTPException(status_code=400, detail="Invalid email address")
+        return RedirectResponse(url="/atlas?signup=invalid", status_code=303)
+
+    rows = _read_json_list(ATLAS_WAITLIST_FILE)
+    if not any(isinstance(row, dict) and row.get("email") == email for row in rows):
+        rows.append(
+            {
+                "name": name,
+                "email": email,
+                "question": question,
+                "source": src,
+                "created_at": datetime.utcnow().isoformat(),
+            }
+        )
+        _write_json_list(ATLAS_WAITLIST_FILE, rows)
+
+    if _wants_json(request):
+        return {"status": "success", "message": "Thanks — you're on the Atlas waitlist."}
+    return RedirectResponse(url="/atlas?signup=success", status_code=303)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon_ico():
+    """Browsers request the root favicon automatically (audit M12)."""
+    return RedirectResponse(url="/static/favicon.ico", status_code=301)
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+async def apple_touch_icon():
+    return RedirectResponse(url="/static/apple-touch-icon.png", status_code=301)
+
+
+@app.middleware("http")
+async def static_cache_headers(request: Request, call_next):
+    """Short public cache for unhashed /static assets (audit M11)."""
+    response = await call_next(request)
+    if (
+        request.url.path.startswith("/static/")
+        and request.method in ("GET", "HEAD")
+        and response.status_code == 200
+    ):
+        response.headers.setdefault(
+            "Cache-Control", "public, max-age=3600, stale-while-revalidate=86400"
+        )
+    return response
 
 
 @app.get("/")

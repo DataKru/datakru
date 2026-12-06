@@ -22,10 +22,17 @@ STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("/blogs", "daily", "0.95", ("blogs", "templates/blogs")),
     ("/platform", "monthly", "0.7", ("templates/pages/how_it_works.html",)),
     ("/tools", "monthly", "0.75", ("templates/pages/tools.html",)),
+    ("/atlas", "weekly", "0.7", ("templates/pages/atlas.html",)),
     ("/docs", "monthly", "0.7", ("templates/pages/docs.html",)),
     ("/about", "monthly", "0.65", ("templates/pages/about.html",)),
     ("/pricing", "monthly", "0.65", ("templates/pages/pricing.html",)),
     ("/changelog", "weekly", "0.6", ("changelog", "templates/pages/changelog.html")),
+    ("/privacy", "yearly", "0.4", ("templates/pages/privacy.html",)),
+    ("/terms", "yearly", "0.4", ("templates/pages/terms.html",)),
+    ("/cookies", "yearly", "0.4", ("templates/pages/cookies.html",)),
+    ("/support", "monthly", "0.5", ("templates/pages/support.html",)),
+    ("/security", "monthly", "0.5", ("templates/pages/security.html",)),
+    ("/api/reference", "monthly", "0.55", ("app/main.py",)),
 ]
 
 
@@ -82,6 +89,17 @@ async def sitemap_xml():
         lines.append(f"    <priority>{priority}</priority>")
         lines.append("  </url>")
 
+    from app.routers.changelog import load_changelog_entries
+
+    for entry in load_changelog_entries():
+        loc = f"{base}/changelog/{entry.slug}"
+        lines.append("  <url>")
+        lines.append(f"    <loc>{_escape_xml(loc)}</loc>")
+        lines.append(f"    <lastmod>{_w3c_date(entry.date)}</lastmod>")
+        lines.append("    <changefreq>yearly</changefreq>")
+        lines.append("    <priority>0.4</priority>")
+        lines.append("  </url>")
+
     for post in get_public_posts_sorted():
         loc = f"{base}/blogs/{post.slug}"
         last = getattr(post, "date_modified", None) or post.published_date
@@ -104,6 +122,8 @@ async def robots_txt():
         [
             "User-agent: *",
             "Allow: /",
+            "Disallow: /auth/",
+            "Disallow: /health",
             "",
             f"Sitemap: {base}/sitemap.xml",
             "",

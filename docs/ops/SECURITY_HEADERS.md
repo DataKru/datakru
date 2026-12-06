@@ -9,9 +9,11 @@
 | `X-Frame-Options` | `DENY` |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | camera/geolocation off |
+| `Permissions-Policy` | camera/geolocation off (no deprecated `interest-cohort`) |
 | `Strict-Transport-Security` | when request is HTTPS / `X-Forwarded-Proto: https` |
-| `Content-Security-Policy` | baseline allowing self, GA4, Google Fonts, Turnstile; override via `CONTENT_SECURITY_POLICY` env (`off` to disable) |
+| `Content-Security-Policy` | baseline allowing self, GA4, Google Fonts, Turnstile, jsDelivr (Swagger UI), cdnjs (highlight.js); override via `CONTENT_SECURITY_POLICY` env (`off` to disable) |
+
+Slash redirects: `ProxyHeadersMiddleware` + `HttpsLocationMiddleware` keep `Location` on HTTPS and use `308` for trailing-slash canonicalisation.
 
 ## What nginx / deploy templates already set
 

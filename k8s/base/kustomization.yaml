@@ -22,6 +22,7 @@ resources:
   - voice-service.yaml
   # - app-hpa.yaml  # disabled: single-node Hetzner doesn't need autoscaling
   - ingress.yaml
+  - ingress-www-redirect.yaml
   - decap-oauth.yaml
   # Observability: Metabase + Marquez (OpenLineage)
   - metabase-postgres.yaml

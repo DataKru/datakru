@@ -12,9 +12,10 @@ from starlette.responses import Response
 DEFAULT_CSP = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com "
-    "https://challenges.cloudflare.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com data:; "
+    "https://challenges.cloudflare.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com "
+    "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com data:; "
     "img-src 'self' data: https: blob:; "
     "media-src 'self' blob: data:; "
     "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com "
@@ -32,9 +33,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), interest-cohort=()")
+        response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=()")
         # HSTS only when request is HTTPS (or behind TLS-terminating proxy)
-        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").lower()
+        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
         if request.url.scheme == "https" or forwarded_proto == "https":
             response.headers.setdefault(
                 "Strict-Transport-Security",

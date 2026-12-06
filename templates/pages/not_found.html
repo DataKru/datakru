@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Page not found — DataKru</title>
+  {% set seo_title = "Page not found — DataKru" %}
+  {% set seo_description = "This page is not available on DataKru." %}
+  {% set seo_canonical_path = "/404" %}
+  <meta name="robots" content="noindex, nofollow">
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main">
+    <p class="dk-overline" style="margin:0 0 var(--dk-space-4);">404</p>
+    <h1>{{ heading or "Page not found" }}</h1>
+    <p>{{ message or "This page does not exist, or it is not ready yet." }}</p>
+    <p style="margin-top:var(--dk-space-8);">
+      <a class="dk-btn dk-btn-primary" href="/">Home</a>
+      <a class="dk-btn dk-btn-ghost" href="/docs" style="margin-left:var(--dk-space-3);">Docs</a>
+      <a class="dk-btn dk-btn-ghost" href="/support" style="margin-left:var(--dk-space-3);">Support</a>
+    </p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+</body>
+</html>

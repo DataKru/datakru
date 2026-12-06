@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>DataKru Atlas: Find Who's Ready to Buy (Early Access)</title>
+  {% set seo_title = "DataKru Atlas: Find Who's Ready to Buy (Early Access)" %}
+  {% set seo_description = "Ask a question in plain English and see which customers are ready to buy, and why. Early access waitlist for DataKru Atlas." %}
+  {% set seo_canonical_path = "/atlas" %}
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-atlas-page { max-width: 720px; }
+    .dk-atlas-pill {
+      display: inline-block;
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-nano);
+      letter-spacing: var(--dk-tracking-overline);
+      text-transform: uppercase;
+      color: var(--dk-accent, var(--dk-fg-subtle));
+      margin: 0 0 var(--dk-space-4);
+    }
+    .dk-atlas-sub {
+      font-size: var(--dk-text-base);
+      color: var(--dk-fg-muted);
+      line-height: var(--dk-leading-body);
+      margin: 0 0 var(--dk-space-4);
+    }
+    .dk-atlas-note {
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      line-height: 1.5;
+      margin: 0 0 var(--dk-space-10);
+    }
+    .dk-atlas-starters {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dk-space-3);
+      margin: 0 0 var(--dk-space-8);
+    }
+    .dk-atlas-chip {
+      display: block;
+      padding: var(--dk-space-4) var(--dk-space-5);
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-md, 4px);
+      background: var(--dk-bg-elevated);
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      line-height: 1.45;
+    }
+    .dk-atlas-chip span {
+      display: block;
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-nano);
+      letter-spacing: var(--dk-tracking-overline);
+      text-transform: uppercase;
+      color: var(--dk-fg-subtle);
+      margin-bottom: var(--dk-space-2);
+    }
+    .dk-atlas-example {
+      border: 0.5px solid var(--dk-ash-soft);
+      border-radius: var(--dk-radius-lg);
+      background: var(--dk-bg-elevated);
+      padding: var(--dk-space-6);
+      margin: 0 0 var(--dk-space-10);
+    }
+    .dk-atlas-example-label {
+      font-family: var(--dk-font-mono);
+      font-size: var(--dk-text-nano);
+      letter-spacing: var(--dk-tracking-overline);
+      text-transform: uppercase;
+      color: var(--dk-fg-subtle);
+      margin: 0 0 var(--dk-space-3);
+    }
+    .dk-atlas-example p {
+      margin: 0;
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg);
+      line-height: var(--dk-leading-body);
+    }
+    .dk-atlas-form {
+      border-top: 0.5px solid var(--dk-ash-soft);
+      padding-top: var(--dk-space-8);
+      margin-bottom: var(--dk-space-8);
+    }
+    .dk-atlas-form h2 {
+      margin-top: 0;
+      font-size: var(--dk-text-h3);
+    }
+    .dk-atlas-form textarea.dk-input {
+      min-height: 96px;
+      resize: vertical;
+    }
+    .dk-atlas-secondary {
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+    }
+    .dk-atlas-secondary a {
+      color: var(--dk-fg);
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .dk-atlas-secondary a:hover { text-decoration: underline; }
+    .dk-atlas-status {
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      margin-top: var(--dk-space-4);
+      min-height: 1.4em;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main dk-atlas-page">
+    <span class="dk-atlas-pill">Early access</span>
+    <h1>Ask who's ready to buy. See why.</h1>
+    <p class="dk-atlas-sub">
+      Atlas connects your CRM, inventory and enquiry data, so you can ask a plain-English question
+      and get the people, plus the reasons behind each answer.
+    </p>
+    <p class="dk-atlas-note">
+      Starter questions work today after you sign in. Free-form questions are still being built.
+    </p>
+
+    <div class="dk-atlas-starters" aria-label="Example Atlas questions">
+      <div class="dk-atlas-chip">
+        <span>Replacement</span>
+        Who owns an aging bike and recently looked at a newer model?
+      </div>
+      <div class="dk-atlas-chip">
+        <span>Stock match</span>
+        Who keeps viewing a model we have in stock nearby?
+      </div>
+      <div class="dk-atlas-chip">
+        <span>Finance-ready</span>
+        Who asked about a loan and still has no closed deal?
+      </div>
+    </div>
+
+    <aside class="dk-atlas-example" aria-label="Example Atlas answer">
+      <p class="dk-atlas-example-label">Example answer</p>
+      <p>
+        Arjun has owned a city scooter (Honda Activa) for 6 years and has viewed the Royal Enfield Himalayan 4 times this month.
+        He's a strong candidate for a replacement offer.
+      </p>
+    </aside>
+
+    <section class="dk-atlas-form" aria-labelledby="atlas-waitlist-heading">
+      <h2 id="atlas-waitlist-heading">Join the waitlist</h2>
+      <form id="dk-atlas-waitlist-form" action="/api/atlas-waitlist" method="post">
+        <div class="dk-field">
+          <label class="dk-label" for="atlas-name">Name</label>
+          <input class="dk-input" id="atlas-name" name="name" type="text" required autocomplete="name" />
+        </div>
+        <div class="dk-field">
+          <label class="dk-label" for="atlas-email">Email</label>
+          <input class="dk-input" id="atlas-email" name="email" type="email" required autocomplete="email" />
+        </div>
+        <div class="dk-field">
+          <label class="dk-label" for="atlas-question">What would you ask Atlas?</label>
+          <textarea class="dk-input" id="atlas-question" name="question" required rows="3"></textarea>
+        </div>
+        <input type="hidden" name="source" value="atlas_waitlist" />
+        <button type="submit" class="dk-btn dk-btn-primary" id="dk-atlas-waitlist-submit">Join the Atlas waitlist</button>
+        <p id="dk-atlas-waitlist-status" class="dk-atlas-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <p class="dk-atlas-secondary">
+      <a href="/tools/atlas">Already in the beta? Try the starter questions</a>
+    </p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+  <script>
+    (function () {
+      var form = document.getElementById("dk-atlas-waitlist-form");
+      if (!form) return;
+      var statusEl = document.getElementById("dk-atlas-waitlist-status");
+      var submitBtn = document.getElementById("dk-atlas-waitlist-submit");
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!statusEl || !submitBtn) return;
+        statusEl.textContent = "";
+        var name = (document.getElementById("atlas-name") || {}).value || "";
+        var email = (document.getElementById("atlas-email") || {}).value || "";
+        var question = (document.getElementById("atlas-question") || {}).value || "";
+        name = name.trim();
+        email = email.trim();
+        question = question.trim();
+        if (!name || !email || !question) {
+          statusEl.textContent = "Please fill in name, email, and what you would ask.";
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Joining…";
+        var body = new FormData();
+        body.append("name", name);
+        body.append("email", email);
+        body.append("question", question);
+        body.append("source", "atlas_waitlist");
+        fetch("/api/atlas-waitlist", {
+          method: "POST",
+          headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+          body: body
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              if (!res.ok) throw new Error(data.detail || "Request failed");
+              return data;
+            });
+          })
+          .then(function (data) {
+            statusEl.textContent = data.message || "Thanks — you're on the Atlas waitlist.";
+            form.reset();
+            if (typeof gtag === "function") {
+              gtag("event", "atlas_waitlist_submit", { source: "atlas_waitlist" });
+            }
+          })
+          .catch(function (err) {
+            statusEl.textContent = err.message || "Something went wrong. Try again later.";
+          })
+          .finally(function () {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Join the Atlas waitlist";
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

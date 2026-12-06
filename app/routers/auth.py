@@ -99,10 +99,29 @@ def _sync_user_to_metabase(user: UserModel, plaintext_password: str = ""):
         return None
 
 
+def _safe_next_path(value: str | None) -> str | None:
+    """Only allow same-site absolute paths after login (audit M2, no open redirects)."""
+    if not value:
+        return None
+    candidate = value.strip()
+    if (
+        len(candidate) > 500
+        or not candidate.startswith("/")
+        or candidate.startswith("//")
+        or "\\" in candidate
+        or any(ord(ch) < 32 for ch in candidate)
+    ):
+        return None
+    return candidate
+
+
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     """Display login page"""
-    return templates.TemplateResponse("auth/login.html", {"request": request})
+    next_url = _safe_next_path(request.query_params.get("next"))
+    return templates.TemplateResponse(
+        "auth/login.html", {"request": request, "next_url": next_url or ""}
+    )
 
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
@@ -131,6 +150,7 @@ async def login(
     background_tasks: BackgroundTasks,
     username: str = Form(...),
     password: str = Form(...),
+    next: str = Form(""),
     db: Session = Depends(get_db)
 ):
     """Form-based login"""
@@ -138,7 +158,7 @@ async def login(
     if not user:
         return templates.TemplateResponse(
             "auth/login.html", 
-            {"request": request, "error": "Invalid username or password"}
+            {"request": request, "error": "Invalid username or password", "next_url": _safe_next_path(next) or ""}
         )
     
     # Create access token for session
@@ -148,7 +168,7 @@ async def login(
     )
     
     # Create redirect response with session cookie
-    response = RedirectResponse(url="/auth/dashboard", status_code=status.HTTP_302_FOUND)
+    response = RedirectResponse(url=_safe_next_path(next) or "/auth/dashboard", status_code=status.HTTP_302_FOUND)
     response.set_cookie(
         key="session_token",
         value=access_token,

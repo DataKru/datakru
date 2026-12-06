@@ -1,0 +1,236 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Atlas{% endblock %}
+{% block page_title %}Atlas{% endblock %}
+{% block page_description %}
+Ask in English. Get who is about to buy — and the path that shows why. Early access: starter questions on a synthetic auto graph.
+{% endblock %}
+
+{% block page_actions %}
+<a href="/tools/lineage" class="btn btn-outline-success btn-sm"><i class="fas fa-project-diagram me-1"></i>Lineage</a>
+<a href="/tools/jobs" class="btn btn-outline-secondary btn-sm"><i class="fas fa-tasks me-1"></i>Jobs</a>
+{% endblock %}
+
+{% block content %}
+<style>
+  .atlas-shell { max-width: 920px; }
+  .atlas-status {
+    font-family: var(--dk-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--dk-fg-muted, #6b7280);
+    margin-bottom: 1rem;
+  }
+  .atlas-status[data-ready="true"] { color: var(--dk-fg, #111); }
+  .atlas-ask-box {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 6px;
+    background: var(--dk-bg-elevated, #fff);
+    padding: 1rem;
+  }
+  .atlas-ask-box textarea {
+    width: 100%;
+    min-height: 72px;
+    border: 0;
+    resize: vertical;
+    font-size: 0.95rem;
+    background: transparent;
+    color: inherit;
+    outline: none;
+  }
+  .atlas-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; }
+  .atlas-chip {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    background: transparent;
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    color: var(--dk-fg-muted, #6b7280);
+    cursor: pointer;
+  }
+  .atlas-chip:hover { color: inherit; border-color: currentColor; }
+  .atlas-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+  .atlas-lead {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 6px;
+    padding: 1rem;
+    margin-top: 0.75rem;
+    background: var(--dk-bg-elevated, #fff);
+  }
+  .atlas-lead-path {
+    font-family: var(--dk-font-mono, ui-monospace, monospace);
+    font-size: 0.78rem;
+    color: var(--dk-fg-muted, #6b7280);
+    margin: 0 0 0.5rem;
+    word-break: break-word;
+  }
+  .atlas-lead-why { margin: 0; font-size: 0.92rem; }
+  .atlas-empty { color: var(--dk-fg-muted, #6b7280); font-size: 0.9rem; margin-top: 1rem; }
+</style>
+
+<div class="alert alert-light border small mb-4">
+  <strong>Early access:</strong> Load the synthetic auto pack, then ask a starter question.
+  Consent-false people never appear as leads. Free-text Cypher needs an LLM key; PuppyGraph execute is still shipping.
+</div>
+
+<div class="atlas-shell">
+  <p id="atlas-status" class="atlas-status" data-ready="false">Store: not loaded</p>
+
+  <div class="atlas-ask-box">
+    <textarea id="atlas-question" placeholder="Ask Atlas…" aria-label="Atlas question"></textarea>
+    <div class="atlas-chips" id="atlas-chips"></div>
+    <div class="atlas-actions">
+      <button type="button" id="atlas-refresh-btn" class="btn btn-outline-secondary btn-sm">
+        Load synthetic graph
+      </button>
+      <button type="button" id="atlas-ask-btn" class="btn btn-primary btn-sm">
+        Ask Atlas
+      </button>
+    </div>
+  </div>
+
+  <div id="atlas-results" class="atlas-empty">Answers show up here.</div>
+</div>
+
+<script>
+(function () {
+  var statusEl = document.getElementById("atlas-status");
+  var chipsEl = document.getElementById("atlas-chips");
+  var questionEl = document.getElementById("atlas-question");
+  var resultsEl = document.getElementById("atlas-results");
+  var refreshBtn = document.getElementById("atlas-refresh-btn");
+  var askBtn = document.getElementById("atlas-ask-btn");
+
+  function setStatus(ready, text) {
+    statusEl.dataset.ready = ready ? "true" : "false";
+    statusEl.textContent = text;
+  }
+
+  function renderLeads(payload) {
+    if (!payload || !payload.leads || !payload.leads.length) {
+      resultsEl.className = "atlas-empty";
+      resultsEl.textContent = payload && payload.message
+        ? payload.message
+        : "No leads for that question.";
+      return;
+    }
+    resultsEl.className = "";
+    resultsEl.innerHTML = payload.leads.map(function (lead) {
+      return (
+        '<article class="atlas-lead">' +
+          '<p class="atlas-lead-path">' + escapeHtml(lead.evidence_path || "") + "</p>" +
+          '<p class="atlas-lead-why"><strong>' + escapeHtml(lead.person_id || "") +
+          "</strong> · " + escapeHtml(lead.why_sentence || "") + "</p>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function loadPack() {
+    var r = await fetch("/api/atlas/pack", { credentials: "same-origin" });
+    if (!r.ok) throw new Error("Could not load Atlas pack");
+    var body = await r.json();
+    chipsEl.innerHTML = "";
+    (body.starters || []).forEach(function (chip) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "atlas-chip";
+      btn.textContent = chip.label || chip.id;
+      btn.title = chip.starter || "";
+      btn.addEventListener("click", function () {
+        questionEl.value = chip.starter || "";
+        ask();
+      });
+      chipsEl.appendChild(btn);
+    });
+  }
+
+  async function refreshStatus() {
+    var r = await fetch("/api/atlas/status", { credentials: "same-origin" });
+    if (!r.ok) {
+      setStatus(false, "Store: unavailable");
+      return;
+    }
+    var body = await r.json();
+    if (body.ready) {
+      setStatus(true, "Store ready · " + (body.tables || []).length + " tables");
+    } else {
+      setStatus(false, "Store: not loaded — click Load synthetic graph");
+    }
+  }
+
+  async function refresh() {
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "Loading…";
+    try {
+      var r = await fetch("/api/atlas/refresh", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ use_synthetic: true, run_async: false }),
+      });
+      var body = await r.json();
+      if (!r.ok || body.status !== "succeeded") {
+        throw new Error((body && body.error_message) || "Refresh failed");
+      }
+      var summary = body.result_summary || {};
+      setStatus(
+        true,
+        "Store ready · " + (summary.node_count || 0) + " nodes · " +
+          (summary.edge_count || 0) + " edges · " + (summary.lead_count || 0) + " leads"
+      );
+      resultsEl.className = "atlas-empty";
+      resultsEl.textContent = "Graph loaded. Pick a starter or ask.";
+    } catch (err) {
+      resultsEl.className = "atlas-empty";
+      resultsEl.textContent = err.message || String(err);
+    } finally {
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = "Load synthetic graph";
+    }
+  }
+
+  async function ask() {
+    var question = (questionEl.value || "").trim();
+    if (!question) {
+      resultsEl.className = "atlas-empty";
+      resultsEl.textContent = "Type a question or pick a starter.";
+      return;
+    }
+    askBtn.disabled = true;
+    askBtn.textContent = "Asking…";
+    try {
+      var r = await fetch("/api/atlas/ask", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question }),
+      });
+      var body = await r.json();
+      if (!r.ok) throw new Error(body.detail || "Ask failed");
+      renderLeads(body);
+    } catch (err) {
+      resultsEl.className = "atlas-empty";
+      resultsEl.textContent = err.message || String(err);
+    } finally {
+      askBtn.disabled = false;
+      askBtn.textContent = "Ask Atlas";
+    }
+  }
+
+  refreshBtn.addEventListener("click", refresh);
+  askBtn.addEventListener("click", ask);
+  loadPack().then(refreshStatus).catch(function (err) {
+    setStatus(false, err.message || "Atlas pack failed");
+  });
+})();
+</script>
+{% endblock %}

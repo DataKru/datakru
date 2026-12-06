@@ -108,6 +108,9 @@
   transition: opacity var(--dk-duration-fast) var(--dk-ease);
 }
 .dk-btn-block { width: 100%; }
+.dk-auth-main, .dk-auth-aside { min-width: 0; }
+.dk-btn { max-width: 100%; box-sizing: border-box; }
+.dk-input { box-sizing: border-box; max-width: 100%; }
 .dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
 .dk-btn-primary:hover { opacity: 0.9; }
 .dk-btn-ghost {
@@ -262,10 +265,10 @@
   .dk-auth-main {
     border-right: none;
     border-bottom: 0.5px solid var(--dk-ash-soft);
-    order: 2;
+    order: 1;
   }
   .dk-auth-aside {
-    order: 1;
+    order: 2;
     padding-bottom: var(--dk-space-8);
   }
   .dk-aside-panel { min-height: 200px; }

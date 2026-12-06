@@ -8,13 +8,15 @@ metadata:
     kubernetes.io/ingress.class: "nginx"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    # www.datakru.com → https://datakru.com (needs www in tls.hosts for a valid cert)
-    nginx.ingress.kubernetes.io/from-to-www-redirect: "true"
+    # www is handled by ingress-www-redirect.yaml (direct to https://datakru.com).
     nginx.ingress.kubernetes.io/proxy-body-size: "100m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    # Ensure the app sees the original HTTPS scheme for slash redirects / HSTS.
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
 spec:
   tls:
+    # Keep www on the cert so ingress-www-redirect.yaml can terminate TLS.
     - hosts:
         - datakru.com
         - www.datakru.com

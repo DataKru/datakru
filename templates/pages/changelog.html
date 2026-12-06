@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <title>{% if single and entries %}{{ entries[0].title }} — Changelog — DataKru{% else %}Changelog — DataKru{% endif %}</title>
-  {% set seo_title = "Changelog — DataKru" %}
+  {% if single and entries %}{% set seo_title = entries[0].title ~ " — Changelog — DataKru" %}{% else %}{% set seo_title = "Changelog — DataKru" %}{% endif %}
   {% set seo_description = "Dated public notes on what changed on DataKru.com. Newest first. Product limits stay as shipped." %}
-  {% set seo_canonical_path = "/changelog" %}
+  {% if single and entries %}{% set seo_canonical_path = "/changelog/" ~ entries[0].slug %}{% else %}{% set seo_canonical_path = "/changelog" %}{% endif %}
   {% include "partials/dk_seo_meta.html" %}
   {% include "partials/dk_site_head.html" %}
   <style>

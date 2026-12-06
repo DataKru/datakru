@@ -15,3 +15,7 @@ Record each prod rollout here (no mystery server-only hotfixes). Follow [DEPLOY_
 kubectl -n datakru-prod get deployment datakru-app \
   -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ```
+
+## 2026-11-24 — Atlas v1 API on prod
+- Image: `iamaditya010/datakru-app:release-20261124-5d2b330` (loaded via k3s ctr; Hub push not used — Mac not logged in)
+- Verified: `/health` healthy, `/api/atlas/pack` → 401

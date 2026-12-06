@@ -29,7 +29,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="dk-blog-main">
+<main class="dk-blog-main">
   <div class="dk-blog-toolbar">
     <a href="/blogs/feed">RSS</a>
   </div>
@@ -53,7 +53,7 @@
     <div class="dk-blog-search-row">
       <label for="blog-search" class="visually-hidden">Search blog</label>
       <input id="blog-search" class="dk-blog-search" type="search" placeholder="Search…" autocomplete="off" />
-      <span id="blog-result-count" aria-live="polite"></span>
+      <span id="blog-result-count" aria-live="polite" style="display:block;margin-top:var(--dk-space-2);font-size:var(--dk-text-xs);color:var(--dk-fg-subtle);"></span>
     </div>
   </div>
 
@@ -64,7 +64,7 @@
       <article id="blog-featured-article" data-slug="{{ hero_post.slug }}" data-search="{{ (hero_post.title ~ ' ' ~ hero_post.excerpt|striptags)|lower|e }}">
         <a href="/blogs/{{ hero_post.slug }}" class="dk-blog-thumb" style="display:block;text-decoration:none;">
           {% if hero_post.featured_image %}
-          <img src="{{ hero_post.featured_image }}" alt="" loading="eager" decoding="async" width="1200" height="675" />
+          <img src="{{ hero_post.featured_image }}" alt="{{ hero_post.title|e }}" loading="eager" decoding="async" width="1200" height="675" />
           {% endif %}
         </a>
         {% if hero_post.category %}
@@ -91,7 +91,7 @@
       data-search="{{ (post.title ~ ' ' ~ post.excerpt|striptags)|lower|e }}">
       <a href="/blogs/{{ post.slug }}" class="dk-blog-thumb" style="display:block;">
         {% if post.featured_image %}
-        <img src="{{ post.featured_image }}" alt="" loading="lazy" decoding="async" width="800" height="500" />
+        <img src="{{ post.featured_image }}" alt="{{ post.title|e }}" loading="lazy" decoding="async" width="800" height="500" />
         {% endif %}
       </a>
       {% if post.category %}
@@ -124,7 +124,7 @@
       <p id="dk-newsletter-status" class="dk-blog-newsletter-status" role="status" aria-live="polite"></p>
     </form>
   </section>
-</div>
+</main>
 {% endblock %}
 
 {% block extra_js %}

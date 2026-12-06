@@ -99,9 +99,8 @@ class BlogIndexTests(unittest.TestCase):
         self.assertIn('<meta property="og:image:height" content="630">', html)
 
         nav = _topic_nav(html)
-        for label in ("Getting Started", "Pipelines", "Product Updates"):
+        for label in ("Data Quality", "Getting Started", "Pipelines", "Product Updates"):
             self.assertIn(f">{label}</a>", nav)
-        self.assertNotIn(">Data Quality</a>", nav)
         for label in REMOVED_FILTER_LABELS:
             self.assertNotIn(f">{label}</a>", nav)
 
@@ -118,6 +117,8 @@ class BlogIndexTests(unittest.TestCase):
                 "first-data-pipeline-15-minutes-free-beta",
                 "what-is-data-engineering-why-business-needs-it",
                 "introducing-datakru",
+                "dont-deploy-on-diwali-open-the-sales-csv",
+                "how-to-find-duplicates-in-a-csv",
             },
         )
         cards = re.findall(r'class="blog-post-card[^"]*"\s+data-slug="([^"]+)"', html)
@@ -149,6 +150,13 @@ class BlogIndexTests(unittest.TestCase):
         self.assertEqual(
             listed("/blogs/tag/product-updates"),
             {"introducing-datakru"},
+        )
+        self.assertEqual(
+            listed("/blogs/tag/data-quality"),
+            {
+                "dont-deploy-on-diwali-open-the-sales-csv",
+                "how-to-find-duplicates-in-a-csv",
+            },
         )
 
     def test_post_social_and_blogposting(self):

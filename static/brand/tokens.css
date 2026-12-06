@@ -25,7 +25,7 @@
   --dk-bg-elevated: #FFFFFF;
   --dk-fg: var(--dk-ink);
   --dk-fg-muted: rgba(10, 14, 26, 0.65);
-  --dk-fg-subtle: rgba(10, 14, 26, 0.45);
+  --dk-fg-subtle: rgba(10, 14, 26, 0.60);
   --dk-border: rgba(10, 14, 26, 0.12);
   --dk-border-strong: rgba(10, 14, 26, 0.25);
   --dk-accent: var(--dk-signal);
@@ -133,7 +133,7 @@
   --dk-bg-elevated: #FFFFFF;
   --dk-fg: var(--dk-ink);
   --dk-fg-muted: rgba(10, 14, 26, 0.65);
-  --dk-fg-subtle: rgba(10, 14, 26, 0.45);
+  --dk-fg-subtle: rgba(10, 14, 26, 0.60);
   --dk-border: rgba(10, 14, 26, 0.12);
   --dk-border-strong: rgba(10, 14, 26, 0.25);
   --dk-accent: var(--dk-signal);

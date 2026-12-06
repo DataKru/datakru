@@ -27,8 +27,8 @@ from app.routers import seo as seo_mod  # noqa: E402
 
 SITEMAP_NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 HOME_DESCRIPTION = (
-    "Upload a messy CSV and Disha, DataKru's data agent, flags duplicates, "
-    "nulls and format issues in about a minute. Free beta for solo builders."
+    "Upload a messy CSV and Disha, DataKru's data agent, flags duplicate rows "
+    "and missing values in about a minute. Free beta for solo builders."
 )
 TOOL_PATHS = (
     "/tools/ingestion",

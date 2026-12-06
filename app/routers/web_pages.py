@@ -15,15 +15,23 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+def _login_redirect(request: Request) -> str:
+    """Send the user to login and bring them back to this tool afterwards (audit M2)."""
+    from urllib.parse import quote
+
+    target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return f"/auth/login?next={quote(target, safe='')}"
+
+
 async def get_user_or_redirect(request: Request, db: Session = Depends(get_db)):
     """Get user from cookie or redirect to login"""
     session_token = request.cookies.get("session_token")
     if not session_token:
-        return RedirectResponse(url="/auth/login", status_code=302)
+        return RedirectResponse(url=_login_redirect(request), status_code=302)
     
     current_user = await get_current_user_from_cookie(session_token=session_token, db=db)
     if not current_user:
-        return RedirectResponse(url="/auth/login", status_code=302)
+        return RedirectResponse(url=_login_redirect(request), status_code=302)
     
     return current_user
 
@@ -257,6 +265,23 @@ async def models_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         "tools/models.html",
         {"request": request, "user": user_or_redirect, "title": "Models"},
+    )
+
+
+@router.get("/atlas", response_class=HTMLResponse)
+@router.head("/atlas")
+async def atlas_page(request: Request, db: Session = Depends(get_db)):
+    """Atlas — context graph ask UI (early access)."""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+
+    return templates.TemplateResponse(
+        "tools/atlas.html",
+        {"request": request, "user": user_or_redirect, "title": "Atlas"},
     )
 
 

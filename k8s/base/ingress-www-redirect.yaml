@@ -1,0 +1,28 @@
+# Send http(s)://www.datakru.com straight to https://datakru.com (no HTTP apex hop).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: datakru-www-redirect
+  labels:
+    app: datakru-app
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    # Cert is issued via datakru-ingress (shared datakru-tls secret).
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/permanent-redirect: "https://datakru.com$request_uri"
+spec:
+  tls:
+    - hosts:
+        - www.datakru.com
+      secretName: datakru-tls
+  rules:
+    - host: www.datakru.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: datakru-app-service
+                port:
+                  number: 80

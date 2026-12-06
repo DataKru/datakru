@@ -1,131 +1,114 @@
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+
 from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
 
-# List of pages that should show "Coming Soon"
-COMING_SOON_PAGES = [
-    "about",
-    "careers",
-    "partners",
-    "pricing",
-    "contact",
-    "docs",
-    "guides",
-    "tutorials",
-    "api",
-    "support",
-    "privacy",
-    "terms",
-    "cookies",
-    "security",
-    "compliance"
-]
+
+def _html_404(
+    request: Request,
+    *,
+    heading: str = "Page not found",
+    message: str = "This page does not exist, or it is not ready yet.",
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        "pages/not_found.html",
+        {"request": request, "heading": heading, "message": message},
+        status_code=404,
+    )
+
 
 @router.get("/about")
 async def about_page(request: Request):
     """About Us - Real page"""
     return templates.TemplateResponse("pages/about.html", {"request": request})
 
+
 @router.get("/careers")
 async def careers_page(request: Request):
-    """Careers - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Careers"
-    })
+    """Careers is not published yet — honest 404 instead of a fake page."""
+    return _html_404(
+        request,
+        heading="Careers is not open yet",
+        message="We are not hiring through this page right now. Reach us at hello@datakru.com if you want to get in touch.",
+    )
+
 
 @router.get("/partners")
 async def partners_page(request: Request):
-    """Partners - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Partners"
-    })
+    return _html_404(request, heading="Partners page not ready")
+
 
 @router.get("/pricing")
 async def pricing_page(request: Request):
     """Pricing - Real page"""
     return templates.TemplateResponse("pages/pricing.html", {"request": request})
 
+
 @router.get("/contact")
-async def contact_page(request: Request):
-    """Contact - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Contact"
-    })
+async def contact_page():
+    """Contact lives on Support."""
+    return RedirectResponse(url="/support", status_code=301)
+
 
 @router.get("/docs")
 async def docs_page(request: Request):
     """Documentation hub"""
     return templates.TemplateResponse("pages/docs.html", {"request": request})
 
+
 @router.get("/guides")
 async def guides_page(request: Request):
-    """Guides - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Guides"
-    })
+    return _html_404(request, heading="Guides page not ready")
+
 
 @router.get("/tutorials")
 async def tutorials_page(request: Request):
-    """Tutorials - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Tutorials"
-    })
+    return _html_404(request, heading="Tutorials page not ready")
+
 
 @router.get("/api")
-async def api_page(request: Request):
-    """API Reference - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "API Reference"
-    })
+async def api_page():
+    """Point the stub at the live OpenAPI UI."""
+    return RedirectResponse(url="/api/reference", status_code=301)
+
 
 @router.get("/support")
 async def support_page(request: Request):
     """Support - Real page with contact info"""
     return templates.TemplateResponse("pages/support.html", {"request": request})
 
+
 @router.get("/privacy")
 async def privacy_page(request: Request):
     """Privacy Policy"""
     return templates.TemplateResponse("pages/privacy.html", {"request": request})
+
 
 @router.get("/terms")
 async def terms_page(request: Request):
     """Terms of Service"""
     return templates.TemplateResponse("pages/terms.html", {"request": request})
 
+
 @router.get("/cookies")
 async def cookies_page(request: Request):
-    """Cookie Policy - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Cookie Policy"
-    })
+    """Cookie Policy"""
+    return templates.TemplateResponse("pages/cookies.html", {"request": request})
+
 
 @router.get("/security")
 async def security_page(request: Request):
     """Security - Real page"""
     return templates.TemplateResponse("pages/security.html", {"request": request})
 
+
 @router.get("/compliance")
 async def compliance_page(request: Request):
-    """Compliance - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Compliance"
-    })
+    return _html_404(request, heading="Compliance page not ready")
+
 
 @router.get("/code-review")
 async def code_review_page(request: Request):
-    """Code Review - Coming Soon"""
-    return templates.TemplateResponse("coming_soon.html", {
-        "request": request,
-        "page_name": "Code Review"
-    })
+    return _html_404(request, heading="Code review page not ready")

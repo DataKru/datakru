@@ -19,7 +19,8 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 | Surface | Expectation set |
 |---------|-----------------|
 | Dashboard **Disha** panel | DataKru’s Disha; Sarvam-105b planner with rules fallback; **confirm before jobs**; can run quality/pipeline on latest file; not autonomous; vision/photos **not** shipped ([DISHA_MULTIMODAL.md](DISHA_MULTIMODAL.md)) |
-| Homepage | Meet Disha; beta honesty; **coming next** festival demand analytics for Dussehra / Diwali season (not live) |
+| Homepage | Meet Disha; CSV quality first job; beta honesty; **coming next** festival demand analytics (not live). Atlas is **not** on the homepage. |
+| `/atlas` waitlist + `/tools/atlas` | Early access; starter questions after sign-in; free-form still being built. Waitlist is separate (`source=atlas_waitlist`). |
 
 ## Festival GTM (through Dussehra 2026)
 
@@ -47,4 +48,4 @@ Public surfaces reviewed for claims we **have not shipped**. Align with [10-wide
 - Before Dussehra open / when festival forecast ships (update this doc when forecast is live)
 - Models / warehouse / dbt Cloud claims
 
-**Last audit:** 2026-11-04 — **pass** for Models v1 (DuckDB + dbt Core only; no warehouse adapters, dbt Cloud, git sync, or Disha-run dbt).
+**Last audit:** 2026-11-29 — homepage Atlas early-access copy; Models v1 still DuckDB + dbt Core only.

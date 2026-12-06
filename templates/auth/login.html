@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in — DataKru</title>
+  {% set seo_title = "Sign in — DataKru" %}
+  {% set seo_description = "Sign in to your DataKru workspace to upload files, run quality checks and use the tools." %}
+  {% set seo_canonical_path = "/auth/login" %}
+  {% include "partials/dk_seo_meta.html" %}
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +34,7 @@
       </p>
 
       <form method="post" action="/auth/login">
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
         <div class="dk-field">
           <label class="dk-label" for="username">Username</label>
           <input class="dk-input" type="text" id="username" name="username" required autocomplete="username">
@@ -38,6 +43,9 @@
           <label class="dk-label" for="password">Password</label>
           <input class="dk-input" type="password" id="password" name="password" required autocomplete="current-password">
         </div>
+        <p class="dk-hint" style="margin:var(--dk-space-2) 0 var(--dk-space-5);">
+          <a href="mailto:hello@datakru.com?subject=Password%20reset" style="color:var(--dk-fg);">Forgot password? Email hello@datakru.com</a>
+        </p>
         <button type="submit" class="dk-btn dk-btn-primary dk-btn-block">Sign in</button>
       </form>
 
