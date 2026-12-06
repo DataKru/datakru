@@ -259,15 +259,17 @@ app.include_router(changelog.router, tags=["Changelog"])
 
 # Create necessary directories
 os.makedirs("uploads", exist_ok=True)
+os.makedirs("uploads/site_leads", exist_ok=True)
 os.makedirs("static/reports", exist_ok=True)
 os.makedirs("models", exist_ok=True)
 os.makedirs("mlruns", exist_ok=True)
 os.makedirs("mlartifacts", exist_ok=True)
 os.makedirs("output", exist_ok=True)
 os.makedirs("config", exist_ok=True)
-BETA_SIGNUPS_FILE = "data/beta_signups.json"
-NEWSLETTER_SUBSCRIBERS_FILE = "data/newsletter_subscribers.json"
-ATLAS_WAITLIST_FILE = "data/atlas_waitlist.json"
+# Lead lists live under uploads/ so they survive on app-uploads-pvc in prod.
+BETA_SIGNUPS_FILE = "uploads/site_leads/beta_signups.json"
+NEWSLETTER_SUBSCRIBERS_FILE = "uploads/site_leads/newsletter_subscribers.json"
+ATLAS_WAITLIST_FILE = "uploads/site_leads/atlas_waitlist.json"
 
 # Initialize default configurations
 from app.utils.config_loader import ConfigLoader
