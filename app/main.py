@@ -103,7 +103,6 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json",
     swagger_ui_parameters={"persistAuthorization": True},
-    swagger_favicon_url="/static/favicon-32x32.png",
 )
 
 from app.utils.runtime_security import cors_allow_origins
