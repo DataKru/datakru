@@ -55,6 +55,12 @@ Tables are also created via `Base.metadata.create_all` on app startup (model imp
 - Lineage deep link opens the producing run + both input filenames and shows a note for the second file; the lineage graph search itself is still single-file and may show “No lineage data” if Marquez has not indexed the run yet.
 - Explore deep link works when a `brief.csv` artifact exists for that run.
 
+## Launch branch
+
+- Branch: `feat/shift-stockout-launch` (tip includes mixed-date inventory fix + attempted/verified as-of)
+- Local preview: `http://127.0.0.1:8000/tools/shift`
+- Demo login: `shift_demo` / `shift123`
+
 ## Tests run
 
 ```bash
@@ -62,7 +68,7 @@ cd dataengineeringapp
 .venv/bin/python -m unittest tests.test_shift_unit tests.test_shift_dates tests.test_shift_integration -v
 ```
 
-23 tests: mapping/metrics/planner/path units; date inference + coverage; sample→golden brief; alias fixture B; inventory rerun diff; missing-column stale brief; resume; duplicate-run guard; cross-account denial.
+25 tests: mapping/metrics/planner/path units; date inference + coverage (file min/max alone ≠ full); mixed-date inventory regression; sample→golden brief; alias fixture B; inventory rerun diff; missing-column stale brief; resume; duplicate-run guard; cross-account denial.
 
 ## Demo steps
 
