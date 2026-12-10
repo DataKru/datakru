@@ -17,7 +17,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements/*.txt
+            services/voice_service/requirements.txt
 
       - name: Install dependencies
         run: |
@@ -33,3 +36,53 @@ jobs:
           pip install pytest
           PYTHONPATH=services/voice_service python -m unittest discover -s services/voice_service/tests -p "test_*.py" -v
           PYTHONPATH=services/voice_service pytest services/voice_service/tests -q -m "not live"
+
+      - name: Import application module
+        run: python -c "from app.main import app; assert app.title == 'DataKru'"
+
+  docs-and-meta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Required community files
+        run: |
+          set -euo pipefail
+          for f in LICENSE NOTICE README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md SUPPORT.md CHANGELOG.md; do
+            test -f "$f" || { echo "missing $f"; exit 1; }
+          done
+          test -f .github/PULL_REQUEST_TEMPLATE.md
+          test -f .github/ISSUE_TEMPLATE/bug_report.yml
+          test -f .github/ISSUE_TEMPLATE/feature_request.yml
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check documentation links
+        run: python scripts/check_doc_links.py
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements/*.txt
+
+      - name: Install dependencies and pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pip-audit
+
+      - name: Audit dependencies
+        run: pip-audit -r requirements.txt
