@@ -1,5 +1,13 @@
 # DataKru — Data Engineering Platform
 
+## Our Mission
+
+DataKru aims to democratize the power of enterprise-grade data and AI platforms, enabling small and medium-sized enterprises to leverage big data, analytics and artificial intelligence to grow their businesses.
+
+We believe access to powerful data infrastructure should not be limited by an organization's size, budget or technical resources.
+
+Our mission is to build an accessible, scalable and community-driven open-source platform that bridges the gap between enterprise data capabilities and emerging businesses.
+
 FastAPI app for ingestion, quality, EDA, pipelines, and a **Markdown blog** at `/blogs`.
 
 ## Documentation
