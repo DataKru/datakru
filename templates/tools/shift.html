@@ -1,0 +1,203 @@
+{% extends "tools/base.html" %}
+
+{% block title %}Shift{% endblock %}
+{% block page_title %}Shift{% endblock %}
+{% block page_description %}
+Turn a business goal into a reusable DataKru workflow. First outcome: seven-day stockout risk from sales and inventory files.
+{% endblock %}
+
+{% block page_actions %}
+<a href="/tools/jobs" class="btn btn-outline-secondary btn-sm"><i class="fas fa-tasks me-1"></i>Jobs</a>
+<a href="/tools/lineage" class="btn btn-outline-success btn-sm"><i class="fas fa-project-diagram me-1"></i>Lineage</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .shift-step { display: none; }
+  .shift-step.is-active { display: block; }
+  .shift-plan, .shift-quality-summary, .shift-evidence, .shift-recent {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 6px;
+    padding: 1rem;
+    background: var(--dk-bg-elevated, #fff);
+  }
+  .shift-plan ol { margin-bottom: 0; }
+  .shift-map-row { display: grid; grid-template-columns: 1.2fr 1fr 70px; gap: 0.5rem; align-items: center; margin-bottom: 0.65rem; }
+  .shift-map-row .shift-map-label { font-size: 0.85rem; margin: 0; }
+  .shift-map-row .shift-map-hint { font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
+  .shift-confidence { font-family: var(--dk-font-mono, monospace); font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
+  .shift-brief-table td, .shift-brief-table th { font-size: 0.9rem; vertical-align: middle; }
+  .shift-risk { color: #b42318; font-weight: 600; }
+  .shift-incomplete { color: var(--dk-fg-muted, #6b7280); }
+  .shift-stale-banner { border-left: 3px solid #b54708; }
+  .shift-diff-chip {
+    display: inline-block; border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 4px; padding: 0.15rem 0.45rem; margin: 0.15rem;
+    font-family: var(--dk-font-mono, monospace); font-size: 0.78rem;
+  }
+  .shift-progress {
+    display: none; align-items: center; gap: 0.75rem;
+    border: 1px solid var(--dk-ash-soft, #e5e7eb); border-radius: 6px;
+    padding: 0.75rem 1rem; margin-bottom: 1rem; background: var(--dk-bg-elevated, #fff);
+  }
+  .shift-progress.is-active { display: flex; }
+  .shift-upload-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+  .shift-recent-item {
+    display: flex; justify-content: space-between; gap: 1rem; align-items: center;
+    padding: 0.55rem 0; border-bottom: 1px solid var(--dk-ash-soft, #e5e7eb);
+  }
+  .shift-recent-item:last-child { border-bottom: 0; }
+  .shift-meta { font-size: 0.8rem; color: var(--dk-fg-muted, #6b7280); }
+  details.shift-raw summary { cursor: pointer; font-size: 0.85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border small mb-4">
+  <strong>Flow:</strong> upload or try samples → confirm mappings → run → inspect the brief → reopen tomorrow and refresh with new data.
+</div>
+
+<div id="shift-alert"></div>
+<div id="shift-progress" class="shift-progress" aria-live="polite">
+  <div class="spinner-border spinner-border-sm text-secondary" role="status" aria-hidden="true"></div>
+  <div>
+    <div id="shift-progress-title" class="fw-semibold">Working…</div>
+    <div id="shift-progress-detail" class="shift-meta"></div>
+  </div>
+</div>
+
+<section id="shift-recent" class="shift-recent mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Recent workflows</h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-new">New workflow</button>
+  </div>
+  <div id="shift-recent-list" class="shift-meta">Loading…</div>
+</section>
+
+<section id="shift-step-goal" class="shift-step is-active tool-card card mb-4">
+  <div class="card-body">
+    <h5 class="card-title">1. Goal and datasets</h5>
+    <label class="form-label" for="shift-goal">What do you want Shift to do?</label>
+    <textarea id="shift-goal" class="form-control mb-3" rows="3">Use my sales and inventory files to show which products could run out in the next seven days. Tell me why each product is at risk.</textarea>
+    <div class="row g-3 mb-2">
+      <div class="col-md-6">
+        <label class="form-label" for="shift-sales">Sales file</label>
+        <select id="shift-sales" class="form-select"><option value="">Choose…</option></select>
+        <div class="shift-upload-row">
+          <input type="file" id="shift-upload-sales" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-sales-btn">Upload sales CSV</button>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="shift-inventory">Inventory file</label>
+        <select id="shift-inventory" class="form-select"><option value="">Choose…</option></select>
+        <div class="shift-upload-row">
+          <input type="file" id="shift-upload-inventory" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-inventory-btn">Upload inventory CSV</button>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" class="btn btn-outline-secondary" id="shift-use-samples"><i class="fas fa-flask me-1"></i>Use sample CSVs</button>
+      <button type="button" class="btn btn-primary" id="shift-start"><i class="fas fa-play me-1"></i>Start</button>
+    </div>
+  </div>
+</section>
+
+<section id="shift-step-map" class="shift-step tool-card card mb-4">
+  <div class="card-body">
+    <h5 class="card-title">2. Plan and mappings</h5>
+    <div id="shift-plan" class="shift-plan mb-3"></div>
+    <div id="shift-asof-banner" class="alert alert-light border small"></div>
+    <h6>Sales mapping</h6>
+    <div id="shift-map-sales" class="mb-3"></div>
+    <h6>Inventory mapping</h6>
+    <div id="shift-map-inventory" class="mb-3"></div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <label class="form-label" for="shift-lookback">Lookback days</label>
+        <input type="number" id="shift-lookback" class="form-control" value="7" min="1" max="365">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-risk">Risk days</label>
+        <input type="number" id="shift-risk" class="form-control" value="7" min="1" max="365">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-asof">As-of date</label>
+        <input type="text" id="shift-asof" class="form-control" placeholder="YYYY-MM-DD" value="">
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary" id="shift-confirm-map">Confirm mappings</button>
+  </div>
+</section>
+
+<section id="shift-step-quality" class="shift-step tool-card card mb-4">
+  <div class="card-body">
+    <h5 class="card-title">3. Quality checks</h5>
+    <div id="shift-quality-summary" class="shift-quality-summary mb-3"></div>
+    <details class="shift-raw mb-3">
+      <summary>Show detailed quality results</summary>
+      <pre id="shift-quality-raw" class="small bg-light border rounded p-3 mt-2 mb-0" style="max-height: 240px; overflow: auto;"></pre>
+    </details>
+    <button type="button" class="btn btn-primary" id="shift-run">Run stockout pipeline</button>
+  </div>
+</section>
+
+<section id="shift-step-brief" class="shift-step tool-card card mb-4">
+  <div class="card-body">
+    <h5 class="card-title">4. Inventory brief</h5>
+    <div class="d-flex flex-wrap gap-3 align-items-end mb-2">
+      <div>
+        <label class="form-label mb-1" for="shift-run-select">Previous runs</label>
+        <select id="shift-run-select" class="form-select form-select-sm" style="min-width: 16rem;"></select>
+      </div>
+      <p id="shift-job-status" class="shift-meta mb-0"></p>
+    </div>
+    <div id="shift-stale" class="alert alert-warning shift-stale-banner d-none"></div>
+    <div id="shift-diff" class="mb-3"></div>
+    <div class="table-responsive">
+      <table class="table table-sm shift-brief-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Stock</th>
+            <th>Sales rate</th>
+            <th>Days left</th>
+            <th>Explanation</th>
+          </tr>
+        </thead>
+        <tbody id="shift-brief-body"></tbody>
+      </table>
+    </div>
+    <div id="shift-evidence" class="shift-evidence mt-3"></div>
+    <hr>
+    <h6>Refresh with new data</h6>
+    <p class="shift-meta">Replace inventory and optionally refresh sales on this saved workflow. Shift recomputes the lookback for the new snapshot date.</p>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="shift-rerun-inventory">New inventory</label>
+        <select id="shift-rerun-inventory" class="form-select"></select>
+        <div class="shift-upload-row">
+          <input type="file" id="shift-upload-rerun-inv" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-rerun-inv-btn">Upload</button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-rerun-sales">Sales (optional)</label>
+        <select id="shift-rerun-sales" class="form-select"><option value="">Keep current</option></select>
+        <div class="shift-upload-row">
+          <input type="file" id="shift-upload-rerun-sales" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-rerun-sales-btn">Upload</button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-rerun-asof">As-of (optional)</label>
+        <input type="text" id="shift-rerun-asof" class="form-control" placeholder="Infer from inventory">
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary mt-3" id="shift-rerun">Refresh with new data</button>
+  </div>
+</section>
+
+<script src="/static/js/shift_ui.js"></script>
+{% endblock %}

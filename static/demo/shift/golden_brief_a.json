@@ -1,0 +1,18 @@
+{
+  "as_of_date": "2026-03-07",
+  "lookback_days": 7,
+  "risk_days": 7,
+  "at_risk_product_ids": ["P1", "P3"],
+  "expected_rows": {
+    "P1": {"stock_on_hand": 10.0, "sales_rate": 2.0, "days_remaining": 5.0, "at_risk": true, "incomplete": false},
+    "P2": {"stock_on_hand": 20.0, "sales_rate": 1.0, "days_remaining": 20.0, "at_risk": false, "incomplete": false},
+    "P3": {"stock_on_hand": 15.0, "sales_rate": 3.0, "days_remaining": 5.0, "at_risk": true, "incomplete": false},
+    "P4": {"stock_on_hand": 5.0, "sales_rate": null, "days_remaining": null, "at_risk": false, "incomplete": true},
+    "P5": {"stock_on_hand": 50.0, "sales_rate": 0.0, "days_remaining": null, "at_risk": false, "incomplete": true}
+  },
+  "fixture_d_diff": {
+    "newly_at_risk": ["P2"],
+    "cleared_risk": ["P1"],
+    "still_at_risk": ["P3"]
+  }
+}

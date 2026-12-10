@@ -410,6 +410,12 @@
     loadRecentFiles();
     loadRecipes();
     updateMlFieldsVisibility();
-    loadJobsList();
+    loadJobsList().then(function () {
+        var params = new URLSearchParams(window.location.search);
+        var deepJobId = params.get("job_id");
+        if (deepJobId) {
+            showJobDetail(deepJobId);
+        }
+    });
     syncJobsMlflowLink();
 })();

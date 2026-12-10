@@ -285,6 +285,23 @@ async def atlas_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/shift", response_class=HTMLResponse)
+@router.head("/shift")
+async def shift_page(request: Request, db: Session = Depends(get_db)):
+    """Shift — guided stockout workflows over DataKru tools."""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+
+    return templates.TemplateResponse(
+        "tools/shift.html",
+        {"request": request, "user": user_or_redirect, "title": "Shift"},
+    )
+
+
 @router.get("/mlflow")
 async def mlflow_ui_redirect():
     """Same MLflow experiments view as the Tracking UI (local default)."""
