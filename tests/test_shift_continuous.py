@@ -1,0 +1,248 @@
+"""Continuous Shift pilot — agent activation, schedule claim, recovery."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+_TEST_DB = REPO_ROOT / "tests" / "_shift_continuous.sqlite"
+os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
+os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
+if _TEST_DB.exists():
+    _TEST_DB.unlink()
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.database import Base, SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.services.auth import create_access_token, get_password_hash  # noqa: E402
+from app.services.shift.scheduler import claim_due_workflows, execute_scheduled_workflow, poll_once  # noqa: E402
+from app.services.shift import tools as shift_tools  # noqa: E402
+
+FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "shift"
+GOAL = (
+    "Every morning at 9, use my sales and inventory data to tell me which products "
+    "could run out in the next seven days. Show me why and tell me if the data is late."
+)
+
+
+def _user() -> User:
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        existing = db.query(User).filter(User.username == "shift_cont").first()
+        if existing:
+            db.expunge(existing)
+            return existing
+        user = User(
+            username="shift_cont",
+            email="shift_cont@example.com",
+            hashed_password=get_password_hash("testpass"),
+            full_name="Shift Cont",
+            is_active=True,
+            is_admin=False,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        db.expunge(user)
+        return user
+    finally:
+        db.close()
+
+
+def _cookies(user: User) -> dict:
+    return {"session_token": create_access_token(data={"sub": user.username})}
+
+
+def _copy(user_id: int, fixture: str, prefix: str) -> tuple[str, str]:
+    upload = REPO_ROOT / "uploads" / f"user_{user_id}"
+    upload.mkdir(parents=True, exist_ok=True)
+    src = FIXTURE_DIR / f"fixture_{fixture.lower()}"
+    sales = upload / f"{prefix}_sales.csv"
+    inv = upload / f"{prefix}_inventory.csv"
+    shutil.copy2(src / "sales.csv", sales)
+    shutil.copy2(src / "inventory.csv", inv)
+    return (
+        str(sales.relative_to(REPO_ROOT)).replace("\\", "/"),
+        str(inv.relative_to(REPO_ROOT)).replace("\\", "/"),
+    )
+
+
+class ShiftContinuousTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.chdir(REPO_ROOT)
+        cls.user = _user()
+        cls.cookies = _cookies(cls.user)
+        cls.client = TestClient(app)
+
+    def test_interpret_morning_instruction(self):
+        resp = self.client.post(
+            "/api/shift/agent/interpret",
+            json={
+                "instruction": GOAL,
+                "sales_path": "uploads/user_1/x.csv",
+                "inventory_path": "uploads/user_1/y.csv",
+            },
+            cookies=self.cookies,
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertTrue(body["supported"])
+        self.assertEqual(body["schedule"]["hour"], 9)
+        self.assertEqual(body["schedule"]["risk_days"], 7)
+
+    def test_activate_runs_tools_and_schedules(self):
+        sales, inv = _copy(self.user.id, "A", "cont_act")
+        resp = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "timezone": "Asia/Kolkata",
+                "schedule_type": "interval",
+                "interval_seconds": 15,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["status"], "active")
+        tools = [t["tool"] for t in body["tool_calls"]]
+        self.assertIn("interpret_instruction", tools)
+        self.assertIn("inspect_schema", tools)
+        self.assertIn("propose_mappings", tools)
+        self.assertIn("confirm_mappings", tools)
+        self.assertIn("run_quality_checks", tools)
+        self.assertIn("build_and_run_stockout", tools)
+        self.assertTrue(body["activation"]["enabled"])
+        self.assertIn("shift_inbox", body["activation"]["inbox_rel"])
+        brief = body["brief"]
+        at_risk = [r["product_id"] for r in brief["rows"] if r.get("at_risk")]
+        self.assertEqual(at_risk, ["P1", "P3"])
+
+    def test_scheduler_blocks_missing_inbox_and_recovers(self):
+        sales, inv = _copy(self.user.id, "A", "cont_sched")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "interval_seconds": 10,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+        verified = act["brief"]["run_id"]
+
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["last_slot_id"] = None
+            schedule["claim_status"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            db.refresh(wf)
+
+            claimed = claim_due_workflows(db)
+            self.assertTrue(any(w.workflow_id == wid for w, _ in claimed))
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("Inbox missing", result["blocked"])
+            brief = shift_tools.get_brief(db, self.user.id, wf)
+            self.assertEqual(brief["run_id"], verified)
+            self.assertTrue(brief["stale"] or brief["as_of_date"] == "2026-03-07")
+
+            # Deliver day-2 fixtures into inbox and recover
+            inbox = Path(shift_tools.ensure_workflow_inbox(self.user.id, wid)["inbox_abs"])
+            shutil.copy2(FIXTURE_DIR / "fixture_d" / "sales.csv", inbox / "sales.csv")
+            shutil.copy2(FIXTURE_DIR / "fixture_d" / "inventory.csv", inbox / "inventory.csv")
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            schedule = dict((wf.rules or {}).get("schedule") or {})
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_slot_id"] = None
+            rules = dict(wf.rules or {})
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claimed = claim_due_workflows(db)
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            result2 = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(result2["status"], "succeeded", result2)
+            brief2 = shift_tools.get_brief(db, self.user.id, wf)
+            self.assertEqual(brief2["as_of_date"], "2026-03-08")
+            self.assertEqual(brief2["diff"]["newly_at_risk"], ["P2"])
+            self.assertEqual(brief2["diff"]["cleared_risk"], ["P1"])
+
+            # Duplicate publish for same slot is skipped
+            slot = result2["slot_id"]
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            schedule = dict((wf.rules or {}).get("schedule") or {})
+            schedule["next_run_at"] = slot
+            schedule["claimed_slot_id"] = slot
+            schedule["claim_status"] = "published"
+            schedule["last_slot_id"] = slot
+            rules = dict(wf.rules or {})
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            dup = execute_scheduled_workflow(db, wf, schedule)
+            self.assertEqual(dup["status"], "skipped_duplicate")
+        finally:
+            db.close()
+
+    def test_previous_run_brief_stays_visible_api(self):
+        sales, inv = _copy(self.user.id, "A", "cont_prev")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "run_now": True,
+                "run_async": False,
+                "interval_seconds": 30,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+        run_id = act["brief"]["run_id"]
+        brief = self.client.get(
+            f"/api/shift/workflows/{wid}/brief?run_id={run_id}",
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(brief["run_id"], run_id)
+        self.assertFalse(brief["stale"])
+        self.assertTrue(brief["rows"])
+        evidence = self.client.get(
+            f"/api/shift/workflows/{wid}/evidence?run_id={run_id}",
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(evidence["run_id"], run_id)
+        self.assertTrue(evidence.get("sales_path"))
+        self.assertTrue(evidence.get("inventory_path"))
+
+
+if __name__ == "__main__":
+    unittest.main()

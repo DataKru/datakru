@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
@@ -13,6 +14,7 @@ from app.models.user import User
 from app.routers.auth import get_current_user_from_cookie
 from app.schemas.job import JobResponse
 from app.schemas.shift import (
+    AgentActivateRequest,
     BriefResponse,
     EvidenceResponse,
     MappingConfirm,
@@ -23,6 +25,7 @@ from app.schemas.shift import (
     ResumeResponse,
     RunRequest,
     SampleLoadResponse,
+    ScheduleUpdateRequest,
     SchemaInspectResponse,
     ShiftRunResponse,
     ShiftWorkflowResponse,
@@ -31,7 +34,9 @@ from app.schemas.shift import (
 )
 from app.services.job_service import JobService
 from app.services.shift import tools as shift_tools
+from app.services.shift.agent import activate_continuous_workflow, interpret_instruction, set_schedule_paused
 from app.services.shift.planner import interpret_goal
+from app.services.shift.scheduler import poll_once
 from app.utils.user_paths import UserPathError
 
 router = APIRouter()
@@ -87,6 +92,156 @@ async def plan_goal(
 ):
     _require_user(current_user)
     return interpret_goal(body.goal)
+
+
+@router.post("/agent/interpret")
+async def agent_interpret(
+    body: AgentActivateRequest,
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    _require_user(current_user)
+    return interpret_instruction(body.instruction)
+
+
+@router.post("/agent/activate")
+async def agent_activate(
+    body: AgentActivateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    from app.utils.fair_use import FairUseViolation, check_job_create_allowed
+
+    try:
+        check_job_create_allowed(db, user.id)
+    except FairUseViolation as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    try:
+        result = activate_continuous_workflow(
+            db,
+            user.id,
+            instruction=body.instruction,
+            sales_path=body.sales_path,
+            inventory_path=body.inventory_path,
+            timezone_name=body.timezone,
+            schedule_type="interval" if body.schedule_type == "interval" else "cron_daily",
+            interval_seconds=body.interval_seconds,
+            hour=body.hour,
+            minute=body.minute,
+            mapping_overrides=body.mapping,
+            run_now=body.run_now,
+            run_async=body.run_async,
+        )
+    except UserPathError as exc:
+        raise _http_from_path_error(exc) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    wf = result.get("workflow")
+    payload = {
+        "workflow_id": result.get("workflow_id"),
+        "status": result.get("status"),
+        "decisions_needed": result.get("decisions_needed") or [],
+        "tool_calls": result.get("tool_calls") or [],
+        "timeline": result.get("timeline") or [],
+        "activation": result.get("activation"),
+        "inbox": result.get("inbox"),
+        "workflow": _workflow_response(db, wf) if wf is not None else None,
+        "brief": result.get("brief"),
+        "run": ShiftRunResponse.model_validate(result["run"]).model_dump() if result.get("run") is not None else None,
+    }
+    return payload
+
+
+@router.post("/workflows/{workflow_id}/schedule")
+async def update_schedule(
+    workflow_id: str,
+    body: ScheduleUpdateRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    rules = dict(wf.rules or {})
+    schedule = dict(rules.get("schedule") or {})
+    if body.paused is not None:
+        wf = set_schedule_paused(db, wf, body.paused)
+        rules = dict(wf.rules or {})
+        schedule = dict(rules.get("schedule") or {})
+    if body.enabled is not None:
+        schedule["enabled"] = body.enabled
+        schedule["paused"] = not body.enabled
+    if body.interval_seconds is not None:
+        schedule["interval_seconds"] = body.interval_seconds
+    if body.hour is not None:
+        schedule["hour"] = body.hour
+    if body.minute is not None:
+        schedule["minute"] = body.minute
+    if body.timezone is not None:
+        schedule["timezone"] = body.timezone
+    rules["schedule"] = schedule
+    wf.rules = rules
+    db.commit()
+    db.refresh(wf)
+
+    run_payload = None
+    if body.run_now:
+        from app.utils.fair_use import FairUseViolation, check_job_create_allowed
+
+        try:
+            check_job_create_allowed(db, user.id)
+        except FairUseViolation as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        try:
+            run, _job = shift_tools.build_and_run_stockout(
+                db,
+                user.id,
+                wf,
+                background_tasks=background_tasks,
+                run_async=body.run_async,
+                triggered_by="shift_run_now",
+            )
+            run_payload = ShiftRunResponse.model_validate(run).model_dump()
+        except (UserPathError, ValueError) as exc:
+            if isinstance(exc, UserPathError):
+                raise _http_from_path_error(exc) from exc
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"workflow": _workflow_response(db, wf), "schedule": schedule, "run": run_payload}
+
+
+@router.get("/workflows/{workflow_id}/timeline")
+async def get_timeline(
+    workflow_id: str,
+    run_id: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    brief = shift_tools.get_brief(db, user.id, wf, run_id=run_id)
+    return {
+        "workflow_id": workflow_id,
+        "run_id": brief.get("run_id"),
+        "timeline": brief.get("timeline") or (wf.rules or {}).get("last_schedule_timeline") or [],
+        "tool_calls": brief.get("tool_calls") or ((wf.rules or {}).get("agent") or {}).get("tool_calls") or [],
+        "schedule": (wf.rules or {}).get("schedule"),
+    }
+
+
+@router.post("/scheduler/tick")
+async def scheduler_tick(
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Manual/demo tick for the persistent Shift scheduler (also runs in-process)."""
+    user = _require_user(current_user)
+    if not getattr(user, "is_admin", False) and os.getenv("SHIFT_ALLOW_TICK", "1") != "1":
+        raise HTTPException(status_code=403, detail="Scheduler tick not allowed")
+    return poll_once()
 
 
 @router.get("/datasets")

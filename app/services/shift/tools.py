@@ -89,6 +89,114 @@ def list_datasets(user_id: int) -> List[Dict[str, Any]]:
     return files
 
 
+def ensure_workflow_inbox(user_id: int, workflow_id: str) -> Dict[str, str]:
+    """Approved continuous input path: uploads/user_{id}/shift_inbox/{workflow_id}/."""
+    inbox_abs = os.path.join(ensure_user_upload_dir(user_id), "shift_inbox", workflow_id)
+    os.makedirs(inbox_abs, exist_ok=True)
+    readme = os.path.join(inbox_abs, "README.txt")
+    if not os.path.isfile(readme):
+        with open(readme, "w", encoding="utf-8") as fh:
+            fh.write(
+                "Drop sales.csv and inventory.csv here for the next scheduled Shift run.\n"
+                "Optional dated names: sales_YYYY-MM-DD.csv, inventory_YYYY-MM-DD.csv.\n"
+            )
+    return {"inbox_abs": inbox_abs, "inbox_rel": relative_to_cwd(inbox_abs)}
+
+
+def discover_inbox_inputs(
+    user_id: int,
+    workflow_id: str,
+    schedule: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Find fresh sales/inventory in the workflow inbox.
+
+    Prefer dated files newest-first, else sales.csv / inventory.csv.
+    If nothing new is present, reuse the last verified workflow paths when they still exist.
+    """
+    schedule = schedule or {}
+    inbox = ensure_workflow_inbox(user_id, workflow_id)
+    inbox_abs = inbox["inbox_abs"]
+    sales_name = schedule.get("sales_filename") or "sales.csv"
+    inv_name = schedule.get("inventory_filename") or "inventory.csv"
+
+    def _pick(prefix: str, exact: str) -> Optional[str]:
+        exact_path = os.path.join(inbox_abs, exact)
+        dated = []
+        for name in os.listdir(inbox_abs):
+            lower = name.lower()
+            if not lower.endswith(".csv"):
+                continue
+            if lower.startswith(prefix) and name != exact:
+                dated.append(name)
+        dated.sort(reverse=True)
+        if dated:
+            return os.path.join(inbox_abs, dated[0])
+        if os.path.isfile(exact_path):
+            return exact_path
+        return None
+
+    sales_abs = _pick("sales", sales_name)
+    inv_abs = _pick("inventory", inv_name)
+    consumed: List[str] = []
+    if sales_abs:
+        consumed.append(os.path.basename(sales_abs))
+    if inv_abs:
+        consumed.append(os.path.basename(inv_abs))
+
+    if not sales_abs or not inv_abs:
+        # Fall back to last known paths only when both inbox files are missing.
+        missing = []
+        if not sales_abs:
+            missing.append("sales")
+        if not inv_abs:
+            missing.append("inventory")
+        if schedule.get("require_fresh_inbox"):
+            return {
+                "blocked": (
+                    f"Inbox missing {', '.join(missing)} for workflow {workflow_id}. "
+                    f"Drop files into {inbox['inbox_rel']}."
+                ),
+                "inbox_rel": inbox["inbox_rel"],
+            }
+        # Soft mode: reuse prior paths if present
+        return {
+            "sales_path": None,
+            "inventory_path": None,
+            "blocked": (
+                f"No fresh {'/'.join(missing)} in {inbox['inbox_rel']}. "
+                "Last verified brief is preserved until valid files arrive."
+            ),
+            "inbox_rel": inbox["inbox_rel"],
+            "message": "Waiting for inbox files",
+        }
+
+    return {
+        "sales_path": relative_to_cwd(sales_abs),
+        "inventory_path": relative_to_cwd(inv_abs),
+        "blocked": None,
+        "inbox_rel": inbox["inbox_rel"],
+        "consumed": consumed,
+        "message": f"Using inbox files {', '.join(consumed)}",
+    }
+
+
+def mark_inbox_consumed(user_id: int, workflow_id: str, filenames: List[str]) -> None:
+    inbox = ensure_workflow_inbox(user_id, workflow_id)
+    processed = os.path.join(inbox["inbox_abs"], "processed")
+    os.makedirs(processed, exist_ok=True)
+    for name in filenames:
+        src = os.path.join(inbox["inbox_abs"], name)
+        if not os.path.isfile(src):
+            continue
+        dest = os.path.join(processed, f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{name}")
+        try:
+            shutil.move(src, dest)
+        except Exception:
+            logger = __import__("logging").getLogger(__name__)
+            logger.debug("Could not move consumed inbox file %s", src, exc_info=True)
+
+
 def inspect_schema(user_id: int, file_path: str, *, sample_rows: int = 5) -> Dict[str, Any]:
     abs_path = resolve_user_upload(user_id, file_path)
     df, _ = _load_dataframe(abs_path)
@@ -738,12 +846,17 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
     elif workflow.last_verified_run_id:
         run = get_run_for_user(db, workflow.last_verified_run_id, user_id)
 
+    explicit_run = bool(run_id)
     stale = workflow.status == "stale"
     if run and run.job_id:
         sync_run_from_job(db, run, workflow)
         db.refresh(run)
         db.refresh(workflow)
         stale = workflow.status == "stale"
+    # Opening a specific succeeded historical run should keep that brief visible
+    # without the workflow-level stale banner hiding yesterday's evidence.
+    if explicit_run and run and run.status == "succeeded":
+        stale = False
 
     if not run:
         return {
@@ -818,6 +931,11 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
         "error_message": run.error_message if run.status == "failed" else None,
         "recovery_action": recovery,
         "evidence": display_run.evidence or run.evidence,
+        "timeline": ((display_run.evidence or {}) or {}).get("timeline")
+        or ((workflow.rules or {}).get("last_schedule_timeline"))
+        or ((workflow.rules or {}).get("agent") or {}).get("timeline"),
+        "tool_calls": ((display_run.evidence or {}) or {}).get("tool_calls")
+        or ((workflow.rules or {}).get("agent") or {}).get("tool_calls"),
     }
 
 

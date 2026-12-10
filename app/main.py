@@ -94,7 +94,21 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("Database create_all on startup failed: %s", exc)
 
+    try:
+        from app.services.shift.scheduler import start_shift_scheduler
+
+        start_shift_scheduler()
+    except Exception as exc:
+        logger.warning("Shift scheduler failed to start: %s", exc)
+
     yield
+
+    try:
+        from app.services.shift.scheduler import stop_shift_scheduler
+
+        stop_shift_scheduler()
+    except Exception:
+        pass
 
 
 app = FastAPI(

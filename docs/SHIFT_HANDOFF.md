@@ -57,9 +57,12 @@ Tables are also created via `Base.metadata.create_all` on app startup (model imp
 
 ## Launch branch
 
-- Branch: `feat/shift-stockout-launch` (tip includes mixed-date inventory fix + attempted/verified as-of)
+- **Fallback (locked):** tag `shift-stockout-fallback` → commit `d927aff` on `feat/shift-stockout-launch`
+  - Redeploy: `git checkout shift-stockout-fallback &&` restart uvicorn `app.main:app`
+- **Continuous candidate:** `feat/shift-continuous-pilot` (agent activation + inbox schedule poller)
 - Local preview: `http://127.0.0.1:8000/tools/shift`
 - Demo login: `shift_demo` / `shift123`
+- Unattended input path: `uploads/user_{id}/shift_inbox/{workflow_id}/sales.csv` + `inventory.csv`
 
 ## Tests run
 

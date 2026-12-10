@@ -135,6 +135,38 @@ class BriefResponse(BaseModel):
     error_message: Optional[str] = None
     recovery_action: Optional[str] = None
     evidence: Optional[Dict[str, Any]] = None
+    timeline: Optional[List[Dict[str, Any]]] = None
+    tool_calls: Optional[List[Dict[str, Any]]] = None
+
+
+class AgentActivateRequest(BaseModel):
+    instruction: str = Field(
+        default=(
+            "Every morning at 9, use my sales and inventory data to tell me which products "
+            "could run out in the next seven days. Show me why and tell me if the data is late."
+        )
+    )
+    sales_path: str
+    inventory_path: str
+    timezone: str = "Asia/Kolkata"
+    schedule_type: Literal["interval", "cron_daily"] = "interval"
+    interval_seconds: int = Field(30, ge=5, le=86400)
+    hour: Optional[int] = Field(None, ge=0, le=23)
+    minute: Optional[int] = Field(None, ge=0, le=59)
+    mapping: Optional[Dict[str, Dict[str, str]]] = None
+    run_now: bool = True
+    run_async: bool = False
+
+
+class ScheduleUpdateRequest(BaseModel):
+    paused: Optional[bool] = None
+    enabled: Optional[bool] = None
+    interval_seconds: Optional[int] = Field(None, ge=5, le=86400)
+    hour: Optional[int] = Field(None, ge=0, le=23)
+    minute: Optional[int] = Field(None, ge=0, le=59)
+    timezone: Optional[str] = None
+    run_now: bool = False
+    run_async: bool = False
 
 
 class ShiftRunResponse(BaseModel):

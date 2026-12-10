@@ -49,12 +49,39 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
   .shift-recent-item:last-child { border-bottom: 0; }
   .shift-meta { font-size: 0.8rem; color: var(--dk-fg-muted, #6b7280); }
   details.shift-raw summary { cursor: pointer; font-size: 0.85rem; }
+  .shift-timeline-step {
+    display: grid; grid-template-columns: 1.2rem 1fr; gap: 0.55rem;
+    padding: 0.35rem 0; border-bottom: 1px solid var(--dk-ash-soft, #e5e7eb);
+    font-size: 0.86rem;
+  }
+  .shift-timeline-step:last-child { border-bottom: 0; }
+  .shift-dot {
+    width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-top: 0.35rem;
+    background: #d1d5db;
+  }
+  .shift-dot.running { background: #2563eb; }
+  .shift-dot.completed { background: #15803d; }
+  .shift-dot.blocked, .shift-dot.failed { background: #b42318; }
+  .shift-dot.waiting { background: #d1d5db; }
+  .shift-chart-bars { display: flex; align-items: flex-end; gap: 0.45rem; height: 140px; }
+  .shift-chart-col { flex: 1; text-align: center; min-width: 2rem; }
+  .shift-chart-bar {
+    margin: 0 auto 0.25rem; width: 70%; border-radius: 3px 3px 0 0;
+    background: #4b5563; position: relative;
+  }
+  .shift-chart-bar.at-risk { background: #b42318; }
+  .shift-chart-bar.cleared { background: #15803d; }
+  .shift-chart-threshold {
+    border-top: 1px dashed #b54708; color: #b54708; font-size: 0.72rem;
+    margin-bottom: 0.35rem;
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="alert alert-light border small mb-4">
-  <strong>Flow:</strong> upload or try samples → confirm mappings → run → inspect the brief → reopen tomorrow and refresh with new data.
+  <strong>Continuous pilot:</strong> give one morning instruction → activate sources, rules, and schedule → Shift keeps running with the browser closed via the inbox drop path.
+  Fallback (no schedule): upload or try samples → confirm mappings → run → refresh tomorrow.
 </div>
 
 <div id="shift-alert"></div>
@@ -78,7 +105,7 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
   <div class="card-body">
     <h5 class="card-title">1. Goal and datasets</h5>
     <label class="form-label" for="shift-goal">What do you want Shift to do?</label>
-    <textarea id="shift-goal" class="form-control mb-3" rows="3">Use my sales and inventory files to show which products could run out in the next seven days. Tell me why each product is at risk.</textarea>
+    <textarea id="shift-goal" class="form-control mb-3" rows="3">Every morning at 9, use my sales and inventory data to tell me which products could run out in the next seven days. Show me why and tell me if the data is late.</textarea>
     <div class="row g-3 mb-2">
       <div class="col-md-6">
         <label class="form-label" for="shift-sales">Sales file</label>
@@ -97,9 +124,38 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
         </div>
       </div>
     </div>
+    <div class="row g-3 mb-2">
+      <div class="col-md-4">
+        <label class="form-label" for="shift-tz">Timezone</label>
+        <input id="shift-tz" class="form-control" value="Asia/Kolkata">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-interval">Demo interval (seconds)</label>
+        <input type="number" id="shift-interval" class="form-control" value="20" min="5" max="86400">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-schedule-hour">Daily hour (when not using interval)</label>
+        <input type="number" id="shift-schedule-hour" class="form-control" value="9" min="0" max="23">
+      </div>
+    </div>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <button type="button" class="btn btn-outline-secondary" id="shift-use-samples"><i class="fas fa-flask me-1"></i>Use sample CSVs</button>
-      <button type="button" class="btn btn-primary" id="shift-start"><i class="fas fa-play me-1"></i>Start</button>
+      <button type="button" class="btn btn-outline-primary" id="shift-start"><i class="fas fa-play me-1"></i>Guided start</button>
+      <button type="button" class="btn btn-primary" id="shift-activate"><i class="fas fa-bolt me-1"></i>Activate continuous workflow</button>
+    </div>
+    <p class="shift-meta mt-2 mb-0">Activation confirms sources, rules, schedule, and timezone in one step. Fresh files go to the workflow inbox for unattended runs.</p>
+  </div>
+</section>
+
+<section id="shift-step-agent" class="shift-step tool-card card mb-4">
+  <div class="card-body">
+    <h5 class="card-title">Agent activity</h5>
+    <div id="shift-tool-calls" class="shift-quality-summary mb-3"></div>
+    <div id="shift-schedule-panel" class="shift-meta mb-3"></div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause schedule</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume schedule</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="shift-run-now">Run now</button>
     </div>
   </div>
 </section>
@@ -154,7 +210,9 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
       <p id="shift-job-status" class="shift-meta mb-0"></p>
     </div>
     <div id="shift-stale" class="alert alert-warning shift-stale-banner d-none"></div>
+    <div id="shift-timeline" class="shift-quality-summary mb-3"></div>
     <div id="shift-diff" class="mb-3"></div>
+    <div id="shift-chart" class="mb-3" style="min-height: 180px;"></div>
     <div class="table-responsive">
       <table class="table table-sm shift-brief-table">
         <thead>

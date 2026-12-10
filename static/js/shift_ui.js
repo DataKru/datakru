@@ -383,7 +383,120 @@
     }
     text($("shift-job-status"), meta.join(" · ") + (brief.job_id ? " · job " + brief.job_id : ""));
 
+    renderTimeline(brief.timeline || []);
+    renderChart(brief);
     renderEvidence(brief);
+  }
+
+  function renderTimeline(timeline) {
+    var box = $("shift-timeline");
+    if (!box) return;
+    clearChildren(box);
+    box.appendChild(el("strong", { text: "Run timeline" }));
+    if (!timeline || !timeline.length) {
+      box.appendChild(el("div", { className: "shift-meta mt-1", text: "No timeline events for this run yet." }));
+      return;
+    }
+    timeline.forEach(function (step) {
+      var row = el("div", { className: "shift-timeline-step" });
+      row.appendChild(el("div", { className: "shift-dot " + (step.status || "waiting") }));
+      var body = el("div");
+      body.appendChild(el("div", { text: (step.label || step.id || "step") + " · " + (step.status || "waiting") }));
+      if (step.detail) body.appendChild(el("div", { className: "shift-meta", text: step.detail }));
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+  }
+
+  function renderChart(brief) {
+    var box = $("shift-chart");
+    if (!box) return;
+    clearChildren(box);
+    var rows = (brief.rows || []).filter(function (r) {
+      return r.days_remaining != null;
+    });
+    if (!rows.length) {
+      box.appendChild(el("div", { className: "shift-meta", text: "No days-of-cover values to chart." }));
+      return;
+    }
+    var threshold = brief.risk_days || 7;
+    var maxDays = Math.max(threshold, ...rows.map(function (r) { return Number(r.days_remaining) || 0; }));
+    box.appendChild(el("div", { className: "fw-semibold mb-1", text: "Days of stock remaining" }));
+    box.appendChild(
+      el("div", {
+        className: "shift-chart-threshold",
+        text: "Seven-day threshold at " + threshold + " days",
+      })
+    );
+    var newly = {};
+    var cleared = {};
+    ((brief.diff && brief.diff.newly_at_risk) || []).forEach(function (p) { newly[p] = true; });
+    ((brief.diff && brief.diff.cleared_risk) || []).forEach(function (p) { cleared[p] = true; });
+    var bars = el("div", { className: "shift-chart-bars" });
+    rows.slice(0, 8).forEach(function (r) {
+      var col = el("div", { className: "shift-chart-col" });
+      var h = Math.max(4, Math.round((Number(r.days_remaining) / maxDays) * 120));
+      var barClass = "shift-chart-bar";
+      if (r.at_risk || newly[r.product_id]) barClass += " at-risk";
+      if (cleared[r.product_id]) barClass += " cleared";
+      var bar = el("div", { className: barClass });
+      bar.style.height = h + "px";
+      col.appendChild(bar);
+      col.appendChild(el("div", { className: "shift-meta", text: r.product_id }));
+      col.appendChild(el("div", { className: "shift-meta", text: String(r.days_remaining) }));
+      bars.appendChild(col);
+    });
+    box.appendChild(bars);
+  }
+
+  function renderToolCalls(toolCalls) {
+    var box = $("shift-tool-calls");
+    if (!box) return;
+    clearChildren(box);
+    box.appendChild(el("strong", { text: "Tool calls" }));
+    if (!toolCalls || !toolCalls.length) {
+      box.appendChild(el("div", { className: "shift-meta mt-1", text: "No tool calls recorded yet." }));
+      return;
+    }
+    toolCalls.forEach(function (call) {
+      var row = el("div", { className: "shift-timeline-step" });
+      row.appendChild(el("div", { className: "shift-dot " + (call.status || "completed") }));
+      var body = el("div");
+      body.appendChild(el("div", { text: (call.tool || "tool") + " · " + (call.status || "") }));
+      if (call.explanation) body.appendChild(el("div", { className: "shift-meta", text: call.explanation }));
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+  }
+
+  function renderSchedule(schedule, inbox) {
+    var box = $("shift-schedule-panel");
+    if (!box) return;
+    clearChildren(box);
+    if (!schedule) {
+      box.appendChild(el("div", { text: "No continuous schedule on this workflow yet." }));
+      return;
+    }
+    box.appendChild(
+      el("div", {
+        text:
+          (schedule.enabled && !schedule.paused ? "Schedule active" : "Schedule paused") +
+          " · " +
+          (schedule.schedule_type || "interval") +
+          " · tz " +
+          (schedule.timezone || "—"),
+      })
+    );
+    if (schedule.interval_seconds) {
+      box.appendChild(el("div", { text: "Interval: " + schedule.interval_seconds + "s (demo)" }));
+    }
+    if (schedule.next_run_at) box.appendChild(el("div", { text: "Next run: " + schedule.next_run_at }));
+    if (schedule.last_error) box.appendChild(el("div", { text: "Last block: " + schedule.last_error }));
+    if (inbox && inbox.inbox_rel) {
+      box.appendChild(el("div", { text: "Inbox: " + inbox.inbox_rel + " (drop sales.csv + inventory.csv)" }));
+    } else if (schedule.inbox_rel) {
+      box.appendChild(el("div", { text: "Inbox: " + schedule.inbox_rel }));
+    }
   }
 
   function renderEvidence(brief) {
@@ -482,7 +595,7 @@
           encodeURIComponent(brief.run_id || runId)
       );
       brief.evidence = evidence;
-      showStep("brief");
+      showStep("shift-step-brief");
       renderBrief(brief);
       await loadRunHistory(brief.run_id || runId);
     } finally {
@@ -574,6 +687,13 @@
       $("shift-rerun-asof").value = "";
 
       var step = opts.forceMap ? "map" : wf.ui_step || "goal";
+      if (wf.rules && wf.rules.agent) {
+        renderToolCalls(wf.rules.agent.tool_calls || []);
+      }
+      if (wf.rules && wf.rules.schedule) {
+        renderSchedule(wf.rules.schedule);
+        $("shift-step-agent").classList.add("is-active");
+      }
       if (resume.brief && !opts.forceMap) {
         var brief = resume.brief;
         brief.evidence = resume.evidence || brief.evidence || {};
@@ -778,6 +898,99 @@
         showAlert(err.message, "danger");
       });
   });
+
+  async function activateContinuous() {
+    if (state.busy) return;
+    var sales = $("shift-sales").value;
+    var inv = $("shift-inventory").value;
+    if (!sales || !inv) {
+      showAlert("Select or upload sales and inventory files first (or use sample CSVs).", "warning");
+      return;
+    }
+    setBusy(true, "Activating continuous workflow…", "Agent calling DataKru tools");
+    try {
+      var result = await api("/api/shift/agent/activate", {
+        method: "POST",
+        body: JSON.stringify({
+          instruction: $("shift-goal").value.trim(),
+          sales_path: sales,
+          inventory_path: inv,
+          timezone: ($("shift-tz") && $("shift-tz").value) || "Asia/Kolkata",
+          schedule_type: "interval",
+          interval_seconds: Number(($("shift-interval") && $("shift-interval").value) || 20),
+          hour: Number(($("shift-schedule-hour") && $("shift-schedule-hour").value) || 9),
+          minute: 0,
+          run_now: true,
+          run_async: false,
+        }),
+      });
+      state.workflowId = result.workflow_id;
+      history.replaceState({}, "", "/tools/shift?workflow_id=" + encodeURIComponent(result.workflow_id));
+      renderToolCalls(result.tool_calls || []);
+      renderTimeline(result.timeline || []);
+      renderSchedule(result.activation, result.inbox);
+      showStep("shift-step-agent");
+      $("shift-step-agent").classList.add("is-active");
+      if (result.brief) {
+        renderBrief(result.brief);
+        showStep("shift-step-brief");
+        $("shift-step-agent").classList.add("is-active");
+        await loadRunHistory(result.brief.run_id);
+      } else if (result.status === "needs_decisions") {
+        showAlert("Shift needs a few decisions before activation can finish.", "warning");
+        await openWorkflow(result.workflow_id, { forceMap: true });
+      } else if (result.status === "blocked_quality") {
+        showAlert("Inputs blocked quality/coverage checks. Last setup saved; fix files then Run now.", "warning");
+        showStep("shift-step-brief");
+        $("shift-step-agent").classList.add("is-active");
+      } else {
+        showAlert("Continuous workflow activated.", "success");
+      }
+      loadRecent();
+    } catch (err) {
+      showAlert(err.message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  $("shift-activate") &&
+    $("shift-activate").addEventListener("click", function () {
+      activateContinuous();
+    });
+
+  async function patchSchedule(payload) {
+    if (!state.workflowId) return;
+    var result = await api("/api/shift/workflows/" + state.workflowId + "/schedule", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    renderSchedule(result.schedule || (result.workflow && result.workflow.rules && result.workflow.rules.schedule));
+    if (payload.run_now) {
+      showStep("shift-step-brief");
+      await pollUntilDone();
+    }
+    return result;
+  }
+
+  $("shift-pause") &&
+    $("shift-pause").addEventListener("click", function () {
+      patchSchedule({ paused: true }).catch(function (err) {
+        showAlert(err.message, "danger");
+      });
+    });
+  $("shift-resume-sched") &&
+    $("shift-resume-sched").addEventListener("click", function () {
+      patchSchedule({ paused: false }).catch(function (err) {
+        showAlert(err.message, "danger");
+      });
+    });
+  $("shift-run-now") &&
+    $("shift-run-now").addEventListener("click", function () {
+      patchSchedule({ run_now: true, run_async: true }).catch(function (err) {
+        showAlert(err.message, "danger");
+      });
+    });
 
   wireUpload("shift-upload-sales-btn", "shift-upload-sales", "sales");
   wireUpload("shift-upload-inventory-btn", "shift-upload-inventory", "inventory");
