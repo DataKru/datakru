@@ -782,11 +782,13 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
         if verified and verified.brief_json:
             verified_as_of = (verified.brief_json or {}).get("as_of_date")
     failed_attempt = (workflow.rules or {}).get("last_failed_attempt") or {}
+    latest = latest_run_for_workflow(db, workflow)
     attempted_as_of = None
-    if run.status == "failed":
+    if stale or (latest and latest.status == "failed") or run.status == "failed":
         attempted_as_of = (
             failed_attempt.get("as_of_date")
-            or (run.evidence or {}).get("attempted_as_of_date")
+            or ((latest.evidence or {}).get("attempted_as_of_date") if latest else None)
+            or ((run.evidence or {}).get("attempted_as_of_date") if run.status == "failed" else None)
             or ((workflow.rules or {}).get("last_attempt") or {}).get("as_of_date")
         )
     bounds = lookback_bounds(as_of, workflow.lookback_days) if as_of else {}
