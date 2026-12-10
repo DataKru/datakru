@@ -30,6 +30,8 @@
 
 DataKru’s mission is to **democratize enterprise-grade data and AI capabilities**, enabling small and medium-sized enterprises to leverage big data, analytics, and artificial intelligence to grow their businesses **without requiring enterprise-scale engineering resources**.
 
+We believe access to powerful data infrastructure should not be limited by an organization’s size, budget, or technical resources. DataKru is building an accessible, scalable, community-driven open-source platform that bridges enterprise data capabilities and emerging businesses.
+
 ## Problems DataKru solves
 
 SMEs often face the same data problems as large enterprises — messy CSVs, unverified pipelines, no lineage, brittle spreadsheets, and AI experiments that never reach production — but without a platform team to buy and operate a full lakehouse stack.
