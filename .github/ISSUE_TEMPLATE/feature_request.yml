@@ -1,0 +1,58 @@
+name: Feature request
+description: Propose a new capability or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [docs/COMMUNITY_ROADMAP.md](https://github.com/DataKru/datakru/blob/main/docs/COMMUNITY_ROADMAP.md) and [docs/HONEST_POSITIONING.md](https://github.com/DataKru/datakru/blob/main/docs/HONEST_POSITIONING.md) before proposing work that may already be planned or intentionally deferred.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / opportunity
+      description: What user or operator problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the desired behavior. Distinguish must-have from nice-to-have.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds, existing tools, or competing approaches.
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Primary audience
+      options:
+        - SME / business analyst
+        - Data engineer
+        - ML / AI engineer
+        - Platform operator
+        - Documentation / DX
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Contribution interest
+      options:
+        - label: I am willing to help implement this
+        - label: I can help with design or documentation only
+        - label: Filing the idea only
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This is not a security report (those go through SECURITY.md)
+          required: true
+        - label: I understand roadmap items are not shipped features until marked done
+          required: true

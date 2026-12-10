@@ -1,0 +1,79 @@
+name: Bug report
+description: Report a reproducible problem in DataKru
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve DataKru. **Do not report security vulnerabilities here** — see [SECURITY.md](https://github.com/DataKru/datakru/blob/main/SECURITY.md).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Clear description of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps starting from a clean local or hosted session.
+      placeholder: |
+        1. Start the app with `python main.py`
+        2. Sign in / register
+        3. Open /tools/...
+        4. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include error messages or stack traces with secrets redacted.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DataKru version or commit
+      placeholder: main @ abc1234 or v1.05
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you run DataKru?
+      options:
+        - Local Python venv
+        - Docker / Docker Compose
+        - Kubernetes
+        - Hosted https://datakru.com
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version (if local)
+      placeholder: "3.11.x"
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: macOS 15 / Ubuntu 22.04 / Windows 11 WSL2
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues for duplicates
+          required: true
+        - label: I redacted secrets, tokens, and private infrastructure details
+          required: true
