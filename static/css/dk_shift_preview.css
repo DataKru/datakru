@@ -1,0 +1,177 @@
+/* Compact Shift brief preview — homepage hero + login aside */
+
+.dk-shift-preview {
+  border: 0.5px solid var(--dk-ash-soft);
+  border-radius: var(--dk-radius-lg);
+  background: var(--dk-bg-elevated);
+  padding: 0.85rem 1rem 1rem;
+  color: var(--dk-fg);
+  min-width: 0;
+}
+
+.dk-shift-preview-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.dk-shift-preview-tool {
+  font-family: var(--dk-font-display);
+  font-size: var(--dk-text-sm);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.dk-shift-preview-sample {
+  font-family: var(--dk-font-mono);
+  font-size: var(--dk-text-nano);
+  letter-spacing: var(--dk-tracking-overline);
+  text-transform: uppercase;
+  color: var(--dk-fg-subtle);
+  border: 0.5px solid var(--dk-border-strong);
+  border-radius: var(--dk-radius-sm);
+  padding: 0.2rem 0.45rem;
+  white-space: nowrap;
+}
+
+.dk-shift-preview-headline {
+  font-family: var(--dk-font-display);
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0 0 0.2rem;
+}
+
+.dk-shift-preview-lede {
+  font-size: var(--dk-text-sm);
+  color: var(--dk-fg-muted);
+  margin: 0 0 0.55rem;
+  line-height: 1.4;
+}
+
+.dk-shift-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  font-size: var(--dk-text-xs);
+  color: var(--dk-fg-muted);
+  margin-bottom: 0.55rem;
+}
+
+.dk-shift-preview-meta strong {
+  color: var(--dk-fg);
+  font-weight: 600;
+}
+
+.dk-shift-preview-change {
+  font-size: var(--dk-text-xs);
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--dk-radius-sm);
+  background: color-mix(in srgb, var(--dk-ash-soft) 70%, transparent);
+  margin-bottom: 0.65rem;
+  line-height: 1.35;
+}
+
+.dk-shift-preview-scale {
+  position: relative;
+  height: 0.95rem;
+  margin: 0 0 0.45rem 2.4rem;
+  font-size: 0.65rem;
+  color: var(--dk-fg-muted);
+}
+
+.dk-shift-preview-scale .risk {
+  position: absolute;
+  left: 40%;
+  transform: translateX(-50%);
+  color: var(--dk-accent);
+}
+
+.dk-shift-preview-row {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr 3.4rem;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.dk-shift-preview-track {
+  position: relative;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dk-ash-soft) 85%, transparent);
+  overflow: hidden;
+}
+
+.dk-shift-preview-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  left: 40%;
+  background: var(--dk-accent);
+  transform: translateX(-1px);
+}
+
+.dk-shift-preview-fill {
+  height: 100%;
+  border-radius: 999px;
+  min-width: 2px;
+  transform-origin: left center;
+  animation: dk-shift-bar 700ms var(--dk-ease) both;
+}
+
+.dk-shift-preview-fill.at-risk { background: #b42318; }
+.dk-shift-preview-fill.ok { background: #15803d; }
+.dk-shift-preview-fill.incomplete { background: #9ca3af; }
+
+:root[data-theme="dark"] .dk-shift-preview-fill.at-risk { background: #f97066; }
+:root[data-theme="dark"] .dk-shift-preview-fill.ok { background: #3ccb7f; }
+
+.dk-shift-preview-note {
+  margin: 0.55rem 0 0;
+  font-size: var(--dk-text-nano);
+  color: var(--dk-fg-subtle);
+  font-family: var(--dk-font-mono);
+  letter-spacing: 0.04em;
+}
+
+@keyframes dk-shift-bar {
+  from { transform: scaleX(0.08); opacity: 0.55; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+.dk-shift-preview--compact {
+  padding: 0.7rem 0.85rem 0.85rem;
+}
+
+.dk-shift-preview--compact .dk-shift-preview-headline {
+  font-size: 1.1rem;
+}
+
+.dk-shift-preview--compact .dk-shift-preview-lede {
+  font-size: var(--dk-text-xs);
+  margin-bottom: 0.4rem;
+}
+
+.dk-shift-preview--compact .dk-shift-preview-meta {
+  gap: 0.25rem 0.65rem;
+  margin-bottom: 0.4rem;
+}
+
+.dk-shift-preview--compact .dk-shift-preview-change {
+  margin-bottom: 0.5rem;
+  padding: 0.3rem 0.45rem;
+}
+
+.dk-shift-preview--compact .dk-shift-preview-scale {
+  margin-bottom: 0.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-shift-preview-fill { animation: none; }
+}

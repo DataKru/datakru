@@ -3,9 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem("dk-theme"); } catch (e) {}
+      if (stored === "light" || stored === "dark") {
+        document.documentElement.setAttribute("data-theme", stored);
+      }
+    })();
+  </script>
   <title>Sign in — DataKru</title>
   {% set seo_title = "Sign in — DataKru" %}
-  {% set seo_description = "Sign in to your DataKru workspace to upload files, run quality checks and use the tools." %}
+  {% set seo_description = "Sign in to your DataKru workspace to open Shift, upload files, and run the tools." %}
   {% set seo_canonical_path = "/auth/login" %}
   {% include "partials/dk_seo_meta.html" %}
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
@@ -13,9 +22,68 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
   <link rel="stylesheet" href="/static/brand/tokens.css">
-  <link rel="stylesheet" href="/static/css/dk_public.css">
+  <link rel="stylesheet" href="/static/css/dk_public.css?v={{ static_v('css/dk_public.css') }}">
+  <link rel="stylesheet" href="/static/css/dk_shift_preview.css?v={{ static_v('css/dk_shift_preview.css') }}">
+  <style>
+    .dk-auth-top {
+      position: absolute;
+      top: var(--dk-space-5);
+      right: var(--dk-space-5);
+      z-index: 2;
+    }
+    .dk-auth-body { position: relative; }
+    .dk-theme-toggle {
+      border: 0.5px solid var(--dk-border-strong);
+      background: var(--dk-bg-elevated);
+      color: var(--dk-fg);
+      border-radius: var(--dk-radius-pill);
+      padding: 6px 12px;
+      font-size: var(--dk-text-xs);
+      line-height: 1;
+      cursor: pointer;
+      font-family: var(--dk-font-body);
+    }
+    .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
+    .dk-auth-aside-line {
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      line-height: 1.5;
+      margin: 0 0 var(--dk-space-5);
+      max-width: 28rem;
+    }
+    .dk-auth-aside .dk-shift-preview {
+      width: 100%;
+    }
+    .dk-auth-shell {
+      background:
+        radial-gradient(720px 360px at 100% 0%, color-mix(in srgb, var(--dk-accent) 8%, transparent), transparent 55%),
+        transparent;
+    }
+    @media (max-width: 900px) {
+      .dk-auth-top {
+        top: var(--dk-space-3);
+        right: var(--dk-space-3);
+      }
+      .dk-auth-main {
+        padding-top: calc(var(--dk-space-8) + 1.25rem);
+        min-height: auto;
+      }
+      .dk-auth-aside {
+        padding-top: var(--dk-space-5);
+      }
+      .dk-auth-aside-line { margin-bottom: var(--dk-space-3); }
+      .dk-auth-main .dk-btn-ghost {
+        padding: 10px 14px;
+        margin-bottom: 0;
+      }
+      .dk-auth-main p[style] { margin-bottom: var(--dk-space-4) !important; }
+    }
+  </style>
 </head>
 <body class="dk-auth-body">
+  <div class="dk-auth-top">
+    <button type="button" class="dk-theme-toggle" data-theme-toggle aria-label="Toggle color theme">Dark</button>
+  </div>
   <div class="dk-auth-shell">
     <div class="dk-auth-main">
       <a href="/" class="dk-auth-brand">datakru<span>.</span></a>
@@ -54,25 +122,40 @@
       </div>
     </div>
 
-    <aside class="dk-auth-aside" aria-hidden="true">
-      <div class="dk-aside-overline">Why DataKru</div>
-      <p class="dk-aside-copy">Composable tools on one surface — ingest through explore — without the usual enterprise overhead.</p>
-      <div class="dk-aside-panel">
-        <svg viewBox="0 0 320 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="20" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-          <rect x="108" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-          <rect x="196" y="24" width="72" height="28" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-          <path d="M56 52 L56 80 M144 52 L144 80 M232 52 L232 80" stroke="var(--dk-fg)" stroke-width="1"/>
-          <path d="M56 80 L232 80 L232 92" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
-          <rect x="100" y="92" width="120" height="56" rx="2" stroke="var(--dk-fg)" stroke-width="1.25" fill="none"/>
-          <text x="160" y="124" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-display)" font-size="12" font-weight="500">One surface</text>
-          <path d="M120 168 L120 176 M140 160 L140 176 M160 164 L160 176 M180 158 L180 176 M200 162 L200 176" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
-          <line x1="110" y1="176" x2="210" y2="176" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
-        </svg>
-      </div>
+    <aside class="dk-auth-aside" aria-label="Shift preview">
+      <div class="dk-aside-overline">DataKru Shift</div>
+      <p class="dk-auth-aside-line">Your next stockout brief is one sign-in away.</p>
+      {% with preview_compact=true %}
+        {% include "partials/shift_brief_preview.html" %}
+      {% endwith %}
     </aside>
   </div>
   {% include "analytics/ga4_snippet.html" %}
   <script src="/static/js/analytics.js"></script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.querySelector("[data-theme-toggle]");
+      if (!btn) return;
+      function preferredTheme() {
+        var saved = null;
+        try { saved = localStorage.getItem("dk-theme"); } catch (e) {}
+        if (saved === "light" || saved === "dark") return saved;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        btn.textContent = theme === "dark" ? "Light" : "Dark";
+        btn.setAttribute("aria-label", "Switch to " + (theme === "dark" ? "light" : "dark") + " mode");
+      }
+      applyTheme(preferredTheme());
+      btn.addEventListener("click", function () {
+        var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        var next = current === "dark" ? "light" : "dark";
+        try { localStorage.setItem("dk-theme", next); } catch (e) {}
+        applyTheme(next);
+      });
+    })();
+  </script>
 </body>
 </html>

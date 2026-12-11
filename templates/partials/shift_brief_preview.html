@@ -1,0 +1,48 @@
+{# Compact sample Shift brief — labeled sample data only. #}
+{% set preview_compact = preview_compact|default(false) %}
+<div class="dk-shift-preview{% if preview_compact %} dk-shift-preview--compact{% endif %}" role="img" aria-label="Sample Shift inventory brief">
+  <div class="dk-shift-preview-chrome">
+    <div class="dk-shift-preview-tool">Shift · Inventory brief</div>
+    <span class="dk-shift-preview-sample">Sample data</span>
+  </div>
+  <h3 class="dk-shift-preview-headline">2 products at risk</h3>
+  <p class="dk-shift-preview-lede">P2 and P3 have 5.0 days of cover.</p>
+  <div class="dk-shift-preview-meta">
+    <span>Data date <strong>2026-03-08</strong></span>
+    <span>Schedule <strong>active</strong></span>
+    <span>Next check <strong>Daily 9:00 AM IST</strong></span>
+  </div>
+  <div class="dk-shift-preview-change">P2 newly at risk · P1 cleared</div>
+  <div class="dk-shift-preview-scale" aria-hidden="true">
+    <span>0</span>
+    <span class="risk">7d risk</span>
+    <span style="float:right;">14d</span>
+  </div>
+  <div class="dk-shift-preview-row">
+    <div>P2</div>
+    <div class="dk-shift-preview-track">
+      <div class="dk-shift-preview-marker"></div>
+      <div class="dk-shift-preview-fill at-risk" style="width:35.7%"></div>
+    </div>
+    <div>5.0d</div>
+  </div>
+  <div class="dk-shift-preview-row">
+    <div>P3</div>
+    <div class="dk-shift-preview-track">
+      <div class="dk-shift-preview-marker"></div>
+      <div class="dk-shift-preview-fill at-risk" style="width:35.7%"></div>
+    </div>
+    <div>5.0d</div>
+  </div>
+  <div class="dk-shift-preview-row">
+    <div>P1</div>
+    <div class="dk-shift-preview-track">
+      <div class="dk-shift-preview-marker"></div>
+      <div class="dk-shift-preview-fill ok" style="width:92%"></div>
+    </div>
+    <div>13.1d</div>
+  </div>
+  {% if not preview_compact %}
+  <p class="dk-shift-preview-note">Illustrative brief · not live account data</p>
+  {% endif %}
+</div>
