@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -16,6 +18,7 @@ from app.schemas.job import JobResponse
 from app.schemas.shift import (
     AgentActivateRequest,
     BriefResponse,
+    DeliveryStatusResponse,
     EvidenceResponse,
     MappingConfirm,
     PlanResponse,
@@ -36,7 +39,7 @@ from app.services.job_service import JobService
 from app.services.shift import tools as shift_tools
 from app.services.shift.agent import activate_continuous_workflow, interpret_instruction, set_schedule_paused
 from app.services.shift.planner import interpret_goal
-from app.services.shift.scheduler import poll_once
+from app.services.shift.scheduler import compute_next_run_at, poll_once
 from app.utils.user_paths import UserPathError
 
 router = APIRouter()
@@ -138,6 +141,8 @@ async def agent_activate(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     wf = result.get("workflow")
+    if wf is not None:
+        db.refresh(wf)
     payload = {
         "workflow_id": result.get("workflow_id"),
         "status": result.get("status"),
@@ -149,6 +154,9 @@ async def agent_activate(
         "workflow": _workflow_response(db, wf) if wf is not None else None,
         "brief": result.get("brief"),
         "run": ShiftRunResponse.model_validate(result["run"]).model_dump() if result.get("run") is not None else None,
+        "interpreted": result.get("interpreted"),
+        "interpreter": (result.get("interpreted") or {}).get("interpreter_meta")
+        or {"used_model": False, "fallback_reason": "unknown"},
     }
     return payload
 
@@ -174,14 +182,31 @@ async def update_schedule(
     if body.enabled is not None:
         schedule["enabled"] = body.enabled
         schedule["paused"] = not body.enabled
+    if body.schedule_type is not None:
+        schedule["schedule_type"] = body.schedule_type
     if body.interval_seconds is not None:
         schedule["interval_seconds"] = body.interval_seconds
     if body.hour is not None:
         schedule["hour"] = body.hour
+        schedule["local_time"] = f"{int(body.hour):02d}:{int(schedule.get('minute') or 0):02d}"
     if body.minute is not None:
         schedule["minute"] = body.minute
+        schedule["local_time"] = f"{int(schedule.get('hour') or 9):02d}:{int(body.minute):02d}"
     if body.timezone is not None:
         schedule["timezone"] = body.timezone
+    # Recompute next run whenever schedule knobs change (unless only pausing).
+    if any(
+        v is not None
+        for v in (body.schedule_type, body.interval_seconds, body.hour, body.minute, body.timezone, body.enabled)
+    ) or (body.paused is False):
+        if schedule.get("enabled") and not schedule.get("paused"):
+            schedule["next_run_at"] = compute_next_run_at(
+                schedule_type=schedule.get("schedule_type") or "cron_daily",
+                interval_seconds=int(schedule.get("interval_seconds") or 30),
+                hour=int(schedule.get("hour") or 9),
+                minute=int(schedule.get("minute") or 0),
+                timezone_name=schedule.get("timezone") or "Asia/Kolkata",
+            )
     rules["schedule"] = schedule
     wf.rules = rules
     db.commit()
@@ -210,6 +235,76 @@ async def update_schedule(
                 raise _http_from_path_error(exc) from exc
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"workflow": _workflow_response(db, wf), "schedule": schedule, "run": run_payload}
+
+
+@router.post("/workflows/{workflow_id}/deliver", response_model=DeliveryStatusResponse)
+async def deliver_new_data(
+    workflow_id: str,
+    sales: UploadFile = File(...),
+    inventory: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Upload sales+inventory together for the next scheduled run. Does not run now."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    tmp_dir = tempfile.mkdtemp(prefix="shift_deliver_")
+    try:
+        sales_path = os.path.join(tmp_dir, "sales.csv")
+        inv_path = os.path.join(tmp_dir, "inventory.csv")
+        with open(sales_path, "wb") as fh:
+            shutil.copyfileobj(sales.file, fh)
+        with open(inv_path, "wb") as fh:
+            shutil.copyfileobj(inventory.file, fh)
+        delivery = shift_tools.deliver_inbox_pair(
+            db,
+            user.id,
+            wf,
+            sales_abs=sales_path,
+            inventory_abs=inv_path,
+            source="upload",
+        )
+        return DeliveryStatusResponse(**delivery)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+@router.post("/workflows/{workflow_id}/deliver-sample", response_model=DeliveryStatusResponse)
+async def deliver_next_day_sample(
+    workflow_id: str,
+    fixture: str = Query("D"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Queue the next-day demo fixture into the inbox. Does not run now."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    try:
+        delivery = shift_tools.deliver_fixture_to_inbox(db, user.id, wf, fixture=fixture.upper())
+        return DeliveryStatusResponse(**delivery)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/workflows/{workflow_id}/delivery", response_model=DeliveryStatusResponse)
+async def get_delivery(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return DeliveryStatusResponse(**shift_tools.get_delivery_status(wf))
 
 
 @router.get("/workflows/{workflow_id}/timeline")
@@ -348,6 +443,10 @@ async def resume_workflow(
         raise _http_from_path_error(exc) from exc
     wf_resp = _workflow_response(db, payload["workflow"])
     latest = payload.get("latest_run")
+    wf_obj = payload["workflow"]
+    rules = wf_obj.rules or {}
+    agent = rules.get("agent") or {}
+    delivery = shift_tools.get_delivery_status(wf_obj)
     return ResumeResponse(
         workflow=wf_resp,
         latest_run=ShiftRunResponse.model_validate(latest) if latest else None,
@@ -355,6 +454,15 @@ async def resume_workflow(
         evidence=EvidenceResponse(**payload["evidence"]) if payload.get("evidence") else None,
         proposals=ProposeMappingsResponse(**payload["proposals"]) if payload.get("proposals") else None,
         quality=QualityCheckResponse(**payload["quality"]) if payload.get("quality") else None,
+        delivery=DeliveryStatusResponse(**delivery),
+        blocked_attempt=rules.get("last_blocked_attempt"),
+        schedule=rules.get("schedule"),
+        timeline=(payload.get("brief") or {}).get("timeline")
+        or rules.get("last_schedule_timeline")
+        or agent.get("timeline"),
+        tool_calls=(payload.get("brief") or {}).get("tool_calls") or agent.get("tool_calls"),
+        interpreter=(agent.get("interpreted") or {}).get("interpreter_meta")
+        or {"used_model": False, "mode": agent.get("interpreted", {}).get("interpreter") if isinstance(agent.get("interpreted"), dict) else None},
     )
 
 

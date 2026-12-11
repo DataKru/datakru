@@ -39,6 +39,9 @@ passlib[bcrypt]>=1.7.4
 requests==2.31.0
 httpx==0.25.2
 
+# Optional LLM interpret for Shift / Atlas (rules fallback if unset)
+openai>=1.40.0
+
 # Lineage tracking
 openlineage-python==0.30.0
 

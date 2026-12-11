@@ -149,7 +149,7 @@ class AgentActivateRequest(BaseModel):
     sales_path: str
     inventory_path: str
     timezone: str = "Asia/Kolkata"
-    schedule_type: Literal["interval", "cron_daily"] = "interval"
+    schedule_type: Literal["interval", "cron_daily"] = "cron_daily"
     interval_seconds: int = Field(30, ge=5, le=86400)
     hour: Optional[int] = Field(None, ge=0, le=23)
     minute: Optional[int] = Field(None, ge=0, le=59)
@@ -161,12 +161,25 @@ class AgentActivateRequest(BaseModel):
 class ScheduleUpdateRequest(BaseModel):
     paused: Optional[bool] = None
     enabled: Optional[bool] = None
+    schedule_type: Optional[Literal["interval", "cron_daily"]] = None
     interval_seconds: Optional[int] = Field(None, ge=5, le=86400)
     hour: Optional[int] = Field(None, ge=0, le=23)
     minute: Optional[int] = Field(None, ge=0, le=59)
     timezone: Optional[str] = None
     run_now: bool = False
     run_async: bool = False
+
+
+class DeliveryStatusResponse(BaseModel):
+    workflow_id: str
+    status: str = "idle"
+    sales_file: Optional[str] = None
+    inventory_file: Optional[str] = None
+    delivered_at: Optional[str] = None
+    source: Optional[str] = None
+    message: Optional[str] = None
+    inbox_rel: Optional[str] = None
+    blocked_reason: Optional[str] = None
 
 
 class ShiftRunResponse(BaseModel):
@@ -249,4 +262,10 @@ class ResumeResponse(BaseModel):
     evidence: Optional[EvidenceResponse] = None
     proposals: Optional[ProposeMappingsResponse] = None
     quality: Optional[QualityCheckResponse] = None
+    delivery: Optional[DeliveryStatusResponse] = None
+    blocked_attempt: Optional[Dict[str, Any]] = None
+    schedule: Optional[Dict[str, Any]] = None
+    timeline: Optional[List[Dict[str, Any]]] = None
+    tool_calls: Optional[List[Dict[str, Any]]] = None
+    interpreter: Optional[Dict[str, Any]] = None
 

@@ -165,13 +165,30 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
             schedule["last_slot_id"] = slot
             schedule["claim_status"] = "exhausted"
         else:
-            # Retry soon within the same morning window
+            # Retry soon: demo interval uses its seconds; daily retries every 5 minutes
+            retry_secs = (
+                int(schedule.get("interval_seconds") or 30)
+                if (schedule.get("schedule_type") or "interval") == "interval"
+                else 300
+            )
             schedule["next_run_at"] = (
-                datetime.now(timezone.utc)
-                + timedelta(seconds=max(5, int(schedule.get("interval_seconds") or 30)))
+                datetime.now(timezone.utc) + timedelta(seconds=max(5, retry_secs))
             ).isoformat()
         rules["schedule"] = schedule
         rules["last_schedule_timeline"] = timeline
+        rules["last_blocked_attempt"] = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "slot_id": slot,
+            "reason": blocked,
+            "timeline": timeline,
+            "verified_run_id": workflow.last_verified_run_id,
+        }
+        delivery = dict(rules.get("delivery") or {})
+        if delivery:
+            delivery["status"] = "blocked"
+            delivery["blocked_reason"] = blocked
+            delivery["message"] = blocked
+            rules["delivery"] = delivery
         workflow.rules = rules
         workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
         db.commit()
@@ -187,6 +204,13 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
     timeline[1]["status"] = "completed"
     timeline[1]["detail"] = "Using approved mappings"
     timeline[2]["status"] = "running"
+    delivery = dict(rules.get("delivery") or {})
+    if delivery:
+        delivery["status"] = "processing"
+        delivery["message"] = "Scheduler is processing the delivered pair."
+        rules["delivery"] = delivery
+        workflow.rules = rules
+        db.commit()
 
     try:
         # Re-bind paths for this attempt only via run params (workflow paths update on success)
@@ -212,6 +236,18 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         ).isoformat()
         rules["schedule"] = schedule
         rules["last_schedule_timeline"] = timeline
+        rules["last_blocked_attempt"] = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "slot_id": slot,
+            "reason": str(exc),
+            "timeline": timeline,
+            "verified_run_id": workflow.last_verified_run_id,
+        }
+        if delivery:
+            delivery["status"] = "blocked"
+            delivery["blocked_reason"] = str(exc)
+            delivery["message"] = str(exc)
+            rules["delivery"] = delivery
         workflow.rules = rules
         workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
         db.commit()
@@ -225,6 +261,9 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
 
     db.refresh(run)
     db.refresh(workflow)
+    rules = dict(workflow.rules or {})
+    schedule = dict(rules.get("schedule") or schedule)
+    delivery = dict(rules.get("delivery") or {})
     if run.status == "succeeded":
         for i, detail in enumerate(
             ("Quality passed", "Risk calculated", "Brief verified", "Published")
@@ -245,9 +284,16 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         evidence = dict(run.evidence or {})
         evidence["timeline"] = timeline
         evidence["schedule_slot_id"] = slot
+        evidence["triggered_by"] = "shift_scheduler"
         run.evidence = evidence
         if discovery.get("consumed"):
             shift_tools.mark_inbox_consumed(user_id, workflow.workflow_id, discovery.get("consumed") or [])
+        if delivery:
+            delivery["status"] = "consumed"
+            delivery["message"] = "Delivered pair published into a new verified brief."
+            delivery["blocked_reason"] = None
+            rules["delivery"] = delivery
+        rules.pop("last_blocked_attempt", None)
     else:
         timeline[2]["status"] = "blocked"
         timeline[2]["detail"] = run.error_message or "Run failed"
@@ -259,6 +305,19 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         schedule["next_run_at"] = (
             datetime.now(timezone.utc) + timedelta(seconds=max(5, int(schedule.get("interval_seconds") or 30)))
         ).isoformat()
+        rules["last_blocked_attempt"] = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "slot_id": slot,
+            "reason": run.error_message or "Run failed",
+            "timeline": timeline,
+            "verified_run_id": workflow.last_verified_run_id,
+            "run_id": run.run_id,
+        }
+        if delivery:
+            delivery["status"] = "blocked"
+            delivery["blocked_reason"] = run.error_message
+            delivery["message"] = run.error_message
+            rules["delivery"] = delivery
 
     rules["schedule"] = schedule
     rules["last_schedule_timeline"] = timeline
@@ -272,6 +331,7 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         "timeline": timeline,
         "sales_path": sales_path,
         "inventory_path": inventory_path,
+        "triggered_by": "shift_scheduler",
     }
 
 

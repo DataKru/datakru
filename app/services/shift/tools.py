@@ -171,6 +171,19 @@ def discover_inbox_inputs(
             "message": "Waiting for inbox files",
         }
 
+    # Half-batch guard: ignore incomplete staging dirs; require pair presence (already).
+    staging = os.path.join(inbox_abs, ".staging")
+    if os.path.isdir(staging):
+        staged = [n for n in os.listdir(staging) if n.endswith(".csv")]
+        if staged and not (os.path.isfile(sales_abs) and os.path.isfile(inv_abs)):
+            return {
+                "blocked": (
+                    f"Inbox delivery still staging for workflow {workflow_id}. "
+                    "Wait until sales and inventory are published together."
+                ),
+                "inbox_rel": inbox["inbox_rel"],
+            }
+
     return {
         "sales_path": relative_to_cwd(sales_abs),
         "inventory_path": relative_to_cwd(inv_abs),
@@ -195,6 +208,151 @@ def mark_inbox_consumed(user_id: int, workflow_id: str, filenames: List[str]) ->
         except Exception:
             logger = __import__("logging").getLogger(__name__)
             logger.debug("Could not move consumed inbox file %s", src, exc_info=True)
+    ready = os.path.join(inbox["inbox_abs"], ".delivery_ready")
+    if os.path.isfile(ready):
+        try:
+            os.remove(ready)
+        except OSError:
+            pass
+
+
+def _write_delivery_marker(
+    db: Session,
+    workflow: ShiftWorkflow,
+    *,
+    status: str,
+    sales_file: str,
+    inventory_file: str,
+    source: str,
+    message: str,
+    inbox_rel: str,
+) -> Dict[str, Any]:
+    delivery = {
+        "status": status,
+        "sales_file": sales_file,
+        "inventory_file": inventory_file,
+        "delivered_at": datetime.now(timezone.utc).isoformat(),
+        "source": source,
+        "message": message,
+        "inbox_rel": inbox_rel,
+        "blocked_reason": None,
+    }
+    rules = dict(workflow.rules or {})
+    rules["delivery"] = delivery
+    workflow.rules = rules
+    db.commit()
+    db.refresh(workflow)
+    return delivery
+
+
+def deliver_inbox_pair(
+    db: Session,
+    user_id: int,
+    workflow: ShiftWorkflow,
+    *,
+    sales_abs: str,
+    inventory_abs: str,
+    source: str = "upload",
+) -> Dict[str, Any]:
+    """
+    Stage sales+inventory, then publish both into the inbox together.
+
+    Neither file becomes visible to the scheduler until both are ready, so a
+    half-delivered batch cannot be claimed.
+    """
+    if workflow.user_id != user_id:
+        raise ValueError("Workflow not found")
+    if not os.path.isfile(sales_abs) or not os.path.isfile(inventory_abs):
+        raise ValueError("Both sales and inventory files are required for delivery")
+
+    inbox = ensure_workflow_inbox(user_id, workflow.workflow_id)
+    inbox_abs = inbox["inbox_abs"]
+    staging = os.path.join(inbox_abs, ".staging")
+    os.makedirs(staging, exist_ok=True)
+    sales_name = "sales.csv"
+    inv_name = "inventory.csv"
+    staged_sales = os.path.join(staging, sales_name)
+    staged_inv = os.path.join(staging, inv_name)
+    shutil.copy2(sales_abs, staged_sales)
+    shutil.copy2(inventory_abs, staged_inv)
+    # Publish atomically: replace both live names only after both staged copies exist.
+    os.replace(staged_sales, os.path.join(inbox_abs, sales_name))
+    os.replace(staged_inv, os.path.join(inbox_abs, inv_name))
+    ready_marker = os.path.join(inbox_abs, ".delivery_ready")
+    with open(ready_marker, "w", encoding="utf-8") as fh:
+        fh.write(datetime.now(timezone.utc).isoformat())
+
+    delivery = _write_delivery_marker(
+        db,
+        workflow,
+        status="queued",
+        sales_file=sales_name,
+        inventory_file=inv_name,
+        source=source,
+        message="Sales and inventory queued for the next scheduled run (not run immediately).",
+        inbox_rel=inbox["inbox_rel"],
+    )
+    return {
+        "workflow_id": workflow.workflow_id,
+        **delivery,
+    }
+
+
+def deliver_fixture_to_inbox(
+    db: Session,
+    user_id: int,
+    workflow: ShiftWorkflow,
+    *,
+    fixture: str = "D",
+) -> Dict[str, Any]:
+    sales_src, inv_src = _demo_source(fixture)
+    return deliver_inbox_pair(
+        db,
+        user_id,
+        workflow,
+        sales_abs=str(sales_src),
+        inventory_abs=str(inv_src),
+        source=f"sample_{fixture.upper()}",
+    )
+
+
+def get_delivery_status(workflow: ShiftWorkflow) -> Dict[str, Any]:
+    rules = workflow.rules or {}
+    delivery = dict(rules.get("delivery") or {})
+    schedule = rules.get("schedule") or {}
+    inbox_rel = delivery.get("inbox_rel") or schedule.get("inbox_rel")
+    status = delivery.get("status") or "idle"
+    blocked = schedule.get("last_error")
+    if blocked and status in ("queued", "processing", "idle"):
+        status = "blocked"
+        delivery["blocked_reason"] = blocked
+        delivery["message"] = blocked
+    return {
+        "workflow_id": workflow.workflow_id,
+        "status": status,
+        "sales_file": delivery.get("sales_file"),
+        "inventory_file": delivery.get("inventory_file"),
+        "delivered_at": delivery.get("delivered_at"),
+        "source": delivery.get("source"),
+        "message": delivery.get("message"),
+        "inbox_rel": inbox_rel,
+        "blocked_reason": delivery.get("blocked_reason") or blocked,
+    }
+
+
+def set_delivery_status(db: Session, workflow: ShiftWorkflow, status: str, message: Optional[str] = None) -> None:
+    rules = dict(workflow.rules or {})
+    delivery = dict(rules.get("delivery") or {})
+    if not delivery:
+        return
+    delivery["status"] = status
+    if message is not None:
+        delivery["message"] = message
+    if status == "blocked":
+        delivery["blocked_reason"] = message or delivery.get("blocked_reason")
+    rules["delivery"] = delivery
+    workflow.rules = rules
+    db.commit()
 
 
 def inspect_schema(user_id: int, file_path: str, *, sample_rows: int = 5) -> Dict[str, Any]:
@@ -786,7 +944,19 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
         run.brief_json = summary.get("brief")
         run.diff_json = summary.get("diff")
         run.quality_summary = summary.get("quality_summary")
-        run.evidence = summary.get("evidence")
+        # Merge job evidence with any Shift-added timeline/tool metadata so
+        # later syncs (get_brief) do not wipe activation/scheduler progress.
+        job_evidence = dict(summary.get("evidence") or {})
+        existing = dict(run.evidence or {})
+        preserve_keys = ("timeline", "tool_calls", "schedule_slot_id", "triggered_by")
+        for key in preserve_keys:
+            if key in existing and key not in job_evidence:
+                job_evidence[key] = existing[key]
+            elif key in existing and existing.get(key):
+                job_evidence[key] = existing[key]
+        if job.triggered_by and "triggered_by" not in job_evidence:
+            job_evidence["triggered_by"] = job.triggered_by
+        run.evidence = job_evidence
         run.error_message = None
         if not run.verified_at:
             run.verified_at = _utcnow()

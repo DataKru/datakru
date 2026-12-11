@@ -6,11 +6,13 @@ import json
 import logging
 import os
 import re
+import threading
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.database import SessionLocal
 from app.models.shift import ShiftWorkflow
 from app.schemas.shift import MappingConfirm
 from app.services.shift import tools as shift_tools
@@ -32,6 +34,17 @@ TIMELINE_STEPS = (
     ("publish", "Publish"),
 )
 
+BOUNDED_SETUP_TOOLS = (
+    "interpret_instruction",
+    "create_workflow",
+    "inspect_schema",
+    "propose_mappings",
+    "confirm_mappings",
+    "run_quality_checks",
+    "build_and_run_stockout",
+    "get_brief",
+)
+
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -41,15 +54,7 @@ def _iso(dt: Optional[datetime] = None) -> str:
     return (dt or _utcnow()).isoformat()
 
 
-def interpret_instruction(instruction: str) -> Dict[str, Any]:
-    """
-    Interpret a natural-language Shift instruction.
-
-    Uses an LLM when OPENAI_API_KEY / SHIFT_LLM_API_KEY is set; otherwise a
-    deterministic stockout interpreter. Always returns structured decisions.
-    """
-    text = (instruction or "").strip() or DEFAULT_INSTRUCTION
-    plan = interpret_goal(text)
+def _rule_schedule_from_text(text: str) -> Dict[str, Any]:
     hour, minute = 9, 0
     m = re.search(r"\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", text, re.I)
     if m:
@@ -66,15 +71,49 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
         risk_days = max(1, min(365, int(m_risk.group(1))))
     lookback_days = risk_days
     late = bool(re.search(r"\blate\b|\bfresh\b|\bstale\b|\bmissing\b", text, re.I))
+    return {
+        "hour": hour,
+        "minute": minute,
+        "timezone": "Asia/Kolkata",
+        "risk_days": risk_days,
+        "lookback_days": lookback_days,
+        "watch_for_late_data": late,
+    }
 
-    llm_note = None
+
+def interpret_instruction(instruction: str) -> Dict[str, Any]:
+    """
+    Interpret a natural-language Shift instruction.
+
+    Uses the configured LLM provider/model when available; otherwise a
+    deterministic stockout interpreter. Never exposes credentials or raw
+    provider errors to the client.
+    """
+    text = (instruction or "").strip() or DEFAULT_INSTRUCTION
+    plan = interpret_goal(text)
+    sched = _rule_schedule_from_text(text)
+    hour = sched["hour"]
+    minute = sched["minute"]
+    risk_days = sched["risk_days"]
+    lookback_days = sched["lookback_days"]
+    late = sched["watch_for_late_data"]
+
     api_key = os.getenv("SHIFT_LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("ATLAS_LLM_API_KEY")
-    if api_key:
+    provider = os.getenv("SHIFT_LLM_PROVIDER") or os.getenv("ATLAS_LLM_PROVIDER") or "openai"
+    model = os.getenv("SHIFT_LLM_MODEL") or os.getenv("ATLAS_LLM_MODEL") or "gpt-4o-mini"
+    base_url = os.getenv("SHIFT_LLM_BASE_URL") or os.getenv("ATLAS_LLM_BASE_URL") or None
+    summary = plan.summary
+    used_model = False
+    fallback_reason = None
+    llm_disabled = os.getenv("SHIFT_LLM_DISABLED", "").lower() in ("1", "true", "yes")
+
+    if llm_disabled:
+        fallback_reason = "disabled"
+    elif api_key:
         try:
             from openai import OpenAI
 
-            client = OpenAI(api_key=api_key, base_url=os.getenv("SHIFT_LLM_BASE_URL") or None)
-            model = os.getenv("SHIFT_LLM_MODEL", os.getenv("ATLAS_LLM_MODEL", "gpt-4o-mini"))
+            client = OpenAI(api_key=api_key, base_url=base_url)
             prompt = (
                 "Extract JSON with keys supported(bool), hour(int 0-23), minute(int), "
                 "risk_days(int), lookback_days(int), watch_for_late_data(bool), summary(str) "
@@ -96,19 +135,31 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
             risk_days = int(parsed.get("risk_days", risk_days))
             lookback_days = int(parsed.get("lookback_days", lookback_days))
             late = bool(parsed.get("watch_for_late_data", late))
-            llm_note = parsed.get("summary")
+            if parsed.get("summary"):
+                summary = str(parsed["summary"])
             plan = interpret_goal(text)
             if parsed.get("supported") is False:
                 plan.supported = False
+            used_model = True
         except Exception as exc:
-            logger.info("Shift LLM interpret fallback to rules: %s", exc)
-            llm_note = f"LLM unavailable ({exc}); used rule-based interpreter."
+            name = type(exc).__name__
+            if "RateLimit" in name:
+                fallback_reason = "rate_limited"
+            elif "Authentication" in name or "Auth" in name:
+                fallback_reason = "auth_failed"
+            else:
+                fallback_reason = "provider_unavailable"
+            logger.info("Shift LLM interpret fell back to rules (%s)", fallback_reason)
+            used_model = False
+    else:
+        fallback_reason = "no_api_key"
 
+    interpreter = "model" if used_model else "rules"
     return {
         "instruction": text,
         "supported": bool(plan.supported and match_stockout_goal(text)),
         "matched_outcome": plan.matched_outcome,
-        "summary": llm_note or plan.summary,
+        "summary": summary,
         "plan": plan.model_dump() if hasattr(plan, "model_dump") else plan.dict(),
         "schedule": {
             "hour": hour,
@@ -117,9 +168,18 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
             "risk_days": risk_days,
             "lookback_days": lookback_days,
             "watch_for_late_data": late,
+            "proposed_local_time": f"{hour:02d}:{minute:02d}",
+            "proposed_timezone": "Asia/Kolkata",
         },
-        "interpreter": "llm" if llm_note and not str(llm_note).startswith("LLM unavailable") else "rules",
+        "interpreter": interpreter,
+        "interpreter_meta": {
+            "provider": provider if api_key else None,
+            "model": model if api_key else None,
+            "used_model": used_model,
+            "fallback_reason": fallback_reason,
+        },
         "decisions_needed": [],
+        "bounded_tools": list(BOUNDED_SETUP_TOOLS),
     }
 
 
@@ -163,6 +223,35 @@ def _set_step(timeline: List[Dict[str, Any]], step_id: str, status: str, detail:
             break
 
 
+def _persist_agent_progress(
+    db: Session,
+    wf: ShiftWorkflow,
+    *,
+    instruction: str,
+    tool_calls: List[Dict[str, Any]],
+    timeline: List[Dict[str, Any]],
+    interpreted: Dict[str, Any],
+    decisions: Optional[List[Dict[str, Any]]] = None,
+    activation: Optional[Dict[str, Any]] = None,
+    status_note: Optional[str] = None,
+) -> None:
+    rules = dict(wf.rules or {})
+    rules["agent"] = {
+        "instruction": instruction,
+        "tool_calls": tool_calls,
+        "timeline": timeline,
+        "decisions_needed": decisions or [],
+        "interpreted": interpreted,
+        "status_note": status_note,
+        "updated_at": _iso(),
+    }
+    if activation is not None:
+        rules["schedule"] = activation
+    wf.rules = rules
+    db.commit()
+    db.refresh(wf)
+
+
 def activate_continuous_workflow(
     db: Session,
     user_id: int,
@@ -171,7 +260,7 @@ def activate_continuous_workflow(
     sales_path: str,
     inventory_path: str,
     timezone_name: str = "Asia/Kolkata",
-    schedule_type: str = "interval",
+    schedule_type: str = "cron_daily",
     interval_seconds: int = 30,
     hour: Optional[int] = None,
     minute: Optional[int] = None,
@@ -182,7 +271,8 @@ def activate_continuous_workflow(
     """
     One activation: interpret → inspect → map → quality → run → save schedule.
 
-    Returns workflow, tool_calls, timeline, and any decisions still needed.
+    When run_async=True, returns promptly with status=activating and finishes
+    setup in a background thread while persisting timeline stages.
     """
     interpreted = interpret_instruction(instruction)
     if not interpreted["supported"]:
@@ -193,6 +283,8 @@ def activate_continuous_workflow(
     minute = minute if minute is not None else sched["minute"]
     lookback_days = int(sched["lookback_days"])
     risk_days = int(sched["risk_days"])
+    if schedule_type not in ("interval", "cron_daily"):
+        schedule_type = "cron_daily"
 
     tool_calls: List[Dict[str, Any]] = []
     timeline = _timeline_template()
@@ -203,7 +295,11 @@ def activate_continuous_workflow(
         tool="interpret_instruction",
         status="completed",
         input_payload={"instruction": instruction},
-        result={"interpreter": interpreted["interpreter"], "schedule": sched},
+        result={
+            "interpreter": interpreted["interpreter"],
+            "interpreter_meta": interpreted.get("interpreter_meta"),
+            "schedule": sched,
+        },
         explanation=interpreted["summary"],
     )
 
@@ -226,7 +322,118 @@ def activate_continuous_workflow(
         explanation="Saved a reusable Shift workflow for this instruction.",
     )
 
+    inbox = shift_tools.ensure_workflow_inbox(user_id, wf.workflow_id)
+    activation = _build_activation(
+        timezone_name=timezone_name,
+        schedule_type=schedule_type,
+        interval_seconds=interval_seconds,
+        hour=hour,
+        minute=minute,
+        inbox_rel=inbox["inbox_rel"],
+        watch_for_late=bool(sched.get("watch_for_late_data")),
+        enabled=False,
+        require_fresh_inbox=True,
+    )
+    _persist_agent_progress(
+        db,
+        wf,
+        instruction=instruction,
+        tool_calls=tool_calls,
+        timeline=timeline,
+        interpreted=interpreted,
+        activation=activation,
+        status_note="activating",
+    )
+
+    kwargs = {
+        "instruction": instruction,
+        "sales_path": sales_path,
+        "inventory_path": inventory_path,
+        "timezone_name": timezone_name,
+        "schedule_type": schedule_type,
+        "interval_seconds": interval_seconds,
+        "hour": hour,
+        "minute": minute,
+        "mapping_overrides": mapping_overrides,
+        "run_now": run_now,
+        "lookback_days": lookback_days,
+        "risk_days": risk_days,
+        "interpreted": interpreted,
+    }
+
+    if run_async:
+        workflow_id = wf.workflow_id
+
+        def _bg() -> None:
+            bg = SessionLocal()
+            try:
+                row = shift_tools.get_workflow_for_user(bg, workflow_id, user_id)
+                if not row:
+                    return
+                _activate_remainder(bg, user_id, row, tool_calls=list(tool_calls), timeline=_timeline_template(), **kwargs)
+            except Exception:
+                logger.exception("Async Shift activation failed for %s", workflow_id)
+                try:
+                    row = shift_tools.get_workflow_for_user(bg, workflow_id, user_id)
+                    if row:
+                        rules = dict(row.rules or {})
+                        agent = dict(rules.get("agent") or {})
+                        agent["status_note"] = "failed"
+                        agent["error"] = "Activation failed during setup"
+                        rules["agent"] = agent
+                        row.rules = rules
+                        bg.commit()
+                except Exception:
+                    logger.exception("Could not persist activation failure for %s", workflow_id)
+            finally:
+                bg.close()
+
+        threading.Thread(target=_bg, name=f"shift-activate-{workflow_id[:8]}", daemon=True).start()
+        return {
+            "workflow_id": wf.workflow_id,
+            "status": "activating",
+            "decisions_needed": [],
+            "tool_calls": tool_calls,
+            "timeline": timeline,
+            "workflow": wf,
+            "run": None,
+            "brief": None,
+            "activation": activation,
+            "inbox": inbox,
+            "interpreted": interpreted,
+        }
+
+    return _activate_remainder(db, user_id, wf, tool_calls=tool_calls, timeline=timeline, **kwargs)
+
+
+def _activate_remainder(
+    db: Session,
+    user_id: int,
+    wf: ShiftWorkflow,
+    *,
+    instruction: str,
+    sales_path: str,
+    inventory_path: str,
+    timezone_name: str,
+    schedule_type: str,
+    interval_seconds: int,
+    hour: int,
+    minute: int,
+    mapping_overrides: Optional[Dict[str, Dict[str, str]]],
+    run_now: bool,
+    lookback_days: int,
+    risk_days: int,
+    interpreted: Dict[str, Any],
+    tool_calls: List[Dict[str, Any]],
+    timeline: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    decisions: List[Dict[str, Any]] = []
+    sched = interpreted["schedule"]
+
     _set_step(timeline, "inspect", "running", "Reading sales and inventory schemas")
+    _persist_agent_progress(
+        db, wf, instruction=instruction, tool_calls=tool_calls, timeline=timeline, interpreted=interpreted, status_note="inspect"
+    )
     sales_schema = shift_tools.inspect_schema(user_id, sales_path)
     inv_schema = shift_tools.inspect_schema(user_id, inventory_path)
     _append_tool_call(
@@ -243,6 +450,9 @@ def activate_continuous_workflow(
     _set_step(timeline, "inspect", "completed", "Schemas loaded")
 
     _set_step(timeline, "map", "running", "Proposing column mappings")
+    _persist_agent_progress(
+        db, wf, instruction=instruction, tool_calls=tool_calls, timeline=timeline, interpreted=interpreted, status_note="map"
+    )
     proposals = shift_tools.propose_mappings(user_id, wf)
     _append_tool_call(
         tool_calls,
@@ -292,17 +502,16 @@ def activate_continuous_workflow(
 
     if decisions and not mapping_overrides:
         _set_step(timeline, "map", "blocked", "Waiting for mapping / as-of decisions")
-        rules = dict(wf.rules or {})
-        rules["agent"] = {
-            "instruction": instruction,
-            "tool_calls": tool_calls,
-            "timeline": timeline,
-            "decisions_needed": decisions,
-            "interpreted": interpreted,
-        }
-        wf.rules = rules
-        db.commit()
-        db.refresh(wf)
+        _persist_agent_progress(
+            db,
+            wf,
+            instruction=instruction,
+            tool_calls=tool_calls,
+            timeline=timeline,
+            interpreted=interpreted,
+            decisions=decisions,
+            status_note="needs_decisions",
+        )
         return {
             "workflow_id": wf.workflow_id,
             "status": "needs_decisions",
@@ -311,7 +520,8 @@ def activate_continuous_workflow(
             "timeline": timeline,
             "workflow": wf,
             "proposals": proposals,
-            "activation": None,
+            "activation": (wf.rules or {}).get("schedule"),
+            "interpreted": interpreted,
         }
 
     as_of = (proposals.as_of or {}).get("as_of_date")
@@ -334,8 +544,11 @@ def activate_continuous_workflow(
     _set_step(timeline, "map", "completed", f"As-of {wf.as_of_date}")
 
     _set_step(timeline, "quality", "running")
+    _persist_agent_progress(
+        db, wf, instruction=instruction, tool_calls=tool_calls, timeline=timeline, interpreted=interpreted, status_note="quality"
+    )
     quality = shift_tools.run_quality_checks(user_id, wf)
-    q_summary = (quality.get("summary") or {})
+    q_summary = quality.get("summary") or {}
     _append_tool_call(
         tool_calls,
         tool="run_quality_checks",
@@ -345,6 +558,7 @@ def activate_continuous_workflow(
     )
     cov = (quality.get("coverage") or {}).get("status")
     snap = (quality.get("snapshot") or {}).get("status")
+    inbox = shift_tools.ensure_workflow_inbox(user_id, wf.workflow_id)
     if cov != "full" or snap != "ok":
         _set_step(
             timeline,
@@ -354,15 +568,6 @@ def activate_continuous_workflow(
             or (quality.get("snapshot") or {}).get("message")
             or "Inputs not ready",
         )
-        rules = dict(wf.rules or {})
-        rules["agent"] = {
-            "instruction": instruction,
-            "tool_calls": tool_calls,
-            "timeline": timeline,
-            "decisions_needed": [],
-            "interpreted": interpreted,
-        }
-        inbox = shift_tools.ensure_workflow_inbox(user_id, wf.workflow_id)
         activation = _build_activation(
             timezone_name=timezone_name,
             schedule_type=schedule_type,
@@ -374,10 +579,16 @@ def activate_continuous_workflow(
             enabled=False,
             require_fresh_inbox=True,
         )
-        rules["schedule"] = activation
-        wf.rules = rules
-        db.commit()
-        db.refresh(wf)
+        _persist_agent_progress(
+            db,
+            wf,
+            instruction=instruction,
+            tool_calls=tool_calls,
+            timeline=timeline,
+            interpreted=interpreted,
+            activation=activation,
+            status_note="blocked_quality",
+        )
         return {
             "workflow_id": wf.workflow_id,
             "status": "blocked_quality",
@@ -387,6 +598,7 @@ def activate_continuous_workflow(
             "workflow": wf,
             "quality": quality,
             "activation": activation,
+            "interpreted": interpreted,
         }
     _set_step(timeline, "quality", "completed", "Coverage and snapshot verified")
 
@@ -394,11 +606,20 @@ def activate_continuous_workflow(
     brief = None
     if run_now:
         _set_step(timeline, "calculate", "running", "Running stockout job")
+        _persist_agent_progress(
+            db,
+            wf,
+            instruction=instruction,
+            tool_calls=tool_calls,
+            timeline=timeline,
+            interpreted=interpreted,
+            status_note="calculate",
+        )
         run, _job = shift_tools.build_and_run_stockout(
             db,
             user_id,
             wf,
-            run_async=run_async,
+            run_async=False,
             triggered_by="shift_agent",
         )
         _append_tool_call(
@@ -415,6 +636,11 @@ def activate_continuous_workflow(
         else:
             _set_step(timeline, "calculate", "completed", f"Job {run.job_id}")
             _set_step(timeline, "verify", "running")
+            evidence = dict(run.evidence or {})
+            evidence["timeline"] = list(timeline)
+            evidence["tool_calls"] = list(tool_calls)
+            run.evidence = evidence
+            db.commit()
             brief = shift_tools.get_brief(db, user_id, wf, run_id=run.run_id)
             _append_tool_call(
                 tool_calls,
@@ -428,15 +654,14 @@ def activate_continuous_workflow(
             )
             _set_step(timeline, "verify", "completed", f"As-of {brief.get('as_of_date')}")
             _set_step(timeline, "publish", "completed", "Brief published")
-            if run.evidence is None:
-                run.evidence = {}
             evidence = dict(run.evidence or {})
-            evidence["timeline"] = timeline
-            evidence["tool_calls"] = tool_calls
+            evidence["timeline"] = list(timeline)
+            evidence["tool_calls"] = list(tool_calls)
             run.evidence = evidence
             db.commit()
+            brief["timeline"] = list(timeline)
+            brief["tool_calls"] = list(tool_calls)
 
-    inbox = shift_tools.ensure_workflow_inbox(user_id, wf.workflow_id)
     activation = _build_activation(
         timezone_name=timezone_name,
         schedule_type=schedule_type,
@@ -448,18 +673,16 @@ def activate_continuous_workflow(
         enabled=True,
         require_fresh_inbox=True,
     )
-    rules = dict(wf.rules or {})
-    rules["agent"] = {
-        "instruction": instruction,
-        "tool_calls": tool_calls,
-        "timeline": timeline,
-        "decisions_needed": [],
-        "interpreted": interpreted,
-    }
-    rules["schedule"] = activation
-    wf.rules = rules
-    db.commit()
-    db.refresh(wf)
+    _persist_agent_progress(
+        db,
+        wf,
+        instruction=instruction,
+        tool_calls=tool_calls,
+        timeline=timeline,
+        interpreted=interpreted,
+        activation=activation,
+        status_note="active" if (run is None or run.status == "succeeded") else "failed",
+    )
 
     return {
         "workflow_id": wf.workflow_id,
@@ -472,6 +695,7 @@ def activate_continuous_workflow(
         "brief": brief,
         "activation": activation,
         "inbox": inbox,
+        "interpreted": interpreted,
     }
 
 
@@ -504,6 +728,7 @@ def _build_activation(
         "hour": int(hour),
         "minute": int(minute),
         "timezone": timezone_name,
+        "local_time": f"{int(hour):02d}:{int(minute):02d}",
         "inbox_rel": inbox_rel,
         "sales_filename": "sales.csv",
         "inventory_filename": "inventory.csv",
@@ -527,7 +752,7 @@ def set_schedule_paused(db: Session, workflow: ShiftWorkflow, paused: bool) -> S
         from app.services.shift.scheduler import compute_next_run_at
 
         schedule["next_run_at"] = compute_next_run_at(
-            schedule_type=schedule.get("schedule_type") or "interval",
+            schedule_type=schedule.get("schedule_type") or "cron_daily",
             interval_seconds=int(schedule.get("interval_seconds") or 30),
             hour=int(schedule.get("hour") or 9),
             minute=int(schedule.get("minute") or 0),

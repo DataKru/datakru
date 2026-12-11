@@ -15,6 +15,7 @@ sys.path.insert(0, str(REPO_ROOT))
 _TEST_DB = REPO_ROOT / "tests" / "_shift_continuous.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
+os.environ["SHIFT_LLM_DISABLED"] = "1"  # deterministic rules path in CI/tests
 if _TEST_DB.exists():
     _TEST_DB.unlink()
 
@@ -99,7 +100,123 @@ class ShiftContinuousTests(unittest.TestCase):
         body = resp.json()
         self.assertTrue(body["supported"])
         self.assertEqual(body["schedule"]["hour"], 9)
+        self.assertEqual(body["schedule"]["minute"], 0)
+        self.assertEqual(body["schedule"]["timezone"], "Asia/Kolkata")
         self.assertEqual(body["schedule"]["risk_days"], 7)
+        self.assertIn(body.get("interpreter"), ("rules", "model"))
+        self.assertIn("interpreter_meta", body)
+
+    def test_daily_schedule_next_run_is_9am_ist(self):
+        from zoneinfo import ZoneInfo
+
+        sales, inv = _copy(self.user.id, "A", "cont_daily")
+        resp = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "timezone": "Asia/Kolkata",
+                "schedule_type": "cron_daily",
+                "hour": 9,
+                "minute": 0,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["status"], "active")
+        act = body["activation"]
+        self.assertEqual(act["schedule_type"], "cron_daily")
+        self.assertEqual(act["hour"], 9)
+        self.assertEqual(act["minute"], 0)
+        self.assertEqual(act["timezone"], "Asia/Kolkata")
+        self.assertTrue(body["brief"]["timeline"])
+        self.assertTrue(all(s.get("status") == "completed" for s in body["brief"]["timeline"]))
+        nxt = datetime.fromisoformat(act["next_run_at"].replace("Z", "+00:00"))
+        local = nxt.astimezone(ZoneInfo("Asia/Kolkata"))
+        self.assertEqual(local.hour, 9)
+        self.assertEqual(local.minute, 0)
+        # Pause / resume persists controls
+        wid = body["workflow_id"]
+        paused = self.client.post(
+            f"/api/shift/workflows/{wid}/schedule",
+            json={"paused": True},
+            cookies=self.cookies,
+        ).json()
+        self.assertTrue(paused["schedule"]["paused"])
+        resumed = self.client.post(
+            f"/api/shift/workflows/{wid}/schedule",
+            json={"paused": False},
+            cookies=self.cookies,
+        ).json()
+        self.assertFalse(resumed["schedule"]["paused"])
+        self.assertTrue(resumed["schedule"]["enabled"])
+        self.assertTrue(resumed["schedule"]["next_run_at"])
+        reopen = self.client.get(f"/api/shift/workflows/{wid}/resume", cookies=self.cookies).json()
+        self.assertTrue(reopen["schedule"])
+        self.assertEqual(reopen["schedule"]["schedule_type"], "cron_daily")
+        self.assertTrue(reopen["timeline"])
+
+    def test_deliver_sample_queues_without_run_now(self):
+        sales, inv = _copy(self.user.id, "A", "cont_deliver")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "schedule_type": "interval",
+                "interval_seconds": 20,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+        first_run = act["brief"]["run_id"]
+        delivery = self.client.post(
+            f"/api/shift/workflows/{wid}/deliver-sample?fixture=D",
+            cookies=self.cookies,
+        )
+        self.assertEqual(delivery.status_code, 200, delivery.text)
+        body = delivery.json()
+        self.assertEqual(body["status"], "queued")
+        self.assertEqual(body["sales_file"], "sales.csv")
+        self.assertEqual(body["inventory_file"], "inventory.csv")
+        # Deliver must not create a new run immediately
+        runs = self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json()
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(runs[0]["run_id"], first_run)
+        # Scheduler then publishes exactly one new brief from inbox
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_slot_id"] = None
+            schedule["last_slot_id"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claimed = claim_due_workflows(db)
+            self.assertTrue(any(w.workflow_id == wid for w, _ in claimed))
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(result["status"], "succeeded", result)
+            self.assertEqual(result.get("triggered_by"), "shift_scheduler")
+            brief2 = shift_tools.get_brief(db, self.user.id, wf)
+            self.assertEqual(brief2["as_of_date"], "2026-03-08")
+            self.assertEqual(brief2["diff"]["newly_at_risk"], ["P2"])
+            self.assertEqual(brief2["diff"]["cleared_risk"], ["P1"])
+        finally:
+            db.close()
+        runs2 = self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json()
+        self.assertEqual(len(runs2), 2)
 
     def test_activate_runs_tools_and_schedules(self):
         sales, inv = _copy(self.user.id, "A", "cont_act")
@@ -141,6 +258,7 @@ class ShiftContinuousTests(unittest.TestCase):
                 "instruction": GOAL,
                 "sales_path": sales,
                 "inventory_path": inv,
+                "schedule_type": "interval",
                 "interval_seconds": 10,
                 "run_now": True,
                 "run_async": False,
@@ -220,6 +338,7 @@ class ShiftContinuousTests(unittest.TestCase):
                 "instruction": GOAL,
                 "sales_path": sales,
                 "inventory_path": inv,
+                "schedule_type": "interval",
                 "run_now": True,
                 "run_async": False,
                 "interval_seconds": 30,
@@ -228,6 +347,7 @@ class ShiftContinuousTests(unittest.TestCase):
         ).json()
         wid = act["workflow_id"]
         run_id = act["brief"]["run_id"]
+        self.assertTrue(act["brief"].get("timeline"))
         brief = self.client.get(
             f"/api/shift/workflows/{wid}/brief?run_id={run_id}",
             cookies=self.cookies,

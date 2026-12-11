@@ -129,17 +129,36 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
         <label class="form-label" for="shift-tz">Timezone</label>
         <input id="shift-tz" class="form-control" value="Asia/Kolkata">
       </div>
-      <div class="col-md-4">
+      <div class="col-md-8">
+        <label class="form-label d-block">Schedule mode</label>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" name="shift-sched-mode" id="shift-sched-daily" value="cron_daily" checked>
+          <label class="form-check-label" for="shift-sched-daily">Daily</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" name="shift-sched-mode" id="shift-sched-interval" value="interval">
+          <label class="form-check-label" for="shift-sched-interval">Demo interval</label>
+        </div>
+      </div>
+    </div>
+    <div class="row g-3 mb-2">
+      <div class="col-md-4" id="shift-daily-fields">
+        <label class="form-label" for="shift-schedule-hour">Daily hour</label>
+        <input type="number" id="shift-schedule-hour" class="form-control" value="9" min="0" max="23">
+        <label class="form-label mt-2" for="shift-schedule-minute">Minute</label>
+        <input type="number" id="shift-schedule-minute" class="form-control" value="0" min="0" max="59">
+      </div>
+      <div class="col-md-4 d-none" id="shift-interval-fields">
         <label class="form-label" for="shift-interval">Demo interval (seconds)</label>
         <input type="number" id="shift-interval" class="form-control" value="20" min="5" max="86400">
       </div>
-      <div class="col-md-4">
-        <label class="form-label" for="shift-schedule-hour">Daily hour (when not using interval)</label>
-        <input type="number" id="shift-schedule-hour" class="form-control" value="9" min="0" max="23">
+      <div class="col-md-8">
+        <div id="shift-interpret-preview" class="alert alert-light border small mb-0">Review the instruction to see the proposed schedule.</div>
       </div>
     </div>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <button type="button" class="btn btn-outline-secondary" id="shift-use-samples"><i class="fas fa-flask me-1"></i>Use sample CSVs</button>
+      <button type="button" class="btn btn-outline-secondary" id="shift-review"><i class="fas fa-eye me-1"></i>Review understanding</button>
       <button type="button" class="btn btn-outline-primary" id="shift-start"><i class="fas fa-play me-1"></i>Guided start</button>
       <button type="button" class="btn btn-primary" id="shift-activate"><i class="fas fa-bolt me-1"></i>Activate continuous workflow</button>
     </div>
@@ -149,13 +168,32 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
 
 <section id="shift-step-agent" class="shift-step tool-card card mb-4">
   <div class="card-body">
-    <h5 class="card-title">Agent activity</h5>
+    <h5 class="card-title">Agent activity &amp; schedule</h5>
+    <div id="shift-interpreter-meta" class="shift-meta mb-2"></div>
     <div id="shift-tool-calls" class="shift-quality-summary mb-3"></div>
     <div id="shift-schedule-panel" class="shift-meta mb-3"></div>
-    <div class="d-flex flex-wrap gap-2">
+    <div id="shift-delivery-panel" class="shift-quality-summary mb-3"></div>
+    <div id="shift-blocked-panel" class="alert alert-warning d-none mb-3"></div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
       <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause schedule</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume schedule</button>
       <button type="button" class="btn btn-sm btn-outline-primary" id="shift-run-now">Run now</button>
+    </div>
+    <h6>Deliver new data</h6>
+    <p class="shift-meta">Upload sales and inventory together for the next scheduled run. This queues the pair — it does not run immediately.</p>
+    <div class="row g-2 align-items-end mb-2">
+      <div class="col-md-4">
+        <label class="form-label" for="shift-deliver-sales">Sales CSV</label>
+        <input type="file" id="shift-deliver-sales" class="form-control form-control-sm" accept=".csv">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="shift-deliver-inventory">Inventory CSV</label>
+        <input type="file" id="shift-deliver-inventory" class="form-control form-control-sm" accept=".csv">
+      </div>
+      <div class="col-md-4 d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-primary" id="shift-deliver">Deliver new data</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-deliver-sample">Load next-day sample</button>
+      </div>
     </div>
   </div>
 </section>

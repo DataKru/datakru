@@ -63,15 +63,18 @@ Tables are also created via `Base.metadata.create_all` on app startup (model imp
 - Local preview: `http://127.0.0.1:8000/tools/shift`
 - Demo login: `shift_demo` / `shift123`
 - Unattended input path: `uploads/user_{id}/shift_inbox/{workflow_id}/sales.csv` + `inventory.csv`
+- UI delivery: **Deliver new data** / **Load next-day sample** (queues the pair; does not Run now)
+- Schedule modes: **Daily** (cron from instruction time + timezone) or **Demo interval**
+- Interpreter: configured OpenAI-compatible model when key available; rules fallback recorded without raw provider errors
 
 ## Tests run
 
 ```bash
 cd dataengineeringapp
-.venv/bin/python -m unittest tests.test_shift_unit tests.test_shift_dates tests.test_shift_integration -v
+.venv/bin/python -m unittest tests.test_shift_unit tests.test_shift_dates tests.test_shift_integration tests.test_shift_continuous -v
 ```
 
-25 tests: mapping/metrics/planner/path units; date inference + coverage (file min/max alone ≠ full); mixed-date inventory regression; sample→golden brief; alias fixture B; inventory rerun diff; missing-column stale brief; resume; duplicate-run guard; cross-account denial.
+31 tests: mapping/metrics/planner/path units; date inference + coverage; mixed-date inventory; sample→golden brief; alias fixture B; inventory rerun diff; missing-column stale brief; resume; duplicate-run guard; cross-account denial; continuous activate/tools; daily 9 AM IST next-run; deliver-sample without run-now; missing-inbox block/recover; previous-run brief.
 
 ## Demo steps
 
