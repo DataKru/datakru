@@ -132,41 +132,34 @@
     }
     .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
 
-    .dk-hero { padding: var(--dk-space-20) 0 var(--dk-space-16); }
+    .dk-hero { padding: var(--dk-space-16) 0 var(--dk-space-14); }
     .dk-hero-split {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
-      gap: var(--dk-space-12);
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
+      gap: var(--dk-space-10) var(--dk-space-12);
       align-items: center;
     }
-    .dk-hero-copy .dk-eyebrow { margin-bottom: var(--dk-space-8); }
-    .dk-eyebrow { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs); color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px; border-radius: var(--dk-radius-pill); }
-    .dk-hero-title-stack {
-      display: flex;
-      flex-direction: column;
-      gap: var(--dk-space-5);
-      max-width: 680px;
-      margin: 0 0 var(--dk-space-6);
-    }
-    .dk-hero-brand-line {
+    .dk-hero-copy { min-width: 0; }
+    .dk-hero-visual-wrap { min-width: 0; }
+    .dk-eyebrow { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs); color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px; border-radius: var(--dk-radius-pill); margin-bottom: var(--dk-space-6); }
+    .dk-hero-title {
       font-family: var(--dk-font-display);
-      font-size: clamp(1.25rem, 2.8vw, 1.75rem);
-      font-weight: 500;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      color: var(--dk-fg);
-    }
-    .dk-hero-title-core {
-      font-family: var(--dk-font-display);
-      font-size: var(--dk-text-display-md);
+      font-size: clamp(2.2rem, 4.6vw, 3.4rem);
       font-weight: 500;
       letter-spacing: var(--dk-tracking-display);
-      line-height: var(--dk-leading-display);
-      margin: 0;
+      line-height: 1.05;
+      margin: 0 0 var(--dk-space-5);
       color: var(--dk-fg);
+      max-width: 12ch;
     }
-    .dk-hero-sub { font-size: var(--dk-text-lg); color: var(--dk-fg-muted); line-height: 1.55; max-width: 520px; margin: 0 0 var(--dk-space-10); }
-    .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; }
+    .dk-hero-sub {
+      font-size: var(--dk-text-lg);
+      color: var(--dk-fg-muted);
+      line-height: 1.55;
+      max-width: 28rem;
+      margin: 0 0 var(--dk-space-8);
+    }
+    .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; align-items: center; }
     .dk-btn { display: inline-flex; align-items: center; gap: var(--dk-space-2); padding: 13px 22px; border-radius: var(--dk-radius-md); font-size: var(--dk-text-sm); font-weight: 500; text-decoration: none; transition: opacity var(--dk-duration-fast) var(--dk-ease); border: 0.5px solid transparent; cursor: pointer; }
     .dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
     .dk-btn-primary:hover { opacity: 0.9; }
@@ -174,83 +167,9 @@
     .dk-btn-secondary:hover { background: var(--dk-ash-soft); }
     .dk-btn-link {
       border: none; background: none; padding: 13px 4px; color: var(--dk-fg-muted);
-      text-decoration: underline; text-underline-offset: 3px;
+      text-decoration: none;
     }
     .dk-btn-link:hover { color: var(--dk-fg); }
-
-    .dk-shift-launch {
-      padding: var(--dk-space-16) 0;
-      border-top: 0.5px solid var(--dk-ash-soft);
-    }
-    .dk-shift-launch-split {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(300px, 1.05fr);
-      gap: var(--dk-space-10) var(--dk-space-12);
-      align-items: center;
-    }
-    .dk-shift-launch-product {
-      font-family: var(--dk-font-display);
-      font-size: clamp(1.25rem, 2.4vw, 1.55rem);
-      font-weight: 500;
-      letter-spacing: -0.03em;
-      margin: var(--dk-space-3) 0 var(--dk-space-4);
-      color: var(--dk-fg);
-    }
-    .dk-shift-launch-product span { color: var(--dk-accent); }
-    .dk-shift-launch-title {
-      font-family: var(--dk-font-display);
-      font-size: clamp(1.6rem, 3.2vw, 2.35rem);
-      font-weight: 500;
-      letter-spacing: var(--dk-tracking-heading);
-      line-height: 1.12;
-      margin: 0 0 var(--dk-space-4);
-      color: var(--dk-fg);
-      max-width: 16ch;
-    }
-    .dk-shift-launch-sub {
-      font-size: var(--dk-text-base);
-      color: var(--dk-fg-muted);
-      line-height: 1.55;
-      max-width: 34rem;
-      margin: 0 0 var(--dk-space-8);
-    }
-    .dk-shift-launch-visual { min-width: 0; }
-
-    .dk-hero-demo {
-      border: 0.5px solid var(--dk-ash-soft);
-      border-radius: var(--dk-radius-lg);
-      background: var(--dk-bg-elevated);
-      overflow: hidden;
-      min-height: 320px;
-    }
-    .dk-hero-video {
-      display: block;
-      width: 100%;
-      height: auto;
-      min-height: 320px;
-      object-fit: cover;
-      background: var(--dk-bg-elevated);
-    }
-    .dk-hero-visual {
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      padding: var(--dk-space-8);
-      min-height: 320px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .dk-hero-visual svg { width: 100%; height: auto; max-width: 420px; }
-    .dk-hero-visual-cap {
-      font-family: var(--dk-font-mono);
-      font-size: var(--dk-text-nano);
-      letter-spacing: var(--dk-tracking-overline);
-      text-transform: uppercase;
-      color: var(--dk-fg-subtle);
-      text-align: center;
-      margin-top: var(--dk-space-4);
-    }
 
     .dk-section-head { margin-bottom: var(--dk-space-10); }
     .dk-section-title { font-family: var(--dk-font-display); font-size: var(--dk-text-h2); font-weight: 500; letter-spacing: var(--dk-tracking-heading); line-height: var(--dk-leading-heading); margin: var(--dk-space-4) 0 0; color: var(--dk-fg); max-width: var(--dk-prose-max); }
@@ -341,13 +260,8 @@
 
     @media (max-width: 1024px) {
       .dk-nav-links { gap: 1.25rem; }
-      .dk-shift-launch-split { grid-template-columns: 1fr; }
-      .dk-shift-launch-title { max-width: none; }
-    }
-
-    @media (max-width: 960px) {
-      .dk-hero-split { grid-template-columns: 1fr; }
-      .dk-hero-visual { order: -1; max-width: 480px; margin: 0 auto; width: 100%; }
+      .dk-hero-split { grid-template-columns: 1fr; gap: var(--dk-space-8); }
+      .dk-hero-title { max-width: none; }
     }
 
     @media (max-width: 900px) {
@@ -374,13 +288,13 @@
       .dk-how-layout { grid-template-columns: 1fr; }
       .dk-diagram { order: -1; max-width: 480px; margin: 0 auto var(--dk-space-8); width: 100%; }
       .dk-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .dk-shift-launch { padding: var(--dk-space-12) 0; }
+      .dk-hero { padding: var(--dk-space-8) 0 var(--dk-space-10); }
     }
 
     @media (max-width: 640px) {
       .dk-container { padding: 0 var(--dk-space-4); }
-      .dk-hero-title-core { font-size: clamp(2rem, 9vw, 2.6rem); }
-      .dk-hero-sub { font-size: 16px; }
+      .dk-hero-title { font-size: clamp(1.85rem, 8.5vw, 2.4rem); }
+      .dk-hero-sub { font-size: 16px; margin-bottom: var(--dk-space-5); }
       .dk-coming-grid { grid-template-columns: 1fr; }
       .dk-footer-grid { grid-template-columns: 1fr; }
       .dk-footer-meta { flex-direction: column; align-items: flex-start; }
@@ -397,7 +311,7 @@
         <div class="dk-nav-links" id="primary-nav">
           <a href="/platform">Platform</a>
           <a href="/tools">Tools</a>
-          <a href="#shift">Shift</a>
+          <a href="#sample-run">Shift</a>
           <a href="/docs">Docs</a>
           <a href="/blogs">Blog</a>
           {% if user %}
@@ -419,82 +333,19 @@
             <span class="dk-signal-dot"></span>
             <span>Free beta — fair-use limits apply</span>
           </div>
-          <h1 id="hero-heading" class="dk-hero-title-stack">
-            <span class="dk-hero-brand-line">datakru<span class="dk-nav-brand-dot">.</span></span>
-            <span class="dk-hero-title-core">Give every builder the power to ship with data.</span>
-          </h1>
-          <p class="dk-hero-sub">Start with file uploads, then run quality, pipelines, and jobs on one surface. Built for solo builders and small teams in beta — one account per person today; team workspaces and connectors are on the roadmap.</p>
+          <h1 id="hero-heading" class="dk-hero-title">Give every builder the power to ship with data.</h1>
+          <p class="dk-hero-sub">Upload your files, check data quality, and run workflows in one workspace.</p>
           <div class="dk-actions">
             {% if user %}
-            <a href="/auth/dashboard" class="dk-btn dk-btn-primary">Workspace →</a>
-            <a href="/tools" class="dk-btn dk-btn-secondary">Explore tools</a>
+            <a href="/auth/dashboard" class="dk-btn dk-btn-primary">Start building</a>
+            <a href="#sample-run" class="dk-btn dk-btn-link">See Shift in action →</a>
             {% else %}
-            <a href="/auth/register" class="dk-btn dk-btn-primary">Start free →</a>
-            <a href="/blogs" class="dk-btn dk-btn-secondary">Read the blog</a>
+            <a href="/auth/register" class="dk-btn dk-btn-primary">Start building</a>
+            <a href="#sample-run" class="dk-btn dk-btn-link">See Shift in action →</a>
             {% endif %}
           </div>
         </div>
-        <div>
-          <div class="dk-hero-demo">
-            <video
-              class="dk-hero-video"
-              autoplay
-              muted
-              loop
-              playsinline
-              preload="metadata"
-              poster="/static/demo/disha-demo-poster.png"
-              aria-label="20 to 30 second DataKru demo: upload a messy CSV and Disha flags what is broken."
-            >
-              <source src="/static/demo/disha-demo.webm" type="video/webm">
-              <source src="/static/demo/disha-demo.mp4" type="video/mp4">
-              <div class="dk-hero-visual" role="img" aria-label="Schematic: sources flow into DataKru, then into charts and answers.">
-            <svg viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <!-- Sources row -->
-              <rect x="24" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1"/>
-              <text x="68" y="63" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.12em">CSV</text>
-              <rect x="128" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
-              <text x="172" y="63" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="8" letter-spacing="0.08em">CONNECTORS</text>
-              <rect x="232" y="40" width="88" height="36" rx="2" stroke="var(--dk-fg)" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
-              <text x="276" y="63" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="8" letter-spacing="0.08em">LATER</text>
-              <path d="M68 76 L68 108 M172 76 L172 108 M276 76 L276 108" stroke="var(--dk-fg)" stroke-width="1"/>
-              <path d="M68 108 L276 108 L276 120" stroke="var(--dk-fg)" stroke-width="1" fill="none"/>
-              <!-- Medium / surface -->
-              <rect x="120" y="120" width="180" height="72" rx="2" stroke="var(--dk-fg)" stroke-width="1.25" fill="none"/>
-              <text x="210" y="152" text-anchor="middle" fill="var(--dk-fg)" font-family="var(--dk-font-display)" font-size="14" font-weight="500" letter-spacing="-0.02em">One surface</text>
-              <text x="210" y="172" text-anchor="middle" fill="var(--dk-fg-muted)" font-family="var(--dk-font-body)" font-size="10">ingest · quality · explore</text>
-              <path d="M210 192 L210 220" stroke="var(--dk-fg)" stroke-width="1"/>
-              <!-- Output: simple bars + line -->
-              <path d="M140 240 L140 288 M180 228 L180 288 M220 252 L220 288 M260 236 L260 288 M300 244 L300 288" stroke="var(--dk-fg)" stroke-width="1.25" stroke-linecap="square"/>
-              <line x1="120" y1="288" x2="320" y2="288" stroke="var(--dk-ash-soft)" stroke-width="0.75"/>
-              <text x="210" y="318" text-anchor="middle" fill="var(--dk-fg-subtle)" font-family="var(--dk-font-mono)" font-size="9" letter-spacing="0.22em">INSIGHT</text>
-            </svg>
-              </div>
-            </video>
-          </div>
-          <p class="dk-hero-visual-cap">From raw inputs to answers — without leaving the workspace</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="dk-shift-launch" id="shift" aria-labelledby="shift-heading">
-      <div class="dk-shift-launch-split">
-        <div>
-          <div class="dk-overline">New · launching in beta</div>
-          <p class="dk-shift-launch-product">DataKru Shift<span>.</span></p>
-          <h2 id="shift-heading" class="dk-shift-launch-title">Know what could run out in the next seven days.</h2>
-          <p class="dk-shift-launch-sub">Deliver your sales and inventory files. Shift checks them on schedule, explains what changed, and alerts you when a product you’re watching recovers.</p>
-          <div class="dk-actions">
-            {% if user %}
-            <a href="/tools/shift" class="dk-btn dk-btn-primary">Open Shift</a>
-            <a href="#sample-run" class="dk-btn dk-btn-link">See a sample run</a>
-            {% else %}
-            <a href="/auth/login?next=/tools/shift" class="dk-btn dk-btn-primary">Get started with Shift</a>
-            <a href="#sample-run" class="dk-btn dk-btn-link">See a sample run</a>
-            {% endif %}
-          </div>
-        </div>
-        <div class="dk-shift-launch-visual">
+        <div class="dk-hero-visual-wrap">
           {% include "partials/shift_sample_run.html" %}
         </div>
       </div>
@@ -503,7 +354,7 @@
     <section class="dk-tools" aria-labelledby="tools-heading">
       <div class="dk-section-head">
         <div class="dk-overline">The platform · one surface</div>
-        <h2 id="tools-heading" class="dk-section-title">Everything you need on one surface</h2>
+        <h2 id="tools-heading" class="dk-section-title">One workspace for data work</h2>
       </div>
       <div class="dk-tools-grid">
         <div class="dk-tool">

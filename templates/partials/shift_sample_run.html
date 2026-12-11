@@ -1,81 +1,77 @@
 {# Public read-only sample run — verified demo fixtures (P2 20 → 5 → 8.75). #}
-{% set sample_compact = sample_compact|default(false) %}
 {% set max_days = 21 %}
 {% set risk_days = 7 %}
 {% set threshold_pct = (risk_days / max_days * 100) %}
-<figure class="dk-sample-run{% if sample_compact %} dk-sample-run--compact{% endif %}" id="sample-run" aria-labelledby="sample-run-title">
+<figure class="dk-sample-run" id="sample-run" aria-labelledby="sample-run-title">
   <div class="dk-sample-run-chrome">
-    <figcaption id="sample-run-title" class="dk-sample-run-title">Shift · Sample run</figcaption>
+    <div class="dk-sample-run-brand">
+      <figcaption id="sample-run-title" class="dk-sample-run-title">DataKru Shift</figcaption>
+      <span class="dk-sample-run-launch">Launching soon</span>
+    </div>
     <span class="dk-sample-run-badge">Sample data</span>
   </div>
 
   <ol class="dk-sample-flow" aria-label="How this sample run works">
     <li class="dk-sample-flow-step">
-      <span class="dk-sample-flow-kicker">01 · Deliver</span>
-      <span class="dk-sample-flow-body">Sales + inventory files arrive</span>
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5.5L13 6v7.5H4V2.5Z" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.2"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">Files received</span>
     </li>
-    <li class="dk-sample-flow-step" aria-hidden="true">
-      <span class="dk-sample-flow-arrow"></span>
-    </li>
+    <li class="dk-sample-flow-step" aria-hidden="true"><span class="dk-sample-flow-arrow"></span></li>
     <li class="dk-sample-flow-step">
-      <span class="dk-sample-flow-kicker">02 · Schedule</span>
-      <span class="dk-sample-flow-body">Daily check verifies inputs</span>
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2" stroke="currentColor" stroke-width="1.2"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">9:00 AM check</span>
     </li>
-    <li class="dk-sample-flow-step" aria-hidden="true">
-      <span class="dk-sample-flow-arrow"></span>
-    </li>
+    <li class="dk-sample-flow-step" aria-hidden="true"><span class="dk-sample-flow-arrow"></span></li>
     <li class="dk-sample-flow-step">
-      <span class="dk-sample-flow-kicker">03 · Brief</span>
-      <span class="dk-sample-flow-body">Publishes what’s at risk</span>
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">Brief published</span>
     </li>
   </ol>
 
-  <div class="dk-sample-chart" role="img" aria-label="P2 days of cover across three checks: 20 days, then 5 days at risk, then 8.75 days recovered">
+  <div class="dk-sample-chart" role="img" aria-label="P2 days of stock left: Mar 7 20 days, Mar 8 5 days at risk, Mar 9 8.75 days recovered">
     <div class="dk-sample-chart-head">
-      <div>
-        <div class="dk-sample-chart-product">P2 · days of cover</div>
-        <p class="dk-sample-chart-lede">Shared 0–{{ max_days }}d scale · seven-day risk threshold</p>
-      </div>
-      <div class="dk-sample-chart-callout">
-        <span class="dk-sample-risk">At risk below {{ risk_days }}d</span>
-      </div>
+      <div class="dk-sample-chart-product">P2 · Days of stock left</div>
+      <span class="dk-sample-risk">7d risk threshold</span>
     </div>
 
     <div class="dk-sample-scale" style="--dk-threshold: {{ '%.4f'|format(threshold_pct) }}%;">
       <span>0</span>
-      <span class="dk-sample-scale-risk" style="left: {{ '%.4f'|format(threshold_pct) }}%;">{{ risk_days }}d risk</span>
-      <span class="dk-sample-scale-end">{{ max_days }}d</span>
+      <span class="dk-sample-scale-risk" style="left: {{ '%.4f'|format(threshold_pct) }}%;">7d</span>
+      <span class="dk-sample-scale-end">21d</span>
     </div>
 
     <div class="dk-sample-bars">
       <div class="dk-sample-row">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Before</span>
-          <span class="dk-sample-row-note">20.0d · clear</span>
+          <span class="dk-sample-row-label">Mar 7</span>
         </div>
         <div class="dk-sample-track" style="--dk-threshold: {{ '%.4f'|format(threshold_pct) }}%;">
           <div class="dk-sample-marker" aria-hidden="true"></div>
-          <div class="dk-sample-fill ok" style="width: {{ '%.4f'|format(20 / max_days * 100) }}%;"></div>
+          <div class="dk-sample-fill clear" style="width: {{ '%.4f'|format(20 / max_days * 100) }}%;"></div>
         </div>
-        <div class="dk-sample-value">20.0d</div>
+        <div class="dk-sample-value">20d</div>
       </div>
 
       <div class="dk-sample-row dk-sample-row--focus">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Check</span>
-          <span class="dk-sample-row-note risk">5.0d · newly at risk</span>
+          <span class="dk-sample-row-label">Mar 8</span>
         </div>
         <div class="dk-sample-track" style="--dk-threshold: {{ '%.4f'|format(threshold_pct) }}%;">
           <div class="dk-sample-marker" aria-hidden="true"></div>
           <div class="dk-sample-fill at-risk" style="width: {{ '%.4f'|format(5 / max_days * 100) }}%;"></div>
         </div>
-        <div class="dk-sample-value risk">5.0d</div>
+        <div class="dk-sample-value risk">5d</div>
       </div>
 
       <div class="dk-sample-row">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Later</span>
-          <span class="dk-sample-row-note ok">8.75d · recovered</span>
+          <span class="dk-sample-row-label">Mar 9</span>
         </div>
         <div class="dk-sample-track" style="--dk-threshold: {{ '%.4f'|format(threshold_pct) }}%;">
           <div class="dk-sample-marker" aria-hidden="true"></div>
@@ -87,7 +83,9 @@
   </div>
 
   <div class="dk-sample-notice" role="status">
-    <div class="dk-sample-notice-kicker">In-app watch · fired once</div>
-    <p class="dk-sample-notice-copy">P2 reached 8.75 days of cover (threshold 7). Previously 5.0.</p>
+    <span class="dk-sample-notice-bell" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.2a3.4 3.4 0 0 0-3.4 3.4v2.1l-1.2 1.8h9.2L11.4 7.7V5.6A3.4 3.4 0 0 0 8 2.2Z" stroke="currentColor" stroke-width="1.2"/><path d="M6.4 12.2a1.6 1.6 0 0 0 3.2 0" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </span>
+    <p class="dk-sample-notice-copy">P2 recovered to 8.75 days of cover</p>
   </div>
 </figure>
