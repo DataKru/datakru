@@ -17,6 +17,7 @@ from app.routers.auth import get_current_user_from_cookie
 from app.schemas.job import JobResponse
 from app.schemas.shift import (
     AgentActivateRequest,
+    AskShiftRequest,
     BriefResponse,
     DeliveryStatusResponse,
     EvidenceResponse,
@@ -32,12 +33,14 @@ from app.schemas.shift import (
     SchemaInspectResponse,
     ShiftRunResponse,
     ShiftWorkflowResponse,
+    WatchPauseRequest,
     WorkflowCreate,
     WorkflowUpdatePaths,
 )
 from app.services.job_service import JobService
 from app.services.shift import tools as shift_tools
 from app.services.shift.agent import activate_continuous_workflow, interpret_instruction, set_schedule_paused
+from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
 from app.services.shift.scheduler import compute_next_run_at, poll_once
 from app.utils.user_paths import UserPathError
@@ -307,6 +310,62 @@ async def get_delivery(
     return DeliveryStatusResponse(**shift_tools.get_delivery_status(wf))
 
 
+@router.post("/workflows/{workflow_id}/ask")
+async def ask_workflow(
+    workflow_id: str,
+    body: AskShiftRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    try:
+        return ask_shift(
+            db,
+            user.id,
+            wf,
+            question=body.question,
+            approve_watch=body.approve_watch,
+            watch_product_id=body.watch_product_id,
+            watch_threshold_days=body.watch_threshold_days,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/workflows/{workflow_id}/watches")
+async def get_watches(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return list_watches(wf)
+
+
+@router.post("/workflows/{workflow_id}/watches/{watch_id}")
+async def pause_watch(
+    workflow_id: str,
+    watch_id: str,
+    body: WatchPauseRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    try:
+        return set_watch_paused(db, wf, watch_id, body.paused)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.get("/workflows/{workflow_id}/timeline")
 async def get_timeline(
     workflow_id: str,
@@ -463,6 +522,8 @@ async def resume_workflow(
         tool_calls=(payload.get("brief") or {}).get("tool_calls") or agent.get("tool_calls"),
         interpreter=(agent.get("interpreted") or {}).get("interpreter_meta")
         or {"used_model": False, "mode": agent.get("interpreted", {}).get("interpreter") if isinstance(agent.get("interpreted"), dict) else None},
+        watches=list(rules.get("watches") or []),
+        notifications=list(rules.get("notifications") or []),
     )
 
 

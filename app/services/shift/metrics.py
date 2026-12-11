@@ -116,20 +116,24 @@ def compute_stockout_brief(
         days_remaining: Optional[float] = None
         at_risk = False
 
+        sales_status = "ok"
         if stock_val is None:
             incomplete = True
+            sales_status = "invalid"
             explanation = (
                 f"{product_id}: stock on hand is missing, so Shift cannot make a confident recommendation."
             )
         elif not had_rows:
             # Missing sales (no rows) — distinct from zero sales
             incomplete = True
+            sales_status = "missing"
             explanation = (
                 f"{product_id}: no sales in the {lookback_days}-day window ending {end.date()}; "
                 f"stock on hand is {stock_val:g}. Missing sales data is not treated as zero demand."
             )
         elif pd.isna(units):
             incomplete = True
+            sales_status = "invalid"
             explanation = (
                 f"{product_id}: sales rows exist in the lookback window but units sold are invalid; "
                 f"stock on hand is {stock_val:g}."
@@ -139,6 +143,7 @@ def compute_stockout_brief(
             sales_rate = units_f / float(lookback_days)
             if sales_rate <= 0:
                 incomplete = True
+                sales_status = "zero"
                 explanation = (
                     f"{product_id}: recorded zero units sold over {lookback_days} days "
                     f"(not missing data); stock on hand is {stock_val:g}. "
@@ -167,6 +172,7 @@ def compute_stockout_brief(
                 "days_remaining": None if days_remaining is None else round(float(days_remaining), 2),
                 "at_risk": bool(at_risk),
                 "incomplete": bool(incomplete),
+                "sales_status": sales_status,
                 "explanation": explanation,
             }
         )

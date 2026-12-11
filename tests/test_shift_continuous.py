@@ -364,5 +364,190 @@ class ShiftContinuousTests(unittest.TestCase):
         self.assertTrue(evidence.get("inventory_path"))
 
 
+    def test_ask_shift_extra_units_and_watch_notification(self):
+        sales, inv = _copy(self.user.id, "A", "ask_a")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "schedule_type": "interval",
+                "interval_seconds": 12,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+        # Day-2 via deliver-sample path
+        self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=D", cookies=self.cookies)
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_slot_id"] = None
+            schedule["claimed_batch_id"] = None
+            schedule["last_slot_id"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claim_due_workflows(db)
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(result["status"], "succeeded", result)
+            self.assertTrue(result.get("batch_id"))
+        finally:
+            db.close()
+
+        why = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={"question": "Why did P2 become newly at risk?"},
+            cookies=self.cookies,
+        ).json()
+        self.assertIn("P2", why["answer"])
+        self.assertEqual(why["tool_calls"][0]["tool"], "compare_product_across_briefs")
+
+        units = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={"question": "How many extra units would give P2 14 days of cover?"},
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(units.get("extra_units"), 9)
+        self.assertIn("5", units["answer"])
+
+        watch = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={
+                "question": "Tell me when P2 gets back to seven days of cover.",
+                "approve_watch": True,
+                "watch_product_id": "P2",
+                "watch_threshold_days": 7,
+            },
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(watch["status"], "ok")
+        self.assertTrue(watch.get("watch"))
+
+        # Fixture E: P2 to 10 days cover
+        self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=E", cookies=self.cookies)
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_slot_id"] = None
+            schedule["claimed_batch_id"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claim_due_workflows(db)
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(result["status"], "succeeded", result)
+            notes = (wf.rules or {}).get("notifications") or []
+            self.assertTrue(notes, "expected one watch notification")
+            self.assertEqual(notes[-1]["product_id"], "P2")
+            # Replay same run evaluation should not duplicate
+            from app.services.shift.ask import evaluate_watches_after_brief
+
+            run = shift_tools.get_run_for_user(db, result["run_id"], self.user.id)
+            evaluate_watches_after_brief(db, wf, run)
+            db.refresh(wf)
+            notes2 = (wf.rules or {}).get("notifications") or []
+            self.assertEqual(len(notes2), len(notes))
+        finally:
+            db.close()
+
+    def test_malformed_batch_blocks_once_and_recovers(self):
+        sales, inv = _copy(self.user.id, "A", "bad_batch")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "schedule_type": "interval",
+                "interval_seconds": 10,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+        verified = act["brief"]["run_id"]
+        # Write invalid CSVs via deliver API
+        bad_sales = REPO_ROOT / "uploads" / f"user_{self.user.id}" / "bad_sales.csv"
+        bad_inv = REPO_ROOT / "uploads" / f"user_{self.user.id}" / "bad_inv.csv"
+        bad_sales.write_text("foo,bar\n1,2\n", encoding="utf-8")
+        bad_inv.write_text("foo,bar\n1,2\n", encoding="utf-8")
+        with bad_sales.open("rb") as fs, bad_inv.open("rb") as fi:
+            resp = self.client.post(
+                f"/api/shift/workflows/{wid}/deliver",
+                files={"sales": ("sales.csv", fs, "text/csv"), "inventory": ("inventory.csv", fi, "text/csv")},
+                cookies=self.cookies,
+            )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        batch_id = resp.json()["batch_id"]
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_batch_id"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claim_due_workflows(db)
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            blocked = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertEqual(blocked.get("batch_id"), batch_id)
+            brief = shift_tools.get_brief(db, self.user.id, wf)
+            self.assertEqual(brief["run_id"], verified)
+            # Same blocked batch must not be reclaimed
+            schedule = dict((wf.rules or {})["schedule"])
+            self.assertIn(batch_id, schedule.get("blocked_batch_ids") or [])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_batch_id"] = None
+            rules = dict(wf.rules or {})
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            discovery = shift_tools.discover_inbox_inputs(self.user.id, wid, schedule)
+            self.assertTrue(discovery.get("blocked") or discovery.get("batch_id") != batch_id)
+        finally:
+            db.close()
+        # Corrected delivery recovers
+        self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=D", cookies=self.cookies)
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            schedule = dict(rules["schedule"])
+            schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            schedule["claim_status"] = None
+            schedule["claimed_batch_id"] = None
+            rules["schedule"] = schedule
+            wf.rules = rules
+            db.commit()
+            claim_due_workflows(db)
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            ok = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            self.assertEqual(ok["status"], "succeeded", ok)
+            brief = shift_tools.get_brief(db, self.user.id, wf)
+            self.assertEqual(brief["as_of_date"], "2026-03-08")
+        finally:
+            db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

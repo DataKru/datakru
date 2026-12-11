@@ -113,6 +113,7 @@ class BriefRow(BaseModel):
     days_remaining: Optional[float] = None
     at_risk: bool = False
     incomplete: bool = False
+    sales_status: Optional[str] = None  # ok | missing | zero | invalid
     explanation: str = ""
 
 
@@ -173,6 +174,7 @@ class ScheduleUpdateRequest(BaseModel):
 class DeliveryStatusResponse(BaseModel):
     workflow_id: str
     status: str = "idle"
+    batch_id: Optional[str] = None
     sales_file: Optional[str] = None
     inventory_file: Optional[str] = None
     delivered_at: Optional[str] = None
@@ -180,6 +182,17 @@ class DeliveryStatusResponse(BaseModel):
     message: Optional[str] = None
     inbox_rel: Optional[str] = None
     blocked_reason: Optional[str] = None
+
+
+class AskShiftRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    approve_watch: bool = False
+    watch_product_id: Optional[str] = None
+    watch_threshold_days: Optional[float] = Field(None, ge=0)
+
+
+class WatchPauseRequest(BaseModel):
+    paused: bool = True
 
 
 class ShiftRunResponse(BaseModel):
@@ -268,4 +281,6 @@ class ResumeResponse(BaseModel):
     timeline: Optional[List[Dict[str, Any]]] = None
     tool_calls: Optional[List[Dict[str, Any]]] = None
     interpreter: Optional[Dict[str, Any]] = None
+    watches: Optional[List[Dict[str, Any]]] = None
+    notifications: Optional[List[Dict[str, Any]]] = None
 

@@ -661,6 +661,12 @@ def _activate_remainder(
             db.commit()
             brief["timeline"] = list(timeline)
             brief["tool_calls"] = list(tool_calls)
+            try:
+                from app.services.shift.ask import evaluate_watches_after_brief
+
+                evaluate_watches_after_brief(db, wf, run)
+            except Exception:
+                logger.exception("Watch evaluation failed after activation for %s", wf.workflow_id)
 
     activation = _build_activation(
         timezone_name=timezone_name,

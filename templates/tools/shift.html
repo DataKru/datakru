@@ -3,7 +3,7 @@
 {% block title %}Shift{% endblock %}
 {% block page_title %}Shift{% endblock %}
 {% block page_description %}
-Turn a business goal into a reusable DataKru workflow. First outcome: seven-day stockout risk from sales and inventory files.
+Seven-day stockout risk from sales and inventory — briefs, delivery, and watches.
 {% endblock %}
 
 {% block page_actions %}
@@ -13,77 +13,131 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
 
 {% block extra_css %}
 <style>
+  .shift-view { display: none; }
+  .shift-view.is-active { display: block; }
   .shift-step { display: none; }
   .shift-step.is-active { display: block; }
-  .shift-plan, .shift-quality-summary, .shift-evidence, .shift-recent {
-    border: 1px solid var(--dk-ash-soft, #e5e7eb);
-    border-radius: 6px;
-    padding: 1rem;
-    background: var(--dk-bg-elevated, #fff);
+  .shift-picker {
+    display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+    margin-bottom: 0.85rem;
   }
-  .shift-plan ol { margin-bottom: 0; }
-  .shift-map-row { display: grid; grid-template-columns: 1.2fr 1fr 70px; gap: 0.5rem; align-items: center; margin-bottom: 0.65rem; }
-  .shift-map-row .shift-map-label { font-size: 0.85rem; margin: 0; }
-  .shift-map-row .shift-map-hint { font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
-  .shift-confidence { font-family: var(--dk-font-mono, monospace); font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
-  .shift-brief-table td, .shift-brief-table th { font-size: 0.9rem; vertical-align: middle; }
+  .shift-picker select { min-width: 14rem; max-width: 100%; }
+  .shift-workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.9fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .shift-workspace-grid { grid-template-columns: 1fr; }
+  }
+  .shift-panel {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 8px;
+    background: var(--dk-bg-elevated, #fff);
+    padding: 1rem 1.1rem;
+  }
+  :root[data-theme="dark"] .shift-panel {
+    border-color: rgba(255,255,255,0.12);
+  }
+  .shift-headline {
+    font-size: clamp(1.35rem, 2vw, 1.7rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.25rem;
+    line-height: 1.2;
+  }
+  .shift-lede { color: var(--dk-fg-muted, #6b7280); margin: 0 0 0.75rem; font-size: 0.95rem; }
+  .shift-meta-row {
+    display: flex; flex-wrap: wrap; gap: 0.55rem 1rem;
+    font-size: 0.82rem; color: var(--dk-fg-muted, #6b7280); margin-bottom: 0.85rem;
+  }
+  .shift-meta-row strong { color: var(--dk-fg, #111); font-weight: 600; }
+  :root[data-theme="dark"] .shift-meta-row strong { color: inherit; }
+  .shift-change {
+    font-size: 0.88rem; margin-bottom: 0.85rem;
+    padding: 0.45rem 0.65rem; border-radius: 6px;
+    background: color-mix(in srgb, var(--dk-ash-soft, #e5e7eb) 65%, transparent);
+  }
+  .shift-blocker {
+    border-left: 3px solid #b54708; background: color-mix(in srgb, #b54708 12%, transparent);
+    padding: 0.65rem 0.8rem; border-radius: 6px; margin-bottom: 0.85rem; font-size: 0.9rem;
+  }
+  .shift-hbar { margin: 0.35rem 0 0.55rem; }
+  .shift-hbar-row {
+    display: grid; grid-template-columns: 2.6rem 1fr 4.2rem;
+    gap: 0.45rem; align-items: center; margin-bottom: 0.35rem; font-size: 0.82rem;
+  }
+  .shift-hbar-track {
+    position: relative; height: 0.7rem; border-radius: 999px;
+    background: color-mix(in srgb, var(--dk-ash-soft, #e5e7eb) 80%, transparent);
+    overflow: hidden;
+  }
+  .shift-hbar-fill {
+    height: 100%; border-radius: 999px; background: #4b5563; min-width: 2px;
+  }
+  .shift-hbar-fill.at-risk { background: #b42318; }
+  .shift-hbar-fill.ok { background: #15803d; }
+  .shift-hbar-fill.incomplete { background: #9ca3af; }
+  .shift-hbar-marker {
+    position: absolute; top: -2px; bottom: -2px; width: 2px;
+    background: #b54708; transform: translateX(-1px);
+  }
+  .shift-hbar-scale {
+    position: relative; height: 1rem; margin: 0.15rem 0 0.65rem 2.6rem;
+    font-size: 0.7rem; color: var(--dk-fg-muted, #6b7280);
+  }
+  .shift-brief-table td, .shift-brief-table th { font-size: 0.86rem; vertical-align: middle; }
   .shift-risk { color: #b42318; font-weight: 600; }
   .shift-incomplete { color: var(--dk-fg-muted, #6b7280); }
-  .shift-stale-banner { border-left: 3px solid #b54708; }
-  .shift-diff-chip {
-    display: inline-block; border: 1px solid var(--dk-ash-soft, #e5e7eb);
-    border-radius: 4px; padding: 0.15rem 0.45rem; margin: 0.15rem;
-    font-family: var(--dk-font-mono, monospace); font-size: 0.78rem;
+  .shift-ask-box textarea { min-height: 4.5rem; resize: vertical; }
+  .shift-ask-answer {
+    margin-top: 0.75rem; font-size: 0.9rem; white-space: pre-wrap;
   }
+  .shift-chip {
+    display: inline-block; border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 4px; padding: 0.15rem 0.45rem; margin: 0.15rem 0.15rem 0 0;
+    font-size: 0.78rem;
+  }
+  .shift-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; }
   .shift-progress {
     display: none; align-items: center; gap: 0.75rem;
     border: 1px solid var(--dk-ash-soft, #e5e7eb); border-radius: 6px;
     padding: 0.75rem 1rem; margin-bottom: 1rem; background: var(--dk-bg-elevated, #fff);
   }
   .shift-progress.is-active { display: flex; }
-  .shift-upload-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
-  .shift-recent-item {
-    display: flex; justify-content: space-between; gap: 1rem; align-items: center;
-    padding: 0.55rem 0; border-bottom: 1px solid var(--dk-ash-soft, #e5e7eb);
+  .shift-plan, .shift-quality-summary, .shift-evidence {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb);
+    border-radius: 6px; padding: 1rem; background: var(--dk-bg-elevated, #fff);
   }
-  .shift-recent-item:last-child { border-bottom: 0; }
+  .shift-map-row { display: grid; grid-template-columns: 1.2fr 1fr 70px; gap: 0.5rem; align-items: center; margin-bottom: 0.65rem; }
+  .shift-map-row .shift-map-label { font-size: 0.85rem; margin: 0; }
+  .shift-map-row .shift-map-hint { font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
+  .shift-confidence { font-family: var(--dk-font-mono, monospace); font-size: 0.75rem; color: var(--dk-fg-muted, #6b7280); }
+  .shift-upload-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
   .shift-meta { font-size: 0.8rem; color: var(--dk-fg-muted, #6b7280); }
-  details.shift-raw summary { cursor: pointer; font-size: 0.85rem; }
+  details.shift-raw summary, details.shift-disclosure summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; }
   .shift-timeline-step {
     display: grid; grid-template-columns: 1.2rem 1fr; gap: 0.55rem;
     padding: 0.35rem 0; border-bottom: 1px solid var(--dk-ash-soft, #e5e7eb);
     font-size: 0.86rem;
   }
   .shift-timeline-step:last-child { border-bottom: 0; }
-  .shift-dot {
-    width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-top: 0.35rem;
-    background: #d1d5db;
-  }
+  .shift-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-top: 0.35rem; background: #d1d5db; }
   .shift-dot.running { background: #2563eb; }
   .shift-dot.completed { background: #15803d; }
   .shift-dot.blocked, .shift-dot.failed { background: #b42318; }
-  .shift-dot.waiting { background: #d1d5db; }
-  .shift-chart-bars { display: flex; align-items: flex-end; gap: 0.45rem; height: 140px; }
-  .shift-chart-col { flex: 1; text-align: center; min-width: 2rem; }
-  .shift-chart-bar {
-    margin: 0 auto 0.25rem; width: 70%; border-radius: 3px 3px 0 0;
-    background: #4b5563; position: relative;
+  .shift-notif {
+    border: 1px solid var(--dk-ash-soft, #e5e7eb); border-radius: 6px;
+    padding: 0.55rem 0.7rem; margin-bottom: 0.45rem; font-size: 0.86rem;
   }
-  .shift-chart-bar.at-risk { background: #b42318; }
-  .shift-chart-bar.cleared { background: #15803d; }
-  .shift-chart-threshold {
-    border-top: 1px dashed #b54708; color: #b54708; font-size: 0.72rem;
-    margin-bottom: 0.35rem;
+  .shift-live-stage {
+    font-size: 0.85rem; margin-bottom: 0.65rem; color: #2563eb; font-weight: 600;
   }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="alert alert-light border small mb-4">
-  <strong>Continuous pilot:</strong> give one morning instruction → activate sources, rules, and schedule → Shift keeps running with the browser closed via the inbox drop path.
-  Fallback (no schedule): upload or try samples → confirm mappings → run → refresh tomorrow.
-</div>
-
 <div id="shift-alert"></div>
 <div id="shift-progress" class="shift-progress" aria-live="polite">
   <div class="spinner-border spinner-border-sm text-secondary" role="status" aria-hidden="true"></div>
@@ -93,17 +147,116 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
   </div>
 </div>
 
-<section id="shift-recent" class="shift-recent mb-4">
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <h6 class="mb-0">Recent workflows</h6>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-new">New workflow</button>
+<div class="shift-picker">
+  <label class="shift-meta mb-0" for="shift-workflow-picker">Workflow</label>
+  <select id="shift-workflow-picker" class="form-select form-select-sm"></select>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-new">New</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="shift-open-setup">Setup</button>
+</div>
+
+<!-- Outcome workspace for saved workflows -->
+<section id="shift-view-workspace" class="shift-view">
+  <div id="shift-blocker" class="shift-blocker d-none"></div>
+  <div id="shift-notifications" class="mb-3"></div>
+  <div class="shift-workspace-grid">
+    <div class="shift-panel">
+      <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-1">
+        <div>
+          <h2 id="shift-headline" class="shift-headline">Inventory brief</h2>
+          <p id="shift-lede" class="shift-lede mb-0"></p>
+        </div>
+        <div>
+          <label class="form-label mb-1 small" for="shift-run-select">Previous briefs</label>
+          <select id="shift-run-select" class="form-select form-select-sm" style="min-width: 12rem;"></select>
+        </div>
+      </div>
+      <div id="shift-meta-row" class="shift-meta-row"></div>
+      <div id="shift-change" class="shift-change"></div>
+      <div id="shift-live-stage" class="shift-live-stage d-none"></div>
+      <div id="shift-chart" class="shift-hbar" aria-label="Days of cover chart"></div>
+      <div class="table-responsive">
+        <table class="table table-sm shift-brief-table mb-0">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Stock</th>
+              <th>Sales rate</th>
+              <th>Days left</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody id="shift-brief-body"></tbody>
+        </table>
+      </div>
+      <div class="shift-actions">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-toggle-deliver">Deliver data</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-toggle-schedule">Manage schedule</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="shift-run-now">Run now</button>
+      </div>
+      <div id="shift-deliver-drawer" class="mt-3 d-none">
+        <h6 class="mb-2">Deliver new data</h6>
+        <p class="shift-meta">Queues an immutable sales+inventory batch for the next scheduled check. Does not run now.</p>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label" for="shift-deliver-sales">Sales CSV</label>
+            <input type="file" id="shift-deliver-sales" class="form-control form-control-sm" accept=".csv">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="shift-deliver-inventory">Inventory CSV</label>
+            <input type="file" id="shift-deliver-inventory" class="form-control form-control-sm" accept=".csv">
+          </div>
+          <div class="col-md-4 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-primary" id="shift-deliver">Deliver pair</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-deliver-sample">Load next-day sample</button>
+          </div>
+        </div>
+        <div id="shift-delivery-panel" class="shift-meta mt-2"></div>
+      </div>
+      <div id="shift-schedule-drawer" class="mt-3 d-none">
+        <h6 class="mb-2">Schedule</h6>
+        <div id="shift-schedule-panel" class="shift-meta mb-2"></div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume</button>
+        </div>
+      </div>
+      <details class="shift-disclosure mt-3">
+        <summary>Evidence</summary>
+        <div id="shift-evidence" class="shift-evidence mt-2"></div>
+      </details>
+      <details id="shift-activity-details" class="shift-disclosure mt-2">
+        <summary>Run activity</summary>
+        <div id="shift-timeline" class="mt-2"></div>
+        <div id="shift-tool-calls" class="mt-2"></div>
+        <div id="shift-interpreter-meta" class="shift-meta mt-2"></div>
+      </details>
+    </div>
+    <div class="shift-panel">
+      <h3 class="h6 mb-2">Ask Shift</h3>
+      <div class="shift-ask-box">
+        <textarea id="shift-ask-input" class="form-control" placeholder="Why did P2 become newly at risk?"></textarea>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" class="btn btn-sm btn-primary" id="shift-ask-send">Ask</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="Why did P2 become newly at risk?">Why P2?</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="How many extra units would give P2 14 days of cover?">Extra units</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="Tell me when P2 gets back to seven days of cover.">Watch P2</button>
+        </div>
+        <div id="shift-ask-answer" class="shift-ask-answer"></div>
+        <div id="shift-ask-proposal" class="mt-2 d-none"></div>
+        <div id="shift-ask-tools" class="shift-meta mt-2"></div>
+      </div>
+      <hr>
+      <h3 class="h6 mb-2">Watches</h3>
+      <div id="shift-watches" class="shift-meta">No watches yet.</div>
+    </div>
   </div>
-  <div id="shift-recent-list" class="shift-meta">Loading…</div>
 </section>
 
+<!-- Setup / activation view -->
+<section id="shift-view-setup" class="shift-view is-active">
 <section id="shift-step-goal" class="shift-step is-active tool-card card mb-4">
   <div class="card-body">
-    <h5 class="card-title">1. Goal and datasets</h5>
+    <h5 class="card-title">Goal and datasets</h5>
     <label class="form-label" for="shift-goal">What do you want Shift to do?</label>
     <textarea id="shift-goal" class="form-control mb-3" rows="3">Every morning at 9, use my sales and inventory data to tell me which products could run out in the next seven days. Show me why and tell me if the data is late.</textarea>
     <div class="row g-3 mb-2">
@@ -162,45 +315,20 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
       <button type="button" class="btn btn-outline-primary" id="shift-start"><i class="fas fa-play me-1"></i>Guided start</button>
       <button type="button" class="btn btn-primary" id="shift-activate"><i class="fas fa-bolt me-1"></i>Activate continuous workflow</button>
     </div>
-    <p class="shift-meta mt-2 mb-0">Activation confirms sources, rules, schedule, and timezone in one step. Fresh files go to the workflow inbox for unattended runs.</p>
   </div>
 </section>
 
 <section id="shift-step-agent" class="shift-step tool-card card mb-4">
   <div class="card-body">
-    <h5 class="card-title">Agent activity &amp; schedule</h5>
-    <div id="shift-interpreter-meta" class="shift-meta mb-2"></div>
-    <div id="shift-tool-calls" class="shift-quality-summary mb-3"></div>
-    <div id="shift-schedule-panel" class="shift-meta mb-3"></div>
-    <div id="shift-delivery-panel" class="shift-quality-summary mb-3"></div>
-    <div id="shift-blocked-panel" class="alert alert-warning d-none mb-3"></div>
-    <div class="d-flex flex-wrap gap-2 mb-3">
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause schedule</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume schedule</button>
-      <button type="button" class="btn btn-sm btn-outline-primary" id="shift-run-now">Run now</button>
-    </div>
-    <h6>Deliver new data</h6>
-    <p class="shift-meta">Upload sales and inventory together for the next scheduled run. This queues the pair — it does not run immediately.</p>
-    <div class="row g-2 align-items-end mb-2">
-      <div class="col-md-4">
-        <label class="form-label" for="shift-deliver-sales">Sales CSV</label>
-        <input type="file" id="shift-deliver-sales" class="form-control form-control-sm" accept=".csv">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="shift-deliver-inventory">Inventory CSV</label>
-        <input type="file" id="shift-deliver-inventory" class="form-control form-control-sm" accept=".csv">
-      </div>
-      <div class="col-md-4 d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-sm btn-primary" id="shift-deliver">Deliver new data</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-deliver-sample">Load next-day sample</button>
-      </div>
-    </div>
+    <h5 class="card-title">Activation progress</h5>
+    <div id="shift-setup-tool-calls" class="shift-quality-summary mb-3"></div>
+    <div id="shift-setup-timeline" class="mb-2"></div>
   </div>
 </section>
 
 <section id="shift-step-map" class="shift-step tool-card card mb-4">
   <div class="card-body">
-    <h5 class="card-title">2. Plan and mappings</h5>
+    <h5 class="card-title">Plan and mappings</h5>
     <div id="shift-plan" class="shift-plan mb-3"></div>
     <div id="shift-asof-banner" class="alert alert-light border small"></div>
     <h6>Sales mapping</h6>
@@ -227,7 +355,7 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
 
 <section id="shift-step-quality" class="shift-step tool-card card mb-4">
   <div class="card-body">
-    <h5 class="card-title">3. Quality checks</h5>
+    <h5 class="card-title">Quality checks</h5>
     <div id="shift-quality-summary" class="shift-quality-summary mb-3"></div>
     <details class="shift-raw mb-3">
       <summary>Show detailed quality results</summary>
@@ -237,62 +365,22 @@ Turn a business goal into a reusable DataKru workflow. First outcome: seven-day 
   </div>
 </section>
 
-<section id="shift-step-brief" class="shift-step tool-card card mb-4">
+<section id="shift-step-brief" class="shift-step tool-card card mb-4 d-none">
   <div class="card-body">
-    <h5 class="card-title">4. Inventory brief</h5>
-    <div class="d-flex flex-wrap gap-3 align-items-end mb-2">
-      <div>
-        <label class="form-label mb-1" for="shift-run-select">Previous runs</label>
-        <select id="shift-run-select" class="form-select form-select-sm" style="min-width: 16rem;"></select>
-      </div>
-      <p id="shift-job-status" class="shift-meta mb-0"></p>
-    </div>
-    <div id="shift-stale" class="alert alert-warning shift-stale-banner d-none"></div>
-    <div id="shift-timeline" class="shift-quality-summary mb-3"></div>
-    <div id="shift-diff" class="mb-3"></div>
-    <div id="shift-chart" class="mb-3" style="min-height: 180px;"></div>
-    <div class="table-responsive">
-      <table class="table table-sm shift-brief-table">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Stock</th>
-            <th>Sales rate</th>
-            <th>Days left</th>
-            <th>Explanation</th>
-          </tr>
-        </thead>
-        <tbody id="shift-brief-body"></tbody>
-      </table>
-    </div>
-    <div id="shift-evidence" class="shift-evidence mt-3"></div>
-    <hr>
-    <h6>Refresh with new data</h6>
-    <p class="shift-meta">Replace inventory and optionally refresh sales on this saved workflow. Shift recomputes the lookback for the new snapshot date.</p>
-    <div class="row g-2 align-items-end">
-      <div class="col-md-4">
-        <label class="form-label" for="shift-rerun-inventory">New inventory</label>
-        <select id="shift-rerun-inventory" class="form-select"></select>
-        <div class="shift-upload-row">
-          <input type="file" id="shift-upload-rerun-inv" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-rerun-inv-btn">Upload</button>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="shift-rerun-sales">Sales (optional)</label>
-        <select id="shift-rerun-sales" class="form-select"><option value="">Keep current</option></select>
-        <div class="shift-upload-row">
-          <input type="file" id="shift-upload-rerun-sales" accept=".csv,.xlsx,.xls,.parquet,.json" hidden>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-upload-rerun-sales-btn">Upload</button>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="shift-rerun-asof">As-of (optional)</label>
-        <input type="text" id="shift-rerun-asof" class="form-control" placeholder="Infer from inventory">
-      </div>
-    </div>
-    <button type="button" class="btn btn-primary mt-3" id="shift-rerun">Refresh with new data</button>
+    <p class="shift-meta mb-0">Brief ready — opening workspace…</p>
+    <div id="shift-job-status" class="d-none"></div>
+    <div id="shift-stale" class="d-none"></div>
+    <div id="shift-diff" class="d-none"></div>
+    <div id="shift-rerun-inventory" class="d-none"></div>
+    <div id="shift-rerun-sales" class="d-none"></div>
+    <div id="shift-rerun-asof" class="d-none"></div>
+    <button type="button" class="d-none" id="shift-rerun"></button>
+    <input type="file" id="shift-upload-rerun-inv" class="d-none">
+    <input type="file" id="shift-upload-rerun-sales" class="d-none">
+    <button type="button" class="d-none" id="shift-upload-rerun-inv-btn"></button>
+    <button type="button" class="d-none" id="shift-upload-rerun-sales-btn"></button>
   </div>
+</section>
 </section>
 
 <script src="/static/js/shift_ui.js"></script>

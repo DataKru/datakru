@@ -132,6 +132,9 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
     sales_path = discovery.get("sales_path") or workflow.sales_path
     inventory_path = discovery.get("inventory_path") or workflow.inventory_path
     blocked = discovery.get("blocked")
+    batch_id = discovery.get("batch_id")
+    if batch_id:
+        schedule["claimed_batch_id"] = batch_id
 
     timeline = [
         {"id": "inspect", "label": "Inspect inputs", "status": "running", "detail": discovery.get("message") or ""},
@@ -142,16 +145,22 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         {"id": "publish", "label": "Publish", "status": "waiting", "detail": ""},
     ]
 
+    def _retry_delay_seconds(sched: Dict[str, Any]) -> int:
+        if (sched.get("schedule_type") or "interval") == "interval":
+            return max(5, int(sched.get("interval_seconds") or 30))
+        return 300
+
     if blocked:
         timeline[0]["status"] = "blocked"
         timeline[0]["detail"] = blocked
         for step in timeline[1:]:
             step["status"] = "blocked"
             step["detail"] = "Waiting for valid inputs"
+        # Missing delivery: bounded transient retries (do not burn a malformed-batch record).
         schedule["retry_count"] = int(schedule.get("retry_count") or 0) + 1
         schedule["last_error"] = blocked
         schedule["claim_status"] = "blocked"
-        # Keep same slot until retries exhausted, then advance and preserve verified brief
+        schedule["claimed_batch_id"] = None
         max_retries = int(schedule.get("max_retries") or 3)
         if schedule["retry_count"] >= max_retries:
             schedule["next_run_at"] = compute_next_run_at(
@@ -165,14 +174,8 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
             schedule["last_slot_id"] = slot
             schedule["claim_status"] = "exhausted"
         else:
-            # Retry soon: demo interval uses its seconds; daily retries every 5 minutes
-            retry_secs = (
-                int(schedule.get("interval_seconds") or 30)
-                if (schedule.get("schedule_type") or "interval") == "interval"
-                else 300
-            )
             schedule["next_run_at"] = (
-                datetime.now(timezone.utc) + timedelta(seconds=max(5, retry_secs))
+                datetime.now(timezone.utc) + timedelta(seconds=_retry_delay_seconds(schedule))
             ).isoformat()
         rules["schedule"] = schedule
         rules["last_schedule_timeline"] = timeline
@@ -182,6 +185,7 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
             "reason": blocked,
             "timeline": timeline,
             "verified_run_id": workflow.last_verified_run_id,
+            "kind": "missing_delivery",
         }
         delivery = dict(rules.get("delivery") or {})
         if delivery:
@@ -207,13 +211,65 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
     delivery = dict(rules.get("delivery") or {})
     if delivery:
         delivery["status"] = "processing"
-        delivery["message"] = "Scheduler is processing the delivered pair."
+        delivery["batch_id"] = batch_id or delivery.get("batch_id")
+        delivery["message"] = f"Scheduler is processing batch {batch_id or delivery.get('batch_id') or ''}.".strip()
         rules["delivery"] = delivery
+        rules["schedule"] = schedule
         workflow.rules = rules
         db.commit()
 
+    def _record_malformed(reason: str, *, run_id: Optional[str] = None) -> Dict[str, Any]:
+        """Record a malformed batch once, then wait for a replacement batch."""
+        nonlocal schedule, rules, delivery, timeline
+        for step in timeline:
+            if step["status"] == "waiting":
+                step["status"] = "blocked"
+        timeline[2]["status"] = "blocked"
+        timeline[2]["detail"] = reason
+        if batch_id:
+            shift_tools.mark_batch_blocked(user_id, workflow.workflow_id, batch_id, reason)
+            blocked_ids = list(schedule.get("blocked_batch_ids") or [])
+            if batch_id not in blocked_ids:
+                blocked_ids.append(batch_id)
+            schedule["blocked_batch_ids"] = blocked_ids[-20:]
+        schedule["claimed_batch_id"] = None
+        schedule["last_error"] = reason
+        schedule["claim_status"] = "blocked_malformed"
+        schedule["retry_count"] = 0
+        schedule["next_run_at"] = (
+            datetime.now(timezone.utc) + timedelta(seconds=_retry_delay_seconds(schedule))
+        ).isoformat()
+        rules["schedule"] = schedule
+        rules["last_schedule_timeline"] = timeline
+        rules["last_blocked_attempt"] = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "slot_id": slot,
+            "batch_id": batch_id,
+            "reason": reason,
+            "timeline": timeline,
+            "verified_run_id": workflow.last_verified_run_id,
+            "run_id": run_id,
+            "kind": "malformed_batch",
+        }
+        if delivery:
+            delivery["status"] = "blocked"
+            delivery["batch_id"] = batch_id or delivery.get("batch_id")
+            delivery["blocked_reason"] = reason
+            delivery["message"] = reason
+            rules["delivery"] = delivery
+        workflow.rules = rules
+        workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
+        db.commit()
+        return {
+            "status": "blocked",
+            "slot_id": slot,
+            "batch_id": batch_id,
+            "blocked": reason,
+            "timeline": timeline,
+            "verified_run_id": workflow.last_verified_run_id,
+        }
+
     try:
-        # Re-bind paths for this attempt only via run params (workflow paths update on success)
         run, _job = shift_tools.build_and_run_stockout(
             db,
             user_id,
@@ -224,40 +280,7 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
             triggered_by="shift_scheduler",
         )
     except ValueError as exc:
-        timeline[2]["status"] = "blocked"
-        timeline[2]["detail"] = str(exc)
-        for step in timeline[3:]:
-            step["status"] = "blocked"
-        schedule["retry_count"] = int(schedule.get("retry_count") or 0) + 1
-        schedule["last_error"] = str(exc)
-        schedule["claim_status"] = "blocked"
-        schedule["next_run_at"] = (
-            datetime.now(timezone.utc) + timedelta(seconds=max(5, int(schedule.get("interval_seconds") or 30)))
-        ).isoformat()
-        rules["schedule"] = schedule
-        rules["last_schedule_timeline"] = timeline
-        rules["last_blocked_attempt"] = {
-            "at": datetime.now(timezone.utc).isoformat(),
-            "slot_id": slot,
-            "reason": str(exc),
-            "timeline": timeline,
-            "verified_run_id": workflow.last_verified_run_id,
-        }
-        if delivery:
-            delivery["status"] = "blocked"
-            delivery["blocked_reason"] = str(exc)
-            delivery["message"] = str(exc)
-            rules["delivery"] = delivery
-        workflow.rules = rules
-        workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
-        db.commit()
-        return {
-            "status": "blocked",
-            "slot_id": slot,
-            "blocked": str(exc),
-            "timeline": timeline,
-            "verified_run_id": workflow.last_verified_run_id,
-        }
+        return _record_malformed(str(exc))
 
     db.refresh(run)
     db.refresh(workflow)
@@ -274,6 +297,8 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         schedule["last_error"] = None
         schedule["last_slot_id"] = slot
         schedule["claim_status"] = "published"
+        schedule["claimed_batch_id"] = None
+        schedule["last_batch_id"] = batch_id
         schedule["next_run_at"] = compute_next_run_at(
             schedule_type=schedule.get("schedule_type") or "interval",
             interval_seconds=int(schedule.get("interval_seconds") or 30),
@@ -285,54 +310,44 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         evidence["timeline"] = timeline
         evidence["schedule_slot_id"] = slot
         evidence["triggered_by"] = "shift_scheduler"
+        evidence["batch_id"] = batch_id
         run.evidence = evidence
-        if discovery.get("consumed"):
+        if batch_id:
+            shift_tools.mark_inbox_consumed(user_id, workflow.workflow_id, batch_id=batch_id)
+        elif discovery.get("consumed"):
             shift_tools.mark_inbox_consumed(user_id, workflow.workflow_id, discovery.get("consumed") or [])
         if delivery:
             delivery["status"] = "consumed"
-            delivery["message"] = "Delivered pair published into a new verified brief."
+            delivery["batch_id"] = batch_id or delivery.get("batch_id")
+            delivery["message"] = "Batch published into a new verified brief."
             delivery["blocked_reason"] = None
             rules["delivery"] = delivery
         rules.pop("last_blocked_attempt", None)
-    else:
-        timeline[2]["status"] = "blocked"
-        timeline[2]["detail"] = run.error_message or "Run failed"
-        for step in timeline[3:]:
-            step["status"] = "blocked"
-        schedule["last_error"] = run.error_message
-        schedule["claim_status"] = "failed"
-        schedule["retry_count"] = int(schedule.get("retry_count") or 0) + 1
-        schedule["next_run_at"] = (
-            datetime.now(timezone.utc) + timedelta(seconds=max(5, int(schedule.get("interval_seconds") or 30)))
-        ).isoformat()
-        rules["last_blocked_attempt"] = {
-            "at": datetime.now(timezone.utc).isoformat(),
-            "slot_id": slot,
-            "reason": run.error_message or "Run failed",
-            "timeline": timeline,
-            "verified_run_id": workflow.last_verified_run_id,
-            "run_id": run.run_id,
-        }
-        if delivery:
-            delivery["status"] = "blocked"
-            delivery["blocked_reason"] = run.error_message
-            delivery["message"] = run.error_message
-            rules["delivery"] = delivery
+        rules["schedule"] = schedule
+        rules["last_schedule_timeline"] = timeline
+        workflow.rules = rules
+        db.commit()
+        try:
+            from app.services.shift.ask import evaluate_watches_after_brief
 
-    rules["schedule"] = schedule
-    rules["last_schedule_timeline"] = timeline
-    workflow.rules = rules
-    db.commit()
-    return {
-        "status": run.status,
-        "slot_id": slot,
-        "run_id": run.run_id,
-        "job_id": run.job_id,
-        "timeline": timeline,
-        "sales_path": sales_path,
-        "inventory_path": inventory_path,
-        "triggered_by": "shift_scheduler",
-    }
+            evaluate_watches_after_brief(db, workflow, run)
+        except Exception:
+            logger.exception("Watch evaluation failed for %s", workflow.workflow_id)
+        db.refresh(workflow)
+        return {
+            "status": run.status,
+            "slot_id": slot,
+            "batch_id": batch_id,
+            "run_id": run.run_id,
+            "job_id": run.job_id,
+            "timeline": timeline,
+            "sales_path": sales_path,
+            "inventory_path": inventory_path,
+            "triggered_by": "shift_scheduler",
+        }
+
+    # Failed job on a claimed batch → treat as malformed once (wait for replacement).
+    return _record_malformed(run.error_message or "Run failed", run_id=run.run_id)
 
 
 def poll_once() -> Dict[str, Any]:

@@ -92,15 +92,87 @@ def list_datasets(user_id: int) -> List[Dict[str, Any]]:
 def ensure_workflow_inbox(user_id: int, workflow_id: str) -> Dict[str, str]:
     """Approved continuous input path: uploads/user_{id}/shift_inbox/{workflow_id}/."""
     inbox_abs = os.path.join(ensure_user_upload_dir(user_id), "shift_inbox", workflow_id)
-    os.makedirs(inbox_abs, exist_ok=True)
+    batches_abs = os.path.join(inbox_abs, "batches")
+    os.makedirs(batches_abs, exist_ok=True)
     readme = os.path.join(inbox_abs, "README.txt")
     if not os.path.isfile(readme):
         with open(readme, "w", encoding="utf-8") as fh:
             fh.write(
-                "Drop sales.csv and inventory.csv here for the next scheduled Shift run.\n"
-                "Optional dated names: sales_YYYY-MM-DD.csv, inventory_YYYY-MM-DD.csv.\n"
+                "Deliver sales+inventory together via Shift UI (immutable batch folders).\n"
+                "Legacy drop: sales.csv + inventory.csv still accepted as one batch.\n"
             )
-    return {"inbox_abs": inbox_abs, "inbox_rel": relative_to_cwd(inbox_abs)}
+    return {
+        "inbox_abs": inbox_abs,
+        "inbox_rel": relative_to_cwd(inbox_abs),
+        "batches_abs": batches_abs,
+        "batches_rel": relative_to_cwd(batches_abs),
+    }
+
+
+def _batch_meta_path(batch_dir: str) -> str:
+    return os.path.join(batch_dir, "meta.json")
+
+
+def _read_batch_meta(batch_dir: str) -> Dict[str, Any]:
+    path = _batch_meta_path(batch_dir)
+    if not os.path.isfile(path):
+        return {}
+    try:
+        import json as _json
+
+        with open(path, encoding="utf-8") as fh:
+            return _json.load(fh) or {}
+    except Exception:
+        return {}
+
+
+def _write_batch_meta(batch_dir: str, meta: Dict[str, Any]) -> None:
+    import json as _json
+
+    path = _batch_meta_path(batch_dir)
+    with open(path, "w", encoding="utf-8") as fh:
+        _json.dump(meta, fh, indent=2)
+
+
+def _list_batch_dirs(batches_abs: str) -> List[str]:
+    if not os.path.isdir(batches_abs):
+        return []
+    dirs = []
+    for name in os.listdir(batches_abs):
+        path = os.path.join(batches_abs, name)
+        if os.path.isdir(path) and not name.startswith("."):
+            dirs.append(path)
+    dirs.sort(key=lambda p: os.path.basename(p))
+    return dirs
+
+
+def _legacy_pair_to_batch(inbox_abs: str, batches_abs: str) -> Optional[str]:
+    """Promote legacy sales.csv+inventory.csv into an immutable batch once."""
+    sales = os.path.join(inbox_abs, "sales.csv")
+    inv = os.path.join(inbox_abs, "inventory.csv")
+    if not (os.path.isfile(sales) and os.path.isfile(inv)):
+        return None
+    batch_id = f"legacy_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    batch_dir = os.path.join(batches_abs, batch_id)
+    os.makedirs(batch_dir, exist_ok=True)
+    os.replace(sales, os.path.join(batch_dir, "sales.csv"))
+    os.replace(inv, os.path.join(batch_dir, "inventory.csv"))
+    meta = {
+        "batch_id": batch_id,
+        "status": "ready",
+        "source": "legacy_drop",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "sales_file": "sales.csv",
+        "inventory_file": "inventory.csv",
+    }
+    _write_batch_meta(batch_dir, meta)
+    ready = os.path.join(inbox_abs, ".delivery_ready")
+    if os.path.isfile(ready):
+        try:
+            os.remove(ready)
+        except OSError:
+            pass
+    return batch_id
 
 
 def discover_inbox_inputs(
@@ -109,140 +181,123 @@ def discover_inbox_inputs(
     schedule: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Find fresh sales/inventory in the workflow inbox.
+    Claim the oldest ready immutable batch (or continue a claimed batch).
 
-    Prefer dated files newest-first, else sales.csv / inventory.csv.
-    If nothing new is present, reuse the last verified workflow paths when they still exist.
+    Mid-run deliveries create new ready batches and never replace the claimed pair.
+    Malformed batches stay blocked and are not reclaimed.
     """
     schedule = schedule or {}
     inbox = ensure_workflow_inbox(user_id, workflow_id)
     inbox_abs = inbox["inbox_abs"]
-    sales_name = schedule.get("sales_filename") or "sales.csv"
-    inv_name = schedule.get("inventory_filename") or "inventory.csv"
+    batches_abs = inbox["batches_abs"]
+    _legacy_pair_to_batch(inbox_abs, batches_abs)
 
-    def _pick(prefix: str, exact: str) -> Optional[str]:
-        exact_path = os.path.join(inbox_abs, exact)
-        dated = []
-        for name in os.listdir(inbox_abs):
-            lower = name.lower()
-            if not lower.endswith(".csv"):
-                continue
-            if lower.startswith(prefix) and name != exact:
-                dated.append(name)
-        dated.sort(reverse=True)
-        if dated:
-            return os.path.join(inbox_abs, dated[0])
-        if os.path.isfile(exact_path):
-            return exact_path
-        return None
-
-    sales_abs = _pick("sales", sales_name)
-    inv_abs = _pick("inventory", inv_name)
-    consumed: List[str] = []
-    if sales_abs:
-        consumed.append(os.path.basename(sales_abs))
-    if inv_abs:
-        consumed.append(os.path.basename(inv_abs))
-
-    if not sales_abs or not inv_abs:
-        # Fall back to last known paths only when both inbox files are missing.
-        missing = []
-        if not sales_abs:
-            missing.append("sales")
-        if not inv_abs:
-            missing.append("inventory")
-        if schedule.get("require_fresh_inbox"):
+    claimed_id = schedule.get("claimed_batch_id")
+    if claimed_id:
+        claimed_dir = os.path.join(batches_abs, claimed_id)
+        meta = _read_batch_meta(claimed_dir)
+        sales_abs = os.path.join(claimed_dir, "sales.csv")
+        inv_abs = os.path.join(claimed_dir, "inventory.csv")
+        if meta.get("status") in ("claimed", "ready", "processing") and os.path.isfile(sales_abs) and os.path.isfile(inv_abs):
+            if meta.get("status") != "claimed":
+                meta["status"] = "claimed"
+                meta["claimed_at"] = datetime.now(timezone.utc).isoformat()
+                _write_batch_meta(claimed_dir, meta)
             return {
-                "blocked": (
-                    f"Inbox missing {', '.join(missing)} for workflow {workflow_id}. "
-                    f"Drop files into {inbox['inbox_rel']}."
-                ),
+                "sales_path": relative_to_cwd(sales_abs),
+                "inventory_path": relative_to_cwd(inv_abs),
+                "blocked": None,
                 "inbox_rel": inbox["inbox_rel"],
+                "batch_id": claimed_id,
+                "consumed": [f"batches/{claimed_id}/sales.csv", f"batches/{claimed_id}/inventory.csv"],
+                "message": f"Using claimed batch {claimed_id}",
             }
-        # Soft mode: reuse prior paths if present
+
+    blocked_ids = set(schedule.get("blocked_batch_ids") or [])
+    for batch_dir in _list_batch_dirs(batches_abs):
+        meta = _read_batch_meta(batch_dir)
+        batch_id = meta.get("batch_id") or os.path.basename(batch_dir)
+        status = meta.get("status") or "ready"
+        if batch_id in blocked_ids or status in ("blocked", "processed", "claimed", "processing"):
+            continue
+        sales_abs = os.path.join(batch_dir, "sales.csv")
+        inv_abs = os.path.join(batch_dir, "inventory.csv")
+        if not (os.path.isfile(sales_abs) and os.path.isfile(inv_abs)):
+            continue
+        meta["status"] = "claimed"
+        meta["claimed_at"] = datetime.now(timezone.utc).isoformat()
+        meta["batch_id"] = batch_id
+        _write_batch_meta(batch_dir, meta)
         return {
-            "sales_path": None,
-            "inventory_path": None,
-            "blocked": (
-                f"No fresh {'/'.join(missing)} in {inbox['inbox_rel']}. "
-                "Last verified brief is preserved until valid files arrive."
-            ),
+            "sales_path": relative_to_cwd(sales_abs),
+            "inventory_path": relative_to_cwd(inv_abs),
+            "blocked": None,
             "inbox_rel": inbox["inbox_rel"],
-            "message": "Waiting for inbox files",
+            "batch_id": batch_id,
+            "consumed": [f"batches/{batch_id}/sales.csv", f"batches/{batch_id}/inventory.csv"],
+            "message": f"Claimed ready batch {batch_id}",
         }
 
-    # Half-batch guard: ignore incomplete staging dirs; require pair presence (already).
-    staging = os.path.join(inbox_abs, ".staging")
-    if os.path.isdir(staging):
-        staged = [n for n in os.listdir(staging) if n.endswith(".csv")]
-        if staged and not (os.path.isfile(sales_abs) and os.path.isfile(inv_abs)):
-            return {
-                "blocked": (
-                    f"Inbox delivery still staging for workflow {workflow_id}. "
-                    "Wait until sales and inventory are published together."
-                ),
-                "inbox_rel": inbox["inbox_rel"],
-            }
-
+    if schedule.get("require_fresh_inbox"):
+        return {
+            "blocked": (
+                f"Inbox missing a ready sales+inventory batch for workflow {workflow_id}. "
+                f"Deliver both files together into {inbox['inbox_rel']}."
+            ),
+            "inbox_rel": inbox["inbox_rel"],
+        }
     return {
-        "sales_path": relative_to_cwd(sales_abs),
-        "inventory_path": relative_to_cwd(inv_abs),
-        "blocked": None,
+        "sales_path": None,
+        "inventory_path": None,
+        "blocked": (
+            f"No ready batch in {inbox['inbox_rel']}. "
+            "Last verified brief is preserved until valid files arrive."
+        ),
         "inbox_rel": inbox["inbox_rel"],
-        "consumed": consumed,
-        "message": f"Using inbox files {', '.join(consumed)}",
+        "message": "Waiting for inbox batch",
     }
 
 
-def mark_inbox_consumed(user_id: int, workflow_id: str, filenames: List[str]) -> None:
+def mark_inbox_consumed(
+    user_id: int,
+    workflow_id: str,
+    filenames: Optional[List[str]] = None,
+    *,
+    batch_id: Optional[str] = None,
+) -> None:
     inbox = ensure_workflow_inbox(user_id, workflow_id)
+    if batch_id:
+        batch_dir = os.path.join(inbox["batches_abs"], batch_id)
+        meta = _read_batch_meta(batch_dir)
+        meta["status"] = "processed"
+        meta["processed_at"] = datetime.now(timezone.utc).isoformat()
+        meta["batch_id"] = batch_id
+        _write_batch_meta(batch_dir, meta)
+        return
+    # Legacy filename move
     processed = os.path.join(inbox["inbox_abs"], "processed")
     os.makedirs(processed, exist_ok=True)
-    for name in filenames:
+    for name in filenames or []:
         src = os.path.join(inbox["inbox_abs"], name)
         if not os.path.isfile(src):
             continue
-        dest = os.path.join(processed, f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{name}")
+        dest = os.path.join(processed, f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{os.path.basename(name)}")
         try:
             shutil.move(src, dest)
         except Exception:
             logger = __import__("logging").getLogger(__name__)
             logger.debug("Could not move consumed inbox file %s", src, exc_info=True)
-    ready = os.path.join(inbox["inbox_abs"], ".delivery_ready")
-    if os.path.isfile(ready):
-        try:
-            os.remove(ready)
-        except OSError:
-            pass
 
 
-def _write_delivery_marker(
-    db: Session,
-    workflow: ShiftWorkflow,
-    *,
-    status: str,
-    sales_file: str,
-    inventory_file: str,
-    source: str,
-    message: str,
-    inbox_rel: str,
-) -> Dict[str, Any]:
-    delivery = {
-        "status": status,
-        "sales_file": sales_file,
-        "inventory_file": inventory_file,
-        "delivered_at": datetime.now(timezone.utc).isoformat(),
-        "source": source,
-        "message": message,
-        "inbox_rel": inbox_rel,
-        "blocked_reason": None,
-    }
-    rules = dict(workflow.rules or {})
-    rules["delivery"] = delivery
-    workflow.rules = rules
-    db.commit()
-    db.refresh(workflow)
-    return delivery
+def mark_batch_blocked(user_id: int, workflow_id: str, batch_id: str, reason: str) -> None:
+    inbox = ensure_workflow_inbox(user_id, workflow_id)
+    batch_dir = os.path.join(inbox["batches_abs"], batch_id)
+    meta = _read_batch_meta(batch_dir)
+    meta["status"] = "blocked"
+    meta["blocked_at"] = datetime.now(timezone.utc).isoformat()
+    meta["blocked_reason"] = reason
+    meta["batch_id"] = batch_id
+    _write_batch_meta(batch_dir, meta)
 
 
 def deliver_inbox_pair(
@@ -255,10 +310,9 @@ def deliver_inbox_pair(
     source: str = "upload",
 ) -> Dict[str, Any]:
     """
-    Stage sales+inventory, then publish both into the inbox together.
+    Stage sales+inventory, then publish one immutable batch in a single operation.
 
-    Neither file becomes visible to the scheduler until both are ready, so a
-    half-delivered batch cannot be claimed.
+    Does not run the workflow. Scheduler claims the complete batch later.
     """
     if workflow.user_id != user_id:
         raise ValueError("Workflow not found")
@@ -266,36 +320,47 @@ def deliver_inbox_pair(
         raise ValueError("Both sales and inventory files are required for delivery")
 
     inbox = ensure_workflow_inbox(user_id, workflow.workflow_id)
-    inbox_abs = inbox["inbox_abs"]
-    staging = os.path.join(inbox_abs, ".staging")
-    os.makedirs(staging, exist_ok=True)
-    sales_name = "sales.csv"
-    inv_name = "inventory.csv"
-    staged_sales = os.path.join(staging, sales_name)
-    staged_inv = os.path.join(staging, inv_name)
+    batch_id = f"b_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex[:10]}"
+    staging_root = os.path.join(inbox["batches_abs"], ".staging")
+    os.makedirs(staging_root, exist_ok=True)
+    staging_dir = os.path.join(staging_root, batch_id)
+    os.makedirs(staging_dir, exist_ok=True)
+    staged_sales = os.path.join(staging_dir, "sales.csv")
+    staged_inv = os.path.join(staging_dir, "inventory.csv")
     shutil.copy2(sales_abs, staged_sales)
     shutil.copy2(inventory_abs, staged_inv)
-    # Publish atomically: replace both live names only after both staged copies exist.
-    os.replace(staged_sales, os.path.join(inbox_abs, sales_name))
-    os.replace(staged_inv, os.path.join(inbox_abs, inv_name))
-    ready_marker = os.path.join(inbox_abs, ".delivery_ready")
-    with open(ready_marker, "w", encoding="utf-8") as fh:
-        fh.write(datetime.now(timezone.utc).isoformat())
-
-    delivery = _write_delivery_marker(
-        db,
-        workflow,
-        status="queued",
-        sales_file=sales_name,
-        inventory_file=inv_name,
-        source=source,
-        message="Sales and inventory queued for the next scheduled run (not run immediately).",
-        inbox_rel=inbox["inbox_rel"],
-    )
-    return {
-        "workflow_id": workflow.workflow_id,
-        **delivery,
+    meta = {
+        "batch_id": batch_id,
+        "status": "ready",
+        "source": source,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "sales_file": "sales.csv",
+        "inventory_file": "inventory.csv",
     }
+    _write_batch_meta(staging_dir, meta)
+    # Publish complete batch directory in one replace into batches/
+    final_dir = os.path.join(inbox["batches_abs"], batch_id)
+    if os.path.exists(final_dir):
+        shutil.rmtree(final_dir, ignore_errors=True)
+    os.replace(staging_dir, final_dir)
+
+    delivery = {
+        "status": "queued",
+        "batch_id": batch_id,
+        "sales_file": "sales.csv",
+        "inventory_file": "inventory.csv",
+        "delivered_at": meta["created_at"],
+        "source": source,
+        "message": f"Batch {batch_id} queued for the next scheduled run (not run immediately).",
+        "inbox_rel": inbox["inbox_rel"],
+        "blocked_reason": None,
+    }
+    rules = dict(workflow.rules or {})
+    rules["delivery"] = delivery
+    workflow.rules = rules
+    db.commit()
+    db.refresh(workflow)
+    return {"workflow_id": workflow.workflow_id, **delivery}
 
 
 def deliver_fixture_to_inbox(
@@ -322,7 +387,7 @@ def get_delivery_status(workflow: ShiftWorkflow) -> Dict[str, Any]:
     schedule = rules.get("schedule") or {}
     inbox_rel = delivery.get("inbox_rel") or schedule.get("inbox_rel")
     status = delivery.get("status") or "idle"
-    blocked = schedule.get("last_error")
+    blocked = delivery.get("blocked_reason") or schedule.get("last_error")
     if blocked and status in ("queued", "processing", "idle"):
         status = "blocked"
         delivery["blocked_reason"] = blocked
@@ -330,6 +395,7 @@ def get_delivery_status(workflow: ShiftWorkflow) -> Dict[str, Any]:
     return {
         "workflow_id": workflow.workflow_id,
         "status": status,
+        "batch_id": delivery.get("batch_id"),
         "sales_file": delivery.get("sales_file"),
         "inventory_file": delivery.get("inventory_file"),
         "delivered_at": delivery.get("delivered_at"),
@@ -340,12 +406,21 @@ def get_delivery_status(workflow: ShiftWorkflow) -> Dict[str, Any]:
     }
 
 
-def set_delivery_status(db: Session, workflow: ShiftWorkflow, status: str, message: Optional[str] = None) -> None:
+def set_delivery_status(
+    db: Session,
+    workflow: ShiftWorkflow,
+    status: str,
+    message: Optional[str] = None,
+    *,
+    batch_id: Optional[str] = None,
+) -> None:
     rules = dict(workflow.rules or {})
     delivery = dict(rules.get("delivery") or {})
-    if not delivery:
+    if not delivery and not batch_id:
         return
     delivery["status"] = status
+    if batch_id:
+        delivery["batch_id"] = batch_id
     if message is not None:
         delivery["message"] = message
     if status == "blocked":
