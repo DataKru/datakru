@@ -464,28 +464,23 @@ async def static_cache_headers(request: Request, call_next):
 
 @app.get("/")
 async def home(request: Request):
-    """Home page - redirect authenticated users to dashboard"""
+    """Public marketing home for signed-in and signed-out visitors."""
     from app.routers.auth import get_current_user_from_cookie
     from app.database import get_db
-    from fastapi import Cookie
-    from typing import Optional
-    
-    # Check if user is authenticated by reading session cookie
+
+    current_user = None
     session_token = request.cookies.get("session_token")
     if session_token:
         try:
             db = next(get_db())
             current_user = await get_current_user_from_cookie(session_token=session_token, db=db)
-            if current_user:
-                # User is logged in, redirect to dashboard
-                return RedirectResponse(url="/auth/dashboard", status_code=302)
         except Exception:
-            # If any error occurs, continue to show home page
-            pass
-    
-    # User is not authenticated, show marketing home (redesign kit)
-    # GA4 snippet is included in the template; ga_measurement_id is global in Jinja env
-    return templates.TemplateResponse("marketing_home.html", {"request": request})
+            current_user = None
+
+    return templates.TemplateResponse(
+        "marketing_home.html",
+        {"request": request, "user": current_user},
+    )
 
 @app.get("/dashboard")
 async def dashboard_redirect():

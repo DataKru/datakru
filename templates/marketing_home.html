@@ -13,7 +13,7 @@
     })();
   </script>
   <title>DataKru Shift — Seven-day stockout briefs</title>
-  <meta name="description" content="DataKru Shift checks stockout risk on schedule when fresh sales and inventory arrive, explains what changed, and follows up on products you watch.">
+  <meta name="description" content="Deliver sales and inventory files. DataKru Shift checks them on schedule, explains what changed, and alerts you when a watched product recovers.">
 
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -29,13 +29,13 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://datakru.com/">
   <meta property="og:title" content="DataKru Shift — Seven-day stockout briefs">
-  <meta property="og:description" content="Give Shift a standing instruction. When fresh sales and inventory arrive, it checks stockout risk on schedule, explains what changed, and follows up on products you watch.">
+  <meta property="og:description" content="Know what could run out in the next seven days. Scheduled checks, explained changes, and recovery watches.">
   <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
   <meta property="og:site_name" content="DataKru">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@datakruHQ">
   <meta name="twitter:title" content="DataKru Shift — Seven-day stockout briefs">
-  <meta name="twitter:description" content="See which products could run out in the next seven days — scheduled briefs, Ask Shift, and in-app watches.">
+  <meta name="twitter:description" content="Know what could run out in the next seven days — scheduled briefs, Ask Shift, and in-app watches.">
   <meta name="twitter:image" content="https://datakru.com/web-assets/og-image.png">
   <link rel="canonical" href="https://datakru.com/">
   <script type="application/ld+json">
@@ -80,47 +80,80 @@
     body {
       margin: 0;
       background:
-        radial-gradient(1200px 520px at 12% -10%, color-mix(in srgb, var(--dk-accent) 10%, transparent), transparent 55%),
+        radial-gradient(1100px 480px at 8% -12%, color-mix(in srgb, var(--dk-accent) 9%, transparent), transparent 55%),
         radial-gradient(900px 420px at 100% 0%, color-mix(in srgb, var(--dk-fg) 4%, transparent), transparent 50%),
         var(--dk-bg);
       color: var(--dk-fg);
       font-family: var(--dk-font-body);
+      overflow-x: hidden;
     }
 
     .dk-container { max-width: var(--dk-content-max); margin: 0 auto; padding: 0 var(--dk-space-8); }
 
     .dk-nav {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-6);
-      padding: var(--dk-space-5) 0; border-bottom: 0.5px solid var(--dk-ash-soft); flex-wrap: wrap;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--dk-space-6);
+      padding: var(--dk-space-5) 0;
+      border-bottom: 0.5px solid var(--dk-ash-soft);
     }
     .dk-nav-brand {
       font-family: var(--dk-font-display); font-size: 20px; font-weight: 500;
       letter-spacing: -0.03em; color: var(--dk-fg); text-decoration: none;
+      flex-shrink: 0;
     }
     .dk-nav-brand-dot { color: var(--dk-accent); }
-    .dk-nav-controls { display: flex; align-items: center; gap: var(--dk-space-4); }
-    .dk-nav-links {
-      display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-5) var(--dk-space-7);
-      font-size: var(--dk-text-sm); justify-content: flex-end;
+    .dk-nav-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--dk-space-5);
+      min-width: 0;
     }
-    .dk-nav-links a { color: var(--dk-fg-muted); text-decoration: none; transition: color var(--dk-duration-fast) var(--dk-ease); }
+    .dk-nav-links {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 1.75rem;
+      font-size: var(--dk-text-sm);
+    }
+    .dk-nav-links a {
+      color: var(--dk-fg-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color var(--dk-duration-fast) var(--dk-ease);
+    }
     .dk-nav-links a:hover { color: var(--dk-fg); }
-    .dk-nav-links a.dk-cta { color: var(--dk-fg); }
+    .dk-nav-links a.dk-cta { color: var(--dk-fg); font-weight: 500; }
+    .dk-nav-toggle {
+      display: none;
+      border: 0.5px solid var(--dk-border-strong);
+      background: var(--dk-bg-elevated);
+      color: var(--dk-fg);
+      border-radius: var(--dk-radius-md);
+      padding: 8px 12px;
+      font-size: var(--dk-text-xs);
+      cursor: pointer;
+      font-family: var(--dk-font-body);
+    }
     .dk-theme-toggle {
       border: 0.5px solid var(--dk-border-strong); background: var(--dk-bg-elevated); color: var(--dk-fg);
       border-radius: var(--dk-radius-pill); padding: 6px 12px; font-size: var(--dk-text-xs); line-height: 1; cursor: pointer;
     }
     .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
 
-    .dk-hero { padding: var(--dk-space-12) 0 var(--dk-space-12); }
+    .dk-hero { padding: var(--dk-space-12) 0 var(--dk-space-14); }
     .dk-hero-split {
       display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
-      gap: var(--dk-space-10);
+      grid-template-columns: minmax(0, 0.95fr) minmax(320px, 1.05fr);
+      gap: var(--dk-space-10) var(--dk-space-12);
       align-items: center;
     }
     .dk-hero-copy { animation: dk-rise 520ms var(--dk-ease) both; }
-    .dk-hero-visual-wrap { animation: dk-rise 640ms var(--dk-ease) 80ms both; }
+    .dk-hero-visual-wrap {
+      animation: dk-rise 640ms var(--dk-ease) 80ms both;
+      min-width: 0;
+    }
     .dk-eyebrow {
       display: inline-flex; align-items: center; gap: var(--dk-space-2);
       font-size: var(--dk-text-xs); color: var(--dk-fg-muted);
@@ -129,7 +162,7 @@
     }
     .dk-hero-product {
       font-family: var(--dk-font-display);
-      font-size: clamp(1.35rem, 3vw, 1.85rem);
+      font-size: clamp(1.35rem, 2.8vw, 1.75rem);
       font-weight: 500;
       letter-spacing: -0.03em;
       line-height: 1.15;
@@ -139,22 +172,22 @@
     .dk-hero-product span { color: var(--dk-accent); }
     .dk-hero-title {
       font-family: var(--dk-font-display);
-      font-size: clamp(1.85rem, 4.2vw, 3rem);
+      font-size: clamp(1.9rem, 4vw, 3rem);
       font-weight: 500;
       letter-spacing: var(--dk-tracking-display);
       line-height: 1.08;
       margin: 0 0 var(--dk-space-5);
       color: var(--dk-fg);
-      max-width: 18ch;
+      max-width: 14ch;
     }
     .dk-hero-sub {
       font-size: var(--dk-text-base);
       color: var(--dk-fg-muted);
       line-height: 1.55;
-      max-width: 36rem;
+      max-width: 34rem;
       margin: 0 0 var(--dk-space-8);
     }
-    .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; }
+    .dk-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; align-items: center; }
     .dk-btn {
       display: inline-flex; align-items: center; gap: var(--dk-space-2);
       padding: 13px 22px; border-radius: var(--dk-radius-md); font-size: var(--dk-text-sm);
@@ -163,29 +196,26 @@
     }
     .dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
     .dk-btn-primary:hover { opacity: 0.9; }
-    .dk-btn-secondary { border-color: var(--dk-border-strong); color: var(--dk-fg); background: transparent; }
-    .dk-btn-secondary:hover { background: var(--dk-ash-soft); }
     .dk-btn-link {
       border: none; background: none; padding: 13px 4px; color: var(--dk-fg-muted);
       text-decoration: underline; text-underline-offset: 3px;
     }
     .dk-btn-link:hover { color: var(--dk-fg); }
 
-    .dk-how { padding: var(--dk-space-16) 0; border-top: 0.5px solid var(--dk-ash-soft); }
-    .dk-section-head { margin-bottom: var(--dk-space-10); }
+    .dk-how {
+      padding: var(--dk-space-12) 0;
+      border-top: 0.5px solid var(--dk-ash-soft);
+    }
     .dk-section-title {
       font-family: var(--dk-font-display); font-size: var(--dk-text-h2); font-weight: 500;
       letter-spacing: var(--dk-tracking-heading); line-height: var(--dk-leading-heading);
       margin: var(--dk-space-3) 0 0; color: var(--dk-fg); max-width: var(--dk-prose-max);
     }
-    .dk-section-lede {
-      font-size: var(--dk-text-base); color: var(--dk-fg-muted); max-width: var(--dk-prose-max);
-      margin: var(--dk-space-3) 0 0; line-height: var(--dk-leading-body);
-    }
     .dk-steps {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--dk-space-8);
+      margin-top: var(--dk-space-8);
     }
     .dk-step-num {
       font-family: var(--dk-font-mono); font-size: var(--dk-text-xs);
@@ -199,14 +229,20 @@
     .dk-step-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); margin: 0; }
 
     .dk-platform {
-      padding: var(--dk-space-12) 0 var(--dk-space-16);
+      padding: var(--dk-space-10) 0 var(--dk-space-14);
       border-top: 0.5px solid var(--dk-ash-soft);
     }
     .dk-platform-row {
       display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
       gap: var(--dk-space-4) var(--dk-space-8);
     }
-    .dk-platform-copy { max-width: 42rem; }
+    .dk-platform-copy { max-width: 36rem; }
+    .dk-platform-copy p {
+      margin: var(--dk-space-3) 0 0;
+      font-size: var(--dk-text-sm);
+      color: var(--dk-fg-muted);
+      line-height: 1.5;
+    }
     .dk-platform-links {
       display: flex; flex-wrap: wrap; gap: var(--dk-space-3) var(--dk-space-5);
       font-size: var(--dk-text-sm);
@@ -214,10 +250,10 @@
     .dk-platform-links a { color: var(--dk-fg-muted); text-decoration: none; }
     .dk-platform-links a:hover { color: var(--dk-fg); }
 
-    .dk-footer { padding: var(--dk-space-12) 0 var(--dk-space-10); border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-footer { padding: var(--dk-space-10) 0 var(--dk-space-8); border-top: 0.5px solid var(--dk-ash-soft); }
     .dk-footer-grid {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--dk-space-8); margin-bottom: var(--dk-space-10);
+      gap: var(--dk-space-8); margin-bottom: var(--dk-space-8);
     }
     .dk-footer-col h3 {
       font-family: var(--dk-font-mono); font-size: var(--dk-text-nano);
@@ -228,11 +264,10 @@
     .dk-footer-col li { margin-bottom: var(--dk-space-2); }
     .dk-footer-col a {
       font-size: var(--dk-text-sm); color: var(--dk-fg-muted); text-decoration: none;
-      transition: color var(--dk-duration-fast) var(--dk-ease);
     }
     .dk-footer-col a:hover { color: var(--dk-fg); }
     .dk-footer-meta {
-      padding-top: var(--dk-space-8); border-top: 0.5px solid var(--dk-ash-soft);
+      padding-top: var(--dk-space-6); border-top: 0.5px solid var(--dk-ash-soft);
       display: flex; flex-wrap: wrap; gap: var(--dk-space-4) var(--dk-space-8);
       justify-content: space-between; font-size: var(--dk-text-sm); color: var(--dk-fg-muted);
     }
@@ -251,21 +286,51 @@
     :root[data-theme="dark"] .dk-btn-primary { background: var(--dk-bone); color: var(--dk-ink); }
     :root[data-theme="light"] .dk-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
 
-    @media (max-width: 960px) {
-      .dk-hero { padding: var(--dk-space-6) 0 var(--dk-space-8); }
-      .dk-hero-split { grid-template-columns: 1fr; gap: var(--dk-space-5); }
-      .dk-hero-visual-wrap { order: 2; }
-      .dk-hero-product { margin-bottom: var(--dk-space-3); font-size: 1.25rem; }
-      .dk-hero-title { max-width: none; font-size: clamp(1.55rem, 6.5vw, 2rem); margin-bottom: var(--dk-space-3); }
+    @media (max-width: 1024px) {
+      .dk-nav-links { gap: 1.25rem; }
+      .dk-hero-split {
+        grid-template-columns: 1fr;
+        gap: var(--dk-space-8);
+      }
+      .dk-hero-title { max-width: none; }
+    }
+
+    @media (max-width: 860px) {
+      .dk-nav-toggle { display: inline-flex; }
+      .dk-nav-links {
+        display: none;
+        position: absolute;
+        top: calc(100% + 0.5rem);
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        min-width: 12rem;
+        padding: 0.35rem;
+        border: 0.5px solid var(--dk-ash-soft);
+        border-radius: var(--dk-radius-md);
+        background: var(--dk-bg-elevated);
+        box-shadow: 0 12px 32px rgba(10, 14, 26, 0.12);
+        z-index: 20;
+      }
+      .dk-nav-controls { position: relative; }
+      .dk-nav-links.is-open { display: flex; }
+      .dk-nav-links a {
+        padding: 0.7rem 0.85rem;
+        border-radius: var(--dk-radius-sm);
+      }
+      .dk-nav-links a:hover { background: var(--dk-ash-soft); }
+      .dk-hero { padding: var(--dk-space-6) 0 var(--dk-space-10); }
+      .dk-hero-product { margin-bottom: var(--dk-space-3); }
+      .dk-hero-title { font-size: clamp(1.6rem, 7vw, 2.1rem); margin-bottom: var(--dk-space-3); }
       .dk-hero-sub { margin-bottom: var(--dk-space-5); font-size: var(--dk-text-sm); }
       .dk-eyebrow { margin-bottom: var(--dk-space-3); }
-      .dk-steps { grid-template-columns: 1fr; gap: var(--dk-space-6); }
+      .dk-steps { grid-template-columns: 1fr; gap: var(--dk-space-5); }
       .dk-nav { padding: var(--dk-space-3) 0; }
     }
 
     @media (max-width: 640px) {
       .dk-container { padding: 0 var(--dk-space-4); }
-      .dk-nav-links { gap: var(--dk-space-3); font-size: 13px; }
       .dk-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dk-btn { padding: 12px 18px; }
       .dk-hero-sub {
@@ -287,13 +352,18 @@
     <nav class="dk-nav" aria-label="Primary">
       <a href="/" class="dk-nav-brand">datakru<span class="dk-nav-brand-dot">.</span></a>
       <div class="dk-nav-controls">
-        <div class="dk-nav-links">
+        <button type="button" class="dk-nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="primary-nav">Menu</button>
+        <div class="dk-nav-links" id="primary-nav">
           <a href="/platform">Platform</a>
           <a href="/tools">Tools</a>
           <a href="/tools/shift">Shift</a>
           <a href="/docs">Docs</a>
           <a href="/blogs">Blog</a>
+          {% if user %}
+          <a href="/auth/dashboard" class="dk-cta">Workspace →</a>
+          {% else %}
           <a href="/auth/login" class="dk-cta">Sign in →</a>
+          {% endif %}
         </div>
         <button type="button" class="dk-theme-toggle" data-theme-toggle aria-label="Toggle color theme">Dark</button>
       </div>
@@ -309,40 +379,42 @@
             <span>Now in beta · free fair-use limits</span>
           </div>
           <p class="dk-hero-product">DataKru Shift<span>.</span></p>
-          <h1 id="hero-heading" class="dk-hero-title">See which products could run out in the next seven days.</h1>
-          <p class="dk-hero-sub">Give Shift a standing instruction. When fresh sales and inventory data arrives, it checks stockout risk on schedule, explains what changed, and follows up on the products you watch.</p>
+          <h1 id="hero-heading" class="dk-hero-title">Know what could run out in the next seven days.</h1>
+          <p class="dk-hero-sub">Deliver your sales and inventory files. Shift checks them on schedule, explains what changed, and alerts you when a product you’re watching recovers.</p>
           <div class="dk-actions">
+            {% if user %}
             <a href="/tools/shift" class="dk-btn dk-btn-primary">Open Shift</a>
-            <a href="#how-shift" class="dk-btn dk-btn-link">See how it works</a>
+            <a href="#sample-run" class="dk-btn dk-btn-link">See a sample run</a>
+            {% else %}
+            <a href="/auth/login?next=/tools/shift" class="dk-btn dk-btn-primary">Get started with Shift</a>
+            <a href="#sample-run" class="dk-btn dk-btn-link">See a sample run</a>
+            {% endif %}
           </div>
         </div>
         <div class="dk-hero-visual-wrap">
-          {% include "partials/shift_brief_preview.html" %}
+          {% include "partials/shift_sample_run.html" %}
         </div>
       </div>
     </section>
 
-    <section class="dk-how" id="how-shift" aria-labelledby="how-heading">
-      <div class="dk-section-head">
-        <div class="dk-overline">How Shift works</div>
-        <h2 id="how-heading" class="dk-section-title">From standing instruction to verified brief</h2>
-        <p class="dk-section-lede">What ships today: scheduled checks when fresh files are delivered, Ask Shift follow-ups, and in-app watches.</p>
-      </div>
+    <section class="dk-how" aria-labelledby="how-heading">
+      <div class="dk-overline">What you do</div>
+      <h2 id="how-heading" class="dk-section-title">Three moves, one continuous loop</h2>
       <div class="dk-steps">
         <div>
           <div class="dk-step-num">01</div>
           <h3 class="dk-step-title">Set up once</h3>
-          <p class="dk-step-desc">Tell Shift what to watch, add sales and inventory data, and approve the schedule.</p>
+          <p class="dk-step-desc">Tell Shift what to watch, add sales and inventory, and approve the schedule.</p>
         </div>
         <div>
           <div class="dk-step-num">02</div>
-          <h3 class="dk-step-title">Get a verified brief</h3>
-          <p class="dk-step-desc">See what’s at risk, why it changed, and which data produced the result.</p>
+          <h3 class="dk-step-title">Read the brief</h3>
+          <p class="dk-step-desc">See what’s at risk, why it changed, and which delivery produced it.</p>
         </div>
         <div>
           <div class="dk-step-num">03</div>
           <h3 class="dk-step-title">Ask a follow-up</h3>
-          <p class="dk-step-desc">Calculate how much stock you need or tell Shift to watch for recovery.</p>
+          <p class="dk-step-desc">Size restock or watch for recovery — Shift notifies in-app when it fires.</p>
         </div>
       </div>
     </section>
@@ -351,14 +423,18 @@
       <div class="dk-platform-row">
         <div class="dk-platform-copy">
           <div class="dk-overline">DataKru platform</div>
-          <h2 id="platform-heading" class="dk-section-title" style="margin-top:var(--dk-space-3);">The wider toolkit stays one click away</h2>
-          <p class="dk-section-lede">Ingestion, quality, mapping, transforms, models, jobs, and lineage share the same workspace Shift runs in.</p>
+          <h2 id="platform-heading" class="dk-section-title">The wider toolkit stays one click away</h2>
+          <p>Ingestion, quality, transforms, models, jobs, and lineage share the same workspace.</p>
         </div>
         <div class="dk-platform-links" aria-label="Platform links">
           <a href="/tools">All tools</a>
           <a href="/platform">Platform</a>
           <a href="/docs">Docs</a>
+          {% if user %}
+          <a href="/auth/dashboard">Workspace</a>
+          {% else %}
           <a href="/auth/register">Start free</a>
+          {% endif %}
         </div>
       </div>
     </section>
@@ -410,7 +486,8 @@
     (function () {
       var root = document.documentElement;
       var btn = document.querySelector("[data-theme-toggle]");
-      if (!btn) return;
+      var navBtn = document.querySelector("[data-nav-toggle]");
+      var nav = document.getElementById("primary-nav");
       function preferredTheme() {
         var saved = null;
         try { saved = localStorage.getItem("dk-theme"); } catch (e) {}
@@ -419,16 +496,33 @@
       }
       function applyTheme(theme) {
         root.setAttribute("data-theme", theme);
+        if (!btn) return;
         btn.textContent = theme === "dark" ? "Light" : "Dark";
         btn.setAttribute("aria-label", "Switch to " + (theme === "dark" ? "light" : "dark") + " mode");
       }
       applyTheme(preferredTheme());
-      btn.addEventListener("click", function () {
-        var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
-        var next = current === "dark" ? "light" : "dark";
-        try { localStorage.setItem("dk-theme", next); } catch (e) {}
-        applyTheme(next);
-      });
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+          var next = current === "dark" ? "light" : "dark";
+          try { localStorage.setItem("dk-theme", next); } catch (e) {}
+          applyTheme(next);
+        });
+      }
+      if (navBtn && nav) {
+        navBtn.addEventListener("click", function () {
+          var open = nav.classList.toggle("is-open");
+          navBtn.setAttribute("aria-expanded", open ? "true" : "false");
+          navBtn.textContent = open ? "Close" : "Menu";
+        });
+        document.addEventListener("click", function (event) {
+          if (!nav.classList.contains("is-open")) return;
+          if (nav.contains(event.target) || navBtn.contains(event.target)) return;
+          nav.classList.remove("is-open");
+          navBtn.setAttribute("aria-expanded", "false");
+          navBtn.textContent = "Menu";
+        });
+      }
     })();
   </script>
 </body>
