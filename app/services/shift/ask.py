@@ -9,6 +9,9 @@ import os
 import re
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from fractions import Fraction
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -192,6 +195,142 @@ def compare_product_across_briefs(
     }
 
 
+def extra_units_for_cover(
+    *,
+    stock_on_hand: float,
+    units_sold_in_window: float,
+    lookback_days: float,
+    target_days: float,
+) -> Tuple[int, float]:
+    """Exact restock math: target = sales_total * target_days / lookback, then ceil once.
+
+    Returns (extra_whole_units, units_needed). Whole-unit boundaries stay exact so
+    8 sold / 7 days × 14 target with stock 10 yields 6, not 7.
+    """
+    if lookback_days <= 0:
+        raise ValueError("lookback_days must be positive")
+    needed = Fraction(units_sold_in_window) * Fraction(target_days) / Fraction(lookback_days)
+    shortfall = needed - Fraction(stock_on_hand)
+    if shortfall <= 0:
+        return 0, float(needed)
+    # math.ceil on Fraction rounds toward +inf; exact integers stay exact.
+    return int(math.ceil(shortfall)), float(needed)
+
+
+def _load_saved_brief_rows(evidence: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Recover product rows from a run's saved brief artifact or CSV when present."""
+    for key in ("brief_artifact", "brief_json_path"):
+        rel = evidence.get(key)
+        if not rel:
+            continue
+        path = Path(rel)
+        if not path.is_absolute():
+            path = Path.cwd() / path
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        rows = payload.get("rows") if isinstance(payload, dict) else None
+        if isinstance(rows, list):
+            return rows
+    csv_rel = evidence.get("brief_csv")
+    if csv_rel:
+        path = Path(csv_rel)
+        if not path.is_absolute():
+            path = Path.cwd() / path
+        try:
+            import csv
+
+            with path.open(encoding="utf-8") as fh:
+                return list(csv.DictReader(fh))
+        except OSError:
+            pass
+    return []
+
+
+def _resolve_sales_inputs(
+    *,
+    row: Dict[str, Any],
+    brief: Dict[str, Any],
+    run: ShiftRun,
+) -> Tuple[Optional[float], Optional[float], str, Dict[str, Any]]:
+    """Resolve (units_sold, lookback_days, precision, meta) for restock math.
+
+    Prefers original window totals. Falls back to recoverable evidence, then the
+    rounded display rate (labeled estimate).
+    """
+    lookback = brief.get("lookback_days") or (run.brief_json or {}).get("lookback_days")
+    try:
+        lookback_f = float(lookback) if lookback is not None else None
+    except (TypeError, ValueError):
+        lookback_f = None
+
+    meta: Dict[str, Any] = {"lookback_days": lookback_f}
+
+    raw_units = row.get("units_sold_in_window")
+    if raw_units is not None and lookback_f and lookback_f > 0:
+        try:
+            units = float(raw_units)
+        except (TypeError, ValueError):
+            units = None
+        if units is not None and units > 0:
+            meta["source"] = "brief_row"
+            return units, lookback_f, "exact", meta
+
+    evidence = run.evidence if isinstance(run.evidence, dict) else {}
+    for saved in _load_saved_brief_rows(evidence):
+        if str(saved.get("product_id", "")).upper() != str(row.get("product_id", "")).upper():
+            continue
+        saved_units = saved.get("units_sold_in_window")
+        if saved_units is None:
+            continue
+        try:
+            units = float(saved_units)
+        except (TypeError, ValueError):
+            continue
+        if units > 0 and lookback_f and lookback_f > 0:
+            meta["source"] = "saved_brief_artifact"
+            return units, lookback_f, "exact", meta
+
+    # Historical briefs: recover units from stock ÷ days_remaining × lookback.
+    # days_remaining was computed at full precision then rounded for display.
+    stock = row.get("stock_on_hand")
+    days = row.get("days_remaining")
+    if (
+        stock is not None
+        and days not in (None, 0)
+        and lookback_f
+        and lookback_f > 0
+    ):
+        try:
+            recovered = (float(stock) / float(days)) * lookback_f
+        except (TypeError, ValueError, ZeroDivisionError):
+            recovered = None
+        if recovered is not None and recovered > 0:
+            # Snap near-integers produced by rounded cover (e.g. 8.0000002 → 8).
+            nearest = Decimal(str(recovered)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            if abs(recovered - float(nearest)) < 1e-6:
+                units = float(nearest)
+            else:
+                units = recovered
+            meta["source"] = "recovered_from_cover"
+            meta["recovered_units_sold_in_window"] = units
+            return units, lookback_f, "exact", meta
+
+    rate = row.get("sales_rate")
+    if rate not in (None, 0) and lookback_f and lookback_f > 0:
+        try:
+            rate_f = float(rate)
+        except (TypeError, ValueError):
+            rate_f = None
+        if rate_f and rate_f > 0:
+            units = rate_f * lookback_f
+            meta["source"] = "rounded_sales_rate"
+            return units, lookback_f, "estimate", meta
+
+    return None, lookback_f, "missing", meta
+
+
 def compute_extra_units_for_cover(
     db: Session,
     user_id: int,
@@ -223,15 +362,38 @@ def compute_extra_units_for_cover(
             "answer": f"Cannot compute extra units for {product_id}: {reason}.",
             "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "row": row},
         }
+
+    units_sold, lookback_days, precision, input_meta = _resolve_sales_inputs(
+        row=row, brief=brief, run=verified
+    )
+    if units_sold is None or not lookback_days:
+        return {
+            "tool": "compute_extra_units_for_cover",
+            "status": "insufficient_data",
+            "product_id": product_id,
+            "answer": f"Cannot compute extra units for {product_id}: sales inputs are incomplete.",
+            "evidence": {
+                "run_id": brief.get("run_id"),
+                "as_of_date": brief.get("as_of_date"),
+                "row": row,
+                "input_meta": input_meta,
+            },
+        }
+
     stock = float(row["stock_on_hand"])
-    rate = float(row["sales_rate"])
-    needed = float(target_days) * rate
-    extra = max(0, math.ceil(needed - stock))
+    display_rate = float(row["sales_rate"])
+    extra, needed = extra_units_for_cover(
+        stock_on_hand=stock,
+        units_sold_in_window=units_sold,
+        lookback_days=lookback_days,
+        target_days=float(target_days),
+    )
+    estimate_note = " Estimate — original sales total was not stored on this brief." if precision == "estimate" else ""
     answer = (
-        f"{product_id} has stock {stock:g} and sales rate {rate:g} units/day "
-        f"({row.get('days_remaining')} days of cover). "
-        f"To reach {target_days:g} days of cover needs {needed:g} units on hand, "
-        f"so {extra} extra whole unit{'s' if extra != 1 else ''}."
+        f"{product_id} has stock {stock:g} and sales rate {display_rate:g} units/day "
+        f"({row.get('days_remaining')} days of cover; {units_sold:g} sold over {lookback_days:g} days). "
+        f"To reach {float(target_days):g} days of cover needs {needed:g} units on hand, "
+        f"so {extra} extra whole unit{'s' if extra != 1 else ''}.{estimate_note}"
     )
     answer = _annotate_answer(
         answer,
@@ -241,10 +403,11 @@ def compute_extra_units_for_cover(
     )
     return {
         "tool": "compute_extra_units_for_cover",
-        "status": "ok",
+        "status": "ok" if precision == "exact" else "estimate",
         "product_id": product_id,
         "answer": answer,
         "extra_units": extra,
+        "precision": precision,
         "as_of_date": brief.get("as_of_date"),
         "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
         "evidence": {
@@ -252,11 +415,15 @@ def compute_extra_units_for_cover(
             "as_of_date": brief.get("as_of_date"),
             "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
             "stock_on_hand": stock,
-            "sales_rate": rate,
+            "sales_rate": display_rate,
+            "units_sold_in_window": units_sold,
+            "lookback_days": lookback_days,
             "days_remaining": row.get("days_remaining"),
-            "target_days": target_days,
+            "target_days": float(target_days),
             "units_needed": needed,
             "extra_units": extra,
+            "precision": precision,
+            "input_meta": input_meta,
         },
     }
 
@@ -611,6 +778,7 @@ def ask_shift(
         "proposal": result.get("proposal"),
         "watch": result.get("watch"),
         "extra_units": result.get("extra_units"),
+        "precision": result.get("precision") or (result.get("evidence") or {}).get("precision"),
         "as_of_date": result.get("as_of_date") or (result.get("evidence") or {}).get("as_of_date"),
         "brief_url": result.get("brief_url") or (result.get("evidence") or {}).get("brief_url"),
         "run_id": (result.get("evidence") or {}).get("run_id")

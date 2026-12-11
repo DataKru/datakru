@@ -166,6 +166,63 @@ class ShiftMetricsTests(unittest.TestCase):
         self.assertIn("No inventory snapshot rows for as-of 2026-03-07", str(ctx.exception))
 
 
+class ShiftRestockMathTests(unittest.TestCase):
+    """Ask Shift restock recommendations must not off-by-one on whole-unit boundaries."""
+
+    def test_exact_whole_unit_boundary(self):
+        from app.services.shift.ask import extra_units_for_cover
+
+        # P2 fixture E: 8 sold / 7 days, stock 10 → 14d needs exactly 16 → 6 extra.
+        extra, needed = extra_units_for_cover(
+            stock_on_hand=10,
+            units_sold_in_window=8,
+            lookback_days=7,
+            target_days=14,
+        )
+        self.assertEqual(needed, 16.0)
+        self.assertEqual(extra, 6)
+
+    def test_fractional_shortfall_rounds_up(self):
+        from app.services.shift.ask import extra_units_for_cover
+
+        # 3 sold / 7 days × 14 = 6 exactly? Use 5 sold / 7 × 14 = 10 needed; stock 9.5 → 1 extra.
+        # Genuinely fractional: 1 sold / 3 days × 10 = 10/3 ≈ 3.333, stock 3 → 1 extra.
+        extra, needed = extra_units_for_cover(
+            stock_on_hand=3,
+            units_sold_in_window=1,
+            lookback_days=3,
+            target_days=10,
+        )
+        self.assertAlmostEqual(needed, 10 / 3, places=9)
+        self.assertEqual(extra, 1)
+
+    def test_stock_already_meets_target(self):
+        from app.services.shift.ask import extra_units_for_cover
+
+        extra, needed = extra_units_for_cover(
+            stock_on_hand=20,
+            units_sold_in_window=8,
+            lookback_days=7,
+            target_days=14,
+        )
+        self.assertEqual(needed, 16.0)
+        self.assertEqual(extra, 0)
+
+    def test_rounded_rate_alone_would_off_by_one_but_window_total_does_not(self):
+        from app.services.shift.ask import extra_units_for_cover
+
+        rounded_rate = round(8 / 7, 4)  # 1.1429
+        bad = max(0, __import__("math").ceil(14 * rounded_rate - 10))
+        self.assertEqual(bad, 7)
+        extra, _ = extra_units_for_cover(
+            stock_on_hand=10,
+            units_sold_in_window=8,
+            lookback_days=7,
+            target_days=14,
+        )
+        self.assertEqual(extra, 6)
+
+
 class ShiftPathTests(unittest.TestCase):
     def test_rejects_foreign_upload_path(self):
         with self.assertRaises(UserPathError) as ctx:

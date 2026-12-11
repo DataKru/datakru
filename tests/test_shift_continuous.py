@@ -613,7 +613,7 @@ class ShiftContinuousTests(unittest.TestCase):
             },
             cookies=self.cookies,
         ).json()
-        self.assertEqual(units9.get("extra_units"), 7, units9)
+        self.assertEqual(units9.get("extra_units"), 6, units9)
         self.assertEqual(units9.get("as_of_date"), "2026-03-09")
         self.assertIn("2026-03-09", units9["answer"])
 

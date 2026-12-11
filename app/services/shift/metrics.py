@@ -164,18 +164,20 @@ def compute_stockout_brief(
                         f"leaves about {days_remaining:.1f} days of cover."
                     )
 
-        rows.append(
-            {
-                "product_id": product_id,
-                "stock_on_hand": stock_val,
-                "sales_rate": None if sales_rate is None else round(sales_rate, 4),
-                "days_remaining": None if days_remaining is None else round(float(days_remaining), 2),
-                "at_risk": bool(at_risk),
-                "incomplete": bool(incomplete),
-                "sales_status": sales_status,
-                "explanation": explanation,
-            }
-        )
+        row_out: Dict[str, Any] = {
+            "product_id": product_id,
+            "stock_on_hand": stock_val,
+            "sales_rate": None if sales_rate is None else round(sales_rate, 4),
+            "days_remaining": None if days_remaining is None else round(float(days_remaining), 2),
+            "at_risk": bool(at_risk),
+            "incomplete": bool(incomplete),
+            "sales_status": sales_status,
+            "explanation": explanation,
+        }
+        # Preserve the original window total for exact restock math (Ask Shift).
+        if sales_status in ("ok", "zero") and not pd.isna(units):
+            row_out["units_sold_in_window"] = float(units)
+        rows.append(row_out)
 
     # Rank: at-risk first by days_remaining asc, then incomplete, then the rest
     def sort_key(row: Dict[str, Any]):
