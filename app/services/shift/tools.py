@@ -1023,7 +1023,14 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
         # later syncs (get_brief) do not wipe activation/scheduler progress.
         job_evidence = dict(summary.get("evidence") or {})
         existing = dict(run.evidence or {})
-        preserve_keys = ("timeline", "tool_calls", "schedule_slot_id", "triggered_by")
+        preserve_keys = (
+            "timeline",
+            "tool_calls",
+            "schedule_slot_id",
+            "triggered_by",
+            "batch_id",
+            "previous_verified_run_id",
+        )
         for key in preserve_keys:
             if key in existing and key not in job_evidence:
                 job_evidence[key] = existing[key]
@@ -1039,6 +1046,14 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
             run.completed_at = _utcnow()
         # Do not flip a later failure (stale) back to confirmed when re-reading an old brief.
         if not already:
+            # Persist the exact predecessor before advancing last_verified_run_id so
+            # watch evaluation and Ask Shift comparisons do not depend on created_at order.
+            previous_verified = workflow.last_verified_run_id
+            if previous_verified and previous_verified != run.run_id:
+                job_evidence["previous_verified_run_id"] = previous_verified
+            elif "previous_verified_run_id" not in job_evidence:
+                job_evidence["previous_verified_run_id"] = previous_verified
+            run.evidence = job_evidence
             workflow.last_verified_run_id = run.run_id
             workflow.status = "confirmed"
             if summary.get("as_of_date"):

@@ -327,6 +327,7 @@ async def ask_workflow(
             user.id,
             wf,
             question=body.question,
+            run_id=body.run_id,
             approve_watch=body.approve_watch,
             watch_product_id=body.watch_product_id,
             watch_threshold_days=body.watch_threshold_days,

@@ -15,7 +15,21 @@
     notifications: [],
     pendingWatch: null,
     quietOpen: false,
+    askToken: 0,
   };
+
+  function clearAskPanel() {
+    state.askToken += 1;
+    var ans = $("shift-ask-answer");
+    if (ans) ans.textContent = "";
+    var tools = $("shift-ask-tools");
+    if (tools) clearChildren(tools);
+    var prop = $("shift-ask-proposal");
+    if (prop) {
+      prop.classList.add("d-none");
+      clearChildren(prop);
+    }
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -602,6 +616,7 @@
   async function openWorkflow(workflowId, opts) {
     opts = opts || {};
     state.quietOpen = !!opts.quiet;
+    if (!opts.quiet || state.workflowId !== workflowId) clearAskPanel();
     setBusy(true, "Opening brief…", workflowId);
     try {
       var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
@@ -840,17 +855,50 @@
     }
     var q = (question || ($("shift-ask-input") && $("shift-ask-input").value) || "").trim();
     if (!q) return;
+    var runId =
+      (state.brief && state.brief.run_id) ||
+      ($("shift-run-select") && $("shift-run-select").value) ||
+      null;
+    var token = ++state.askToken;
     setBusy(true, "Asking Shift…");
     try {
+      var payload = { question: q };
+      if (runId) payload.run_id = runId;
       var result = await api("/api/shift/workflows/" + state.workflowId + "/ask", {
         method: "POST",
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify(payload),
       });
+      if (token !== state.askToken) return;
       var ans = $("shift-ask-answer");
       if (ans) {
-        ans.textContent =
-          result.answer +
-          (result.interpreter === "rules" ? "\n\n(Interpreter: rules" + (result.interpreter_meta && result.interpreter_meta.fallback_reason ? ", " + result.interpreter_meta.fallback_reason : "") + ")" : "\n\n(Interpreter: model)");
+        var body = result.answer || "";
+        if (result.brief_url) {
+          clearChildren(ans);
+          ans.appendChild(document.createTextNode(body + "\n\n"));
+          var link = el("a", { href: result.brief_url, text: "Open brief (" + (result.as_of_date || "verified") + ")" });
+          ans.appendChild(link);
+          ans.appendChild(
+            document.createTextNode(
+              result.interpreter === "rules"
+                ? "\n\n(Interpreter: rules" +
+                    (result.interpreter_meta && result.interpreter_meta.fallback_reason
+                      ? ", " + result.interpreter_meta.fallback_reason
+                      : "") +
+                    ")"
+                : "\n\n(Interpreter: model)"
+            )
+          );
+        } else {
+          ans.textContent =
+            body +
+            (result.interpreter === "rules"
+              ? "\n\n(Interpreter: rules" +
+                (result.interpreter_meta && result.interpreter_meta.fallback_reason
+                  ? ", " + result.interpreter_meta.fallback_reason
+                  : "") +
+                ")"
+              : "\n\n(Interpreter: model)");
+        }
       }
       var tools = $("shift-ask-tools");
       if (tools) {
@@ -870,6 +918,7 @@
             method: "POST",
             body: JSON.stringify({
               question: q,
+              run_id: runId,
               approve_watch: true,
               watch_product_id: result.proposal.product_id,
               watch_threshold_days: result.proposal.threshold_days,
@@ -890,9 +939,10 @@
       if (result.watches) renderWatches(result.watches);
       if (result.notifications) renderNotifications(result.notifications);
     } catch (err) {
+      if (token !== state.askToken) return;
       showAlert(err.message, "danger");
     } finally {
-      setBusy(false);
+      if (token === state.askToken) setBusy(false);
     }
   }
 
@@ -983,6 +1033,7 @@
   $("shift-run-select") &&
     $("shift-run-select").addEventListener("change", function (e) {
       if (!state.workflowId || !e.target.value) return;
+      clearAskPanel();
       api("/api/shift/workflows/" + state.workflowId + "/brief?run_id=" + encodeURIComponent(e.target.value))
         .then(function (brief) {
           return api("/api/shift/workflows/" + state.workflowId + "/evidence?run_id=" + encodeURIComponent(e.target.value)).then(function (ev) {

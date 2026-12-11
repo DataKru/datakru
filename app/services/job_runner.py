@@ -515,7 +515,17 @@ def _sync_shift_run_after_job(
         run.brief_json = summary.get("brief")
         run.diff_json = summary.get("diff")
         run.quality_summary = summary.get("quality_summary")
-        run.evidence = summary.get("evidence")
+        evidence = dict(summary.get("evidence") or {})
+        if workflow and workflow.last_verified_run_id and workflow.last_verified_run_id != run.run_id:
+            evidence.setdefault("previous_verified_run_id", workflow.last_verified_run_id)
+        elif workflow and "previous_verified_run_id" not in evidence:
+            evidence["previous_verified_run_id"] = workflow.last_verified_run_id
+        # Preserve Shift timeline/tool metadata if the job summary omitted them.
+        existing = dict(run.evidence or {})
+        for key in ("timeline", "tool_calls", "schedule_slot_id", "triggered_by", "batch_id", "previous_verified_run_id"):
+            if key in existing and existing.get(key) is not None and key not in evidence:
+                evidence[key] = existing[key]
+        run.evidence = evidence
         run.error_message = None
         run.verified_at = now
         run.completed_at = now

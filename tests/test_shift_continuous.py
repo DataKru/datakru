@@ -548,6 +548,188 @@ class ShiftContinuousTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_ask_uses_selected_brief_run_id(self):
+        sales, inv = _copy(self.user.id, "A", "ask_sel")
+        act = self.client.post(
+            "/api/shift/agent/activate",
+            json={
+                "instruction": GOAL,
+                "sales_path": sales,
+                "inventory_path": inv,
+                "schedule_type": "interval",
+                "interval_seconds": 12,
+                "run_now": True,
+                "run_async": False,
+            },
+            cookies=self.cookies,
+        ).json()
+        wid = act["workflow_id"]
+
+        def _force_due_and_run():
+            db = SessionLocal()
+            try:
+                wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+                rules = dict(wf.rules or {})
+                schedule = dict(rules["schedule"])
+                schedule["next_run_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+                schedule["claim_status"] = None
+                schedule["claimed_slot_id"] = None
+                schedule["claimed_batch_id"] = None
+                rules["schedule"] = schedule
+                wf.rules = rules
+                db.commit()
+                claim_due_workflows(db)
+                wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+                return execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
+            finally:
+                db.close()
+
+        self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=D", cookies=self.cookies)
+        day2 = _force_due_and_run()
+        self.assertEqual(day2["status"], "succeeded", day2)
+        run_mar8 = day2["run_id"]
+        units8 = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={
+                "question": "How many extra units would give P2 14 days of cover?",
+                "run_id": run_mar8,
+            },
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(units8.get("extra_units"), 9, units8)
+        self.assertEqual(units8.get("as_of_date"), "2026-03-08")
+        self.assertIn("2026-03-08", units8["answer"])
+        self.assertIn(run_mar8, units8.get("brief_url") or "")
+
+        self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=E", cookies=self.cookies)
+        day3 = _force_due_and_run()
+        self.assertEqual(day3["status"], "succeeded", day3)
+        run_mar9 = day3["run_id"]
+        units9 = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={
+                "question": "How many extra units would give P2 14 days of cover?",
+                "run_id": run_mar9,
+            },
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(units9.get("extra_units"), 7, units9)
+        self.assertEqual(units9.get("as_of_date"), "2026-03-09")
+        self.assertIn("2026-03-09", units9["answer"])
+
+        # Selecting the older brief still answers against March 8.
+        units8_again = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={
+                "question": "How many extra units would give P2 14 days of cover?",
+                "run_id": run_mar8,
+            },
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(units8_again.get("extra_units"), 9, units8_again)
+        self.assertEqual(units8_again.get("as_of_date"), "2026-03-08")
+
+    def test_watch_same_second_predecessor_fires_once(self):
+        """P2 20 → 5 → 8.75 with identical created_at; watch after 5d fires once on 8.75."""
+        import uuid
+
+        from app.models.shift import ShiftRun, ShiftWorkflow
+        from app.services.shift.ask import evaluate_watches_after_brief
+
+        sales, inv = _copy(self.user.id, "A", "watch_same")
+        stamped = datetime(2026, 3, 9, 12, 0, 0, tzinfo=timezone.utc)
+        wid = str(uuid.uuid4())
+        run_ids = [str(uuid.uuid4()) for _ in range(3)]
+        covers = [20.0, 5.0, 8.75]
+        stocks = [20.0, 5.0, 10.0]
+
+        db = SessionLocal()
+        try:
+            wf = ShiftWorkflow(
+                workflow_id=wid,
+                user_id=self.user.id,
+                goal=GOAL,
+                status="confirmed",
+                sales_path=sales,
+                inventory_path=inv,
+                lookback_days=7,
+                risk_days=7,
+                as_of_date="2026-03-09",
+                rules={"watches": [], "notifications": []},
+            )
+            db.add(wf)
+            db.flush()
+            prev = None
+            runs = []
+            for idx, (rid, cover, stock) in enumerate(zip(run_ids, covers, stocks)):
+                brief = {
+                    "as_of_date": f"2026-03-0{7 + idx}",
+                    "risk_days": 7,
+                    "rows": [
+                        {
+                            "product_id": "P2",
+                            "stock_on_hand": stock,
+                            "sales_rate": 1.0 if idx < 2 else round(10 / 8.75, 4),
+                            "days_remaining": cover,
+                            "at_risk": cover < 7,
+                            "incomplete": False,
+                        }
+                    ],
+                }
+                evidence = {"previous_verified_run_id": prev}
+                run = ShiftRun(
+                    run_id=rid,
+                    workflow_id=wid,
+                    user_id=self.user.id,
+                    status="succeeded",
+                    sales_path=sales,
+                    inventory_path=inv,
+                    brief_json=brief,
+                    evidence=evidence,
+                    verified_at=stamped,
+                    created_at=stamped,
+                    completed_at=stamped,
+                )
+                db.add(run)
+                runs.append(run)
+                prev = rid
+            wf.last_verified_run_id = run_ids[1]
+            db.commit()
+
+            # Approve watch after the five-day brief.
+            watch = self.client.post(
+                f"/api/shift/workflows/{wid}/ask",
+                json={
+                    "question": "Tell me when P2 gets back to seven days of cover.",
+                    "approve_watch": True,
+                    "watch_product_id": "P2",
+                    "watch_threshold_days": 7,
+                    "run_id": run_ids[1],
+                },
+                cookies=self.cookies,
+            ).json()
+            self.assertEqual(watch["status"], "ok", watch)
+
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            # Simulate publishing the 8.75 brief with the same created_at as peers.
+            run3 = shift_tools.get_run_for_user(db, run_ids[2], self.user.id)
+            wf.last_verified_run_id = run_ids[2]
+            db.commit()
+            notes = evaluate_watches_after_brief(db, wf, run3)
+            self.assertEqual(len(notes), 1, notes)
+            self.assertEqual(notes[0]["previous"], 5.0)
+            self.assertEqual(notes[0]["current"], 8.75)
+            self.assertEqual(notes[0]["run_id"], run_ids[2])
+
+            # Replay must not duplicate.
+            again = evaluate_watches_after_brief(db, wf, run3)
+            self.assertEqual(again, [])
+            db.refresh(wf)
+            all_notes = (wf.rules or {}).get("notifications") or []
+            self.assertEqual(len(all_notes), 1)
+        finally:
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

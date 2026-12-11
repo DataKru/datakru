@@ -186,6 +186,10 @@ class DeliveryStatusResponse(BaseModel):
 
 class AskShiftRequest(BaseModel):
     question: str = Field(..., min_length=1)
+    run_id: Optional[str] = Field(
+        None,
+        description="Verified brief run to answer against (the brief currently shown in the UI).",
+    )
     approve_watch: bool = False
     watch_product_id: Optional[str] = None
     watch_threshold_days: Optional[float] = Field(None, ge=0)

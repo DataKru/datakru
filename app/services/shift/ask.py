@@ -39,7 +39,7 @@ def _runs_succeeded(db: Session, workflow: ShiftWorkflow) -> List[ShiftRun]:
             ShiftRun.user_id == workflow.user_id,
             ShiftRun.status == "succeeded",
         )
-        .order_by(ShiftRun.created_at.desc())
+        .order_by(ShiftRun.created_at.desc(), ShiftRun.id.desc())
         .all()
     )
 
@@ -52,24 +52,86 @@ def _row_for(brief: Dict[str, Any], product_id: str) -> Optional[Dict[str, Any]]
     return None
 
 
+def _verified_run_for_ask(
+    db: Session,
+    user_id: int,
+    workflow: ShiftWorkflow,
+    run_id: Optional[str],
+) -> ShiftRun:
+    """Resolve a verified brief run owned by this user/workflow."""
+    run: Optional[ShiftRun] = None
+    if run_id:
+        run = shift_tools.get_run_for_user(db, run_id, user_id)
+    elif workflow.last_verified_run_id:
+        run = shift_tools.get_run_for_user(db, workflow.last_verified_run_id, user_id)
+    else:
+        succeeded = _runs_succeeded(db, workflow)
+        run = succeeded[0] if succeeded else None
+    if (
+        not run
+        or run.workflow_id != workflow.workflow_id
+        or run.user_id != user_id
+        or run.status != "succeeded"
+        or not run.brief_json
+    ):
+        raise ValueError("Verified brief not found for this workflow")
+    return run
+
+
+def _previous_verified_run(db: Session, workflow: ShiftWorkflow, run: ShiftRun) -> Optional[ShiftRun]:
+    evidence = run.evidence if isinstance(run.evidence, dict) else {}
+    prev_id = evidence.get("previous_verified_run_id")
+    if not prev_id or prev_id == run.run_id:
+        return None
+    prev = shift_tools.get_run_for_user(db, prev_id, workflow.user_id)
+    if (
+        not prev
+        or prev.workflow_id != workflow.workflow_id
+        or prev.status != "succeeded"
+        or not prev.brief_json
+    ):
+        return None
+    return prev
+
+
+def _brief_link(workflow_id: str, run_id: str) -> str:
+    return f"/tools/shift?workflow_id={workflow_id}&run_id={run_id}"
+
+
+def _annotate_answer(answer: str, *, as_of_date: Optional[str], workflow_id: str, run_id: str) -> str:
+    parts = [answer.rstrip()]
+    if as_of_date:
+        parts.append(f"Data date: {as_of_date}.")
+    parts.append(f"Brief: {_brief_link(workflow_id, run_id)}")
+    return " ".join(parts)
+
+
 def compare_product_across_briefs(
     db: Session,
     user_id: int,
     workflow: ShiftWorkflow,
     *,
     product_id: str,
+    run_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    runs = _runs_succeeded(db, workflow)
-    if len(runs) < 2:
+    current_run = _verified_run_for_ask(db, user_id, workflow, run_id)
+    previous_run = _previous_verified_run(db, workflow, current_run)
+    if not previous_run:
         return {
             "tool": "compare_product_across_briefs",
             "status": "insufficient_data",
             "product_id": product_id,
-            "answer": f"Need two verified briefs to explain why {product_id} changed. Only {len(runs)} verified run(s) available.",
-            "evidence": {"verified_runs": len(runs)},
+            "answer": (
+                f"Need the previous verified brief to explain why {product_id} changed. "
+                f"Only the {current_run.brief_json.get('as_of_date') if isinstance(current_run.brief_json, dict) else 'current'} brief is available."
+            ),
+            "evidence": {
+                "current_run_id": current_run.run_id,
+                "previous_run_id": None,
+            },
         }
-    current = shift_tools.get_brief(db, user_id, workflow, run_id=runs[0].run_id)
-    previous = shift_tools.get_brief(db, user_id, workflow, run_id=runs[1].run_id)
+    current = shift_tools.get_brief(db, user_id, workflow, run_id=current_run.run_id)
+    previous = shift_tools.get_brief(db, user_id, workflow, run_id=previous_run.run_id)
     cur = _row_for(current, product_id)
     prev = _row_for(previous, product_id)
     if not cur or not prev:
@@ -94,11 +156,19 @@ def compare_product_across_briefs(
     )
     if newly:
         answer += f" Shift marked {product_id} newly at risk because cover fell below the {workflow.risk_days}-day threshold."
+    answer = _annotate_answer(
+        answer,
+        as_of_date=current.get("as_of_date"),
+        workflow_id=workflow.workflow_id,
+        run_id=current_run.run_id,
+    )
     return {
         "tool": "compare_product_across_briefs",
         "status": "ok",
         "product_id": product_id,
         "answer": answer,
+        "as_of_date": current.get("as_of_date"),
+        "brief_url": _brief_link(workflow.workflow_id, current_run.run_id),
         "evidence": {
             "current_run_id": current.get("run_id"),
             "previous_run_id": previous.get("run_id"),
@@ -117,6 +187,7 @@ def compare_product_across_briefs(
                 "at_risk": prev.get("at_risk"),
             },
             "diff": current.get("diff"),
+            "brief_url": _brief_link(workflow.workflow_id, current_run.run_id),
         },
     }
 
@@ -130,7 +201,8 @@ def compute_extra_units_for_cover(
     target_days: float = 14,
     run_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    brief = shift_tools.get_brief(db, user_id, workflow, run_id=run_id)
+    verified = _verified_run_for_ask(db, user_id, workflow, run_id)
+    brief = shift_tools.get_brief(db, user_id, workflow, run_id=verified.run_id)
     row = _row_for(brief, product_id)
     if not row:
         return {
@@ -138,7 +210,7 @@ def compute_extra_units_for_cover(
             "status": "insufficient_data",
             "product_id": product_id,
             "answer": f"{product_id} is not in the verified brief.",
-            "evidence": {"run_id": brief.get("run_id")},
+            "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date")},
         }
     if row.get("incomplete") or row.get("sales_rate") in (None, 0) or row.get("stock_on_hand") is None:
         reason = "missing sales" if row.get("sales_status") == "missing" else (
@@ -149,7 +221,7 @@ def compute_extra_units_for_cover(
             "status": "insufficient_data",
             "product_id": product_id,
             "answer": f"Cannot compute extra units for {product_id}: {reason}.",
-            "evidence": {"run_id": brief.get("run_id"), "row": row},
+            "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "row": row},
         }
     stock = float(row["stock_on_hand"])
     rate = float(row["sales_rate"])
@@ -161,15 +233,24 @@ def compute_extra_units_for_cover(
         f"To reach {target_days:g} days of cover needs {needed:g} units on hand, "
         f"so {extra} extra whole unit{'s' if extra != 1 else ''}."
     )
+    answer = _annotate_answer(
+        answer,
+        as_of_date=brief.get("as_of_date"),
+        workflow_id=workflow.workflow_id,
+        run_id=verified.run_id,
+    )
     return {
         "tool": "compute_extra_units_for_cover",
         "status": "ok",
         "product_id": product_id,
         "answer": answer,
         "extra_units": extra,
+        "as_of_date": brief.get("as_of_date"),
+        "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
         "evidence": {
             "run_id": brief.get("run_id"),
             "as_of_date": brief.get("as_of_date"),
+            "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
             "stock_on_hand": stock,
             "sales_rate": rate,
             "days_remaining": row.get("days_remaining"),
@@ -280,13 +361,9 @@ def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: Shif
     rows = brief.get("rows") or []
     posted: List[Dict[str, Any]] = []
 
-    # Previous verified brief for delta
-    prev_run = None
-    if workflow.last_verified_run_id and workflow.last_verified_run_id != run.run_id:
-        prev_run = shift_tools.get_run_for_user(db, workflow.last_verified_run_id, workflow.user_id)
-    # Prefer the prior succeeded run chronologically
-    prior_runs = [r for r in _runs_succeeded(db, workflow) if r.run_id != run.run_id]
-    prev_brief = (prior_runs[0].brief_json if prior_runs else None) or {}
+    # Exact predecessor recorded when this brief was published — never infer from created_at.
+    prev_run = _previous_verified_run(db, workflow, run)
+    prev_brief = prev_run.brief_json if prev_run and isinstance(prev_run.brief_json, dict) else {}
 
     changed = False
     for watch in watches:
@@ -307,7 +384,18 @@ def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: Shif
             None,
         )
         previous = prev_row.get("days_remaining") if prev_row else None
-        crossed = current >= threshold and (previous is None or float(previous) < threshold)
+        # Require a verifiable previous value so same-second / missing baselines stay waiting.
+        if previous is None:
+            watch["status"] = "waiting"
+            changed = True
+            continue
+        try:
+            previous_f = float(previous)
+        except (TypeError, ValueError):
+            watch["status"] = "waiting"
+            changed = True
+            continue
+        crossed = current >= threshold and previous_f < threshold
         if not crossed:
             watch["status"] = "active"
             changed = True
@@ -319,14 +407,15 @@ def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: Shif
             "product_id": pid,
             "message": (
                 f"{pid} reached {current} days of cover (threshold {threshold:g}). "
-                f"Previously {previous}."
+                f"Previously {previous_f}."
             ),
-            "previous": previous,
+            "previous": previous_f,
             "current": current,
             "threshold_days": threshold,
             "brief_run_id": run.run_id,
-            "as_of_date": brief.get("as_of_date")
-            or (run.brief_json.get("as_of_date") if isinstance(run.brief_json, dict) else None),
+            "previous_run_id": prev_run.run_id if prev_run else None,
+            "as_of_date": brief.get("as_of_date"),
+            "brief_url": _brief_link(workflow.workflow_id, run.run_id),
             "created_at": _utcnow(),
             "read": False,
         }
@@ -416,6 +505,7 @@ def ask_shift(
     workflow: ShiftWorkflow,
     *,
     question: str,
+    run_id: Optional[str] = None,
     approve_watch: bool = False,
     watch_product_id: Optional[str] = None,
     watch_threshold_days: Optional[float] = None,
@@ -439,7 +529,13 @@ def ask_shift(
         }
 
     if tool == "compare_product_across_briefs":
-        result = compare_product_across_briefs(db, user_id, workflow, product_id=str(args.get("product_id") or "P2"))
+        result = compare_product_across_briefs(
+            db,
+            user_id,
+            workflow,
+            product_id=str(args.get("product_id") or "P2"),
+            run_id=run_id,
+        )
     elif tool == "compute_extra_units_for_cover":
         result = compute_extra_units_for_cover(
             db,
@@ -447,6 +543,7 @@ def ask_shift(
             workflow,
             product_id=str(args.get("product_id") or "P2"),
             target_days=float(args.get("target_days") or 14),
+            run_id=run_id,
         )
     elif tool == "create_cover_watch":
         result = create_cover_watch(
@@ -459,13 +556,23 @@ def ask_shift(
     elif tool == "list_watches":
         result = list_watches(workflow)
     else:
-        brief = shift_tools.get_brief(db, user_id, workflow)
+        verified = _verified_run_for_ask(db, user_id, workflow, run_id)
+        brief = shift_tools.get_brief(db, user_id, workflow, run_id=verified.run_id)
         at_risk = [r["product_id"] for r in brief.get("rows") or [] if r.get("at_risk")]
+        answer = f"As-of {brief.get('as_of_date')}: {len(at_risk)} products at risk ({', '.join(at_risk) or 'none'})."
+        answer = _annotate_answer(
+            answer,
+            as_of_date=brief.get("as_of_date"),
+            workflow_id=workflow.workflow_id,
+            run_id=verified.run_id,
+        )
         result = {
             "tool": "get_brief_summary",
             "status": "ok",
-            "answer": f"As-of {brief.get('as_of_date')}: {len(at_risk)} products at risk ({', '.join(at_risk) or 'none'}).",
-            "evidence": {"run_id": brief.get("run_id"), "at_risk": at_risk},
+            "answer": answer,
+            "as_of_date": brief.get("as_of_date"),
+            "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
+            "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "at_risk": at_risk},
         }
 
     tool_calls.append(
@@ -504,6 +611,10 @@ def ask_shift(
         "proposal": result.get("proposal"),
         "watch": result.get("watch"),
         "extra_units": result.get("extra_units"),
+        "as_of_date": result.get("as_of_date") or (result.get("evidence") or {}).get("as_of_date"),
+        "brief_url": result.get("brief_url") or (result.get("evidence") or {}).get("brief_url"),
+        "run_id": (result.get("evidence") or {}).get("run_id")
+        or (result.get("evidence") or {}).get("current_run_id"),
         "interpreter": "model" if meta.get("used_model") else "rules",
         "interpreter_meta": meta,
         "watches": list_watches(workflow).get("watches"),

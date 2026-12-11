@@ -7,6 +7,7 @@ body.dk-tools-body {
   color: var(--dk-fg);
   font-family: var(--dk-font-body);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .dk-tools-max {
@@ -192,6 +193,39 @@ body.dk-tools-body {
   padding: var(--dk-space-6);
 }
 
+.dk-tools-nav-compact {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 0.5px solid var(--dk-border-strong);
+  background: var(--dk-bg);
+  color: var(--dk-fg);
+  border-radius: var(--dk-radius-md);
+  padding: 0.65rem 0.85rem;
+  font-family: var(--dk-font-body);
+  cursor: pointer;
+}
+
+.dk-tools-nav-compact-label {
+  font-weight: 600;
+  font-size: var(--dk-text-sm);
+}
+
+.dk-tools-nav-compact-meta {
+  font-size: var(--dk-text-xs);
+  color: var(--dk-fg-muted);
+}
+
+.dk-tools-nav-compact-meta::after {
+  content: " ▾";
+}
+
+.dk-tools-sidebar.is-open .dk-tools-nav-compact-meta::after {
+  content: " ▴";
+}
+
 .dk-tools-sidebar-overline {
   font-family: var(--dk-font-mono);
   font-size: var(--dk-text-nano);
@@ -199,6 +233,58 @@ body.dk-tools-body {
   text-transform: uppercase;
   color: var(--dk-fg-subtle);
   margin: 0 0 var(--dk-space-5);
+}
+
+@media (max-width: 991.98px) {
+  .dk-tools-max {
+    padding-left: var(--dk-space-4);
+    padding-right: var(--dk-space-4);
+    max-width: 100%;
+  }
+
+  .dk-tools-nav {
+    padding: var(--dk-space-3) 0;
+    gap: var(--dk-space-3);
+  }
+
+  .dk-tools-nav-links {
+    gap: var(--dk-space-2) var(--dk-space-3);
+  }
+
+  .dk-tools-sidebar-col {
+    margin-bottom: 0;
+  }
+
+  .dk-tools-sidebar {
+    padding: 0.45rem;
+  }
+
+  .dk-tools-nav-compact {
+    display: flex;
+    padding: 0.5rem 0.7rem;
+  }
+
+  .dk-tools-sidebar-panel {
+    display: none;
+    margin-top: 0.65rem;
+    padding: 0.35rem 0.25rem 0.15rem;
+  }
+
+  .dk-tools-sidebar.is-open .dk-tools-sidebar-panel {
+    display: block;
+  }
+
+  .dk-tools-page-title {
+    font-size: clamp(1.25rem, 5.5vw, 1.6rem);
+  }
+
+  .dk-tools-page-desc {
+    font-size: var(--dk-text-sm);
+  }
+
+  .row.g-4 {
+    --bs-gutter-y: 0.65rem;
+  }
 }
 
 .dk-tools-sidebar .nav-link {
