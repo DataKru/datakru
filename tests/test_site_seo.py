@@ -27,8 +27,8 @@ from app.routers import seo as seo_mod  # noqa: E402
 
 SITEMAP_NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 HOME_DESCRIPTION = (
-    "Upload a messy CSV and Disha, DataKru's data agent, flags duplicate rows "
-    "and missing values in about a minute. Free beta for solo builders."
+    "DataKru is the data workspace for builders. Upload files, check quality, "
+    "and run pipelines in one place. Shift, scheduled stockout checks, is launching soon."
 )
 TOOL_PATHS = (
     "/tools/ingestion",
@@ -114,21 +114,8 @@ class SiteSeoTests(unittest.TestCase):
         self.assertIn("Map columns across the files you uploaded.", r.text)
         self.assertNotIn("Ask questions. Get charts. No SQL required.", r.text)
         self.assertNotIn("Connect what was never meant to talk.", r.text)
-        self.assertIn("<video", r.text)
-        self.assertIn("autoplay", r.text)
-        self.assertIn("playsinline", r.text)
-        self.assertIn('preload="metadata"', r.text)
-        self.assertIn("/static/demo/disha-demo.mp4", r.text)
-        self.assertIn("/static/demo/disha-demo.webm", r.text)
-        demo_dir = REPO_ROOT / "static" / "demo"
-        for name, minimum in (
-            ("disha-demo.mp4", 200_000),
-            ("disha-demo.webm", 200_000),
-            ("disha-demo-poster.png", 20_000),
-        ):
-            path = demo_dir / name
-            self.assertTrue(path.is_file(), name)
-            self.assertGreater(path.stat().st_size, minimum, name)
+        self.assertIn("Scheduled stockout checks for your sales and inventory.", r.text)
+        self.assertIn("Show the next delivery", r.text)
         blocks = re.findall(
             r'<script type="application/ld\+json">\s*(.*?)\s*</script>',
             r.text,
