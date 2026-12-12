@@ -132,13 +132,14 @@
     }
     .dk-theme-toggle:hover { background: var(--dk-ash-soft); }
 
-    .dk-hero { padding: var(--dk-space-16) 0 var(--dk-space-14); }
+    .dk-hero { padding: var(--dk-space-10) 0 var(--dk-space-12); }
     .dk-hero-split {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
-      gap: var(--dk-space-10) var(--dk-space-12);
+      grid-template-columns: minmax(0, 4.5fr) minmax(0, 6.5fr);
+      gap: var(--dk-space-8) var(--dk-space-10);
       align-items: center;
     }
+    #sample-run { scroll-margin-top: 1rem; }
     .dk-hero-copy { min-width: 0; }
     .dk-hero-visual-wrap { min-width: 0; }
     .dk-eyebrow { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs); color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px; border-radius: var(--dk-radius-pill); margin-bottom: var(--dk-space-6); }
@@ -150,7 +151,7 @@
       line-height: 1.05;
       margin: 0 0 var(--dk-space-5);
       color: var(--dk-fg);
-      max-width: 12ch;
+      max-width: 13ch;
     }
     .dk-hero-sub {
       font-size: var(--dk-text-lg);
@@ -595,6 +596,61 @@
           applyTheme(next);
         });
       }
+      /* Shift sample run: local-only walkthrough (no network, no job). */
+      (function () {
+        var card = document.querySelector("[data-sample-run]");
+        if (!card) return;
+        var play = card.querySelector("[data-sample-play]");
+        var replay = card.querySelector("[data-sample-replay]");
+        var live = card.querySelector("[data-sample-live]");
+        var chart = card.querySelector("[data-chart]");
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var LABEL_INITIAL = "P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 is waiting for the next delivery.";
+        var LABEL_DONE = "P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 8.75 days, recovered, above the threshold.";
+        var timer = null;
+
+        function say(text) {
+          if (!live) return;
+          live.textContent = "";
+          window.clearTimeout(timer);
+          timer = window.setTimeout(function () { live.textContent = text; }, 60);
+        }
+        function set(state, announce, focusEl) {
+          card.setAttribute("data-state", state);
+          if (chart) chart.setAttribute("aria-label", state === "done" ? LABEL_DONE : LABEL_INITIAL);
+          if (announce) say(state === "done"
+            ? "Next delivery received. P2 recovered to 8.75 days of stock, above the 7 day threshold. Shift alerted you when P2 recovered."
+            : "Sample reset. P2 fell from 20 days to 5 days, at risk, below 7 days. A recovery watch is waiting.");
+          if (focusEl) focusEl.focus({ preventScroll: true });
+        }
+        set("initial", false);
+        if (play) play.addEventListener("click", function () { set("done", true, replay); });
+        if (replay) replay.addEventListener("click", function () { set("initial", true, play); });
+
+        function spotlight() {
+          if (card.getAttribute("data-state") === "done") set("initial", false);
+          var r = card.getBoundingClientRect();
+          var vh = window.innerHeight || document.documentElement.clientHeight;
+          if (r.top < 0 || r.bottom > vh) {
+            card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: r.height > vh ? "start" : "center" });
+          }
+          if (play) {
+            play.focus({ preventScroll: true });
+            play.classList.add("is-spotlight");
+            window.setTimeout(function () { play.classList.remove("is-spotlight"); }, 1600);
+          }
+          say("Sample ready. P2 is at risk at 5 days. Activate Show the next delivery to continue.");
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('a[href="#sample-run"]'), function (a) {
+          a.addEventListener("click", function (e) {
+            e.preventDefault();
+            if (window.history && history.replaceState) history.replaceState(null, "", "#sample-run");
+            spotlight();
+          });
+        });
+        if (location.hash === "#sample-run") window.setTimeout(spotlight, 0);
+      })();
+
       if (navBtn && nav) {
         navBtn.addEventListener("click", function () {
           var open = nav.classList.toggle("is-open");
