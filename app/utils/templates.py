@@ -2,8 +2,10 @@
 Shared templates instance with GA4 support.
 All routers should import ``templates`` from here instead of creating their own.
 """
+import hashlib
 import json
 import re
+from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
@@ -12,6 +14,22 @@ from typing import Any
 
 # ── Jinja2 templates ────────────────────────────────────────────
 templates = Jinja2Templates(directory="templates")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _static_fingerprint(rel_path: str) -> str:
+    """SHA1 prefix of a static file for cache-busting query params.
+
+    Includes mtime in the digest so long-lived processes pick up edits without
+    requiring a hard restart of the fingerprint cache.
+    """
+    path = _REPO_ROOT / "static" / rel_path.lstrip("/")
+    try:
+        st = path.stat()
+        payload = f"{st.st_mtime_ns}:{st.st_size}:".encode() + path.read_bytes()
+        return hashlib.sha1(payload).hexdigest()[:12]
+    except OSError:
+        return "1"
 
 
 # ── Custom filters ──────────────────────────────────────────────
@@ -66,6 +84,7 @@ class _LazyGA4:
 
 
 templates.env.globals["ga_measurement_id"] = _LazyGA4()
+templates.env.globals["static_v"] = _static_fingerprint
 
 
 def _fair_use_limits_for_template() -> dict[str, int | float]:

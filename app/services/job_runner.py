@@ -16,6 +16,7 @@ from app.services.dbt_executor import execute_dbt_run_for_user
 from app.atlas.executor import execute_atlas_refresh_for_user
 from app.services.pipeline_executor import execute_pipeline_for_user
 from app.services.quality_executor import execute_quality_for_user
+from app.services.shift.stockout_executor import execute_shift_stockout_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ SUPPORTED_JOB_TYPES = frozenset(
         "ml_experiment",
         "dbt_run",
         "atlas_refresh",
+        "shift_stockout",
     }
 )
 
@@ -79,6 +81,18 @@ def validate_job_parameters(job_type: str, parameters: Dict[str, Any]) -> None:
                 raise ValueError(f"source_dir not found: {source_dir}")
         elif not use_synthetic:
             raise ValueError("atlas_refresh requires use_synthetic=true or source_dir")
+        return
+
+    if job_type == "shift_stockout":
+        sales_path = parameters.get("sales_path")
+        inventory_path = parameters.get("inventory_path")
+        mapping = parameters.get("mapping")
+        if not sales_path or not isinstance(sales_path, str):
+            raise ValueError("parameters.sales_path is required")
+        if not inventory_path or not isinstance(inventory_path, str):
+            raise ValueError("parameters.inventory_path is required")
+        if not isinstance(mapping, dict) or not mapping.get("sales") or not mapping.get("inventory"):
+            raise ValueError("parameters.mapping.sales and parameters.mapping.inventory are required")
         return
 
     target = parameters.get("target_column")
@@ -408,11 +422,122 @@ def run_job_by_id(job_id: str) -> None:
             }
             service.mark_succeeded(job_id, summary)
 
+        elif job.job_type == "shift_stockout":
+            service.set_progress(job_id, "Running Shift stockout pipeline")
+            payload = execute_shift_stockout_for_user(
+                job.user_id,
+                sales_path=params["sales_path"],
+                inventory_path=params["inventory_path"],
+                mapping=params["mapping"],
+                lookback_days=int(params.get("lookback_days") or 7),
+                risk_days=int(params.get("risk_days") or 7),
+                as_of_date=params.get("as_of_date"),
+                workflow_id=params.get("workflow_id"),
+                run_id=params.get("run_id"),
+                previous_brief_rows=params.get("previous_brief_rows"),
+                job_id=job_id,
+            )
+            service.add_artifact(
+                job_id,
+                name="shift_brief",
+                kind="results_json",
+                uri=payload["brief_json_path"],
+                media_type="application/json",
+            )
+            service.add_artifact(
+                job_id,
+                name="shift_brief_csv",
+                kind="output_file",
+                uri=payload["brief_csv_path"],
+            )
+            service.add_artifact(
+                job_id,
+                name="shift_quality",
+                kind="results_json",
+                uri=payload["quality_path"],
+                media_type="application/json",
+            )
+            summary = {
+                "brief": payload["brief"],
+                "diff": payload.get("diff"),
+                "quality_summary": payload.get("quality_summary"),
+                "evidence": payload.get("evidence"),
+                "brief_json_path": payload["brief_json_path"],
+                "brief_csv_path": payload["brief_csv_path"],
+                "quality_path": payload["quality_path"],
+                "lineage_run_id": payload.get("lineage_run_id"),
+                "as_of_date": payload.get("as_of_date"),
+                "lookback_days": payload.get("lookback_days"),
+                "risk_days": payload.get("risk_days"),
+                "at_risk_count": (payload.get("brief") or {}).get("at_risk_count"),
+            }
+            service.mark_succeeded(job_id, summary)
+            _sync_shift_run_after_job(db, job_id, succeeded=True, summary=summary)
+
     except Exception as exc:
         logger.exception("Job %s failed", job_id)
         try:
             service.mark_failed(job_id, str(exc))
         except Exception:
             logger.exception("Could not mark job %s as failed", job_id)
+        try:
+            _sync_shift_run_after_job(db, job_id, succeeded=False, error=str(exc))
+        except Exception:
+            logger.exception("Could not sync Shift run for failed job %s", job_id)
     finally:
         db.close()
+
+
+def _sync_shift_run_after_job(
+    db,
+    job_id: str,
+    *,
+    succeeded: bool,
+    summary: Dict[str, Any] | None = None,
+    error: str | None = None,
+) -> None:
+    """Update ShiftRun / ShiftWorkflow when a shift_stockout job finishes."""
+    from datetime import datetime, timezone
+
+    from app.models.shift import ShiftRun, ShiftWorkflow
+
+    run = db.query(ShiftRun).filter(ShiftRun.job_id == job_id).first()
+    if not run:
+        return
+    workflow = (
+        db.query(ShiftWorkflow)
+        .filter(ShiftWorkflow.workflow_id == run.workflow_id, ShiftWorkflow.user_id == run.user_id)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if succeeded and summary:
+        run.status = "succeeded"
+        run.brief_json = summary.get("brief")
+        run.diff_json = summary.get("diff")
+        run.quality_summary = summary.get("quality_summary")
+        evidence = dict(summary.get("evidence") or {})
+        if workflow and workflow.last_verified_run_id and workflow.last_verified_run_id != run.run_id:
+            evidence.setdefault("previous_verified_run_id", workflow.last_verified_run_id)
+        elif workflow and "previous_verified_run_id" not in evidence:
+            evidence["previous_verified_run_id"] = workflow.last_verified_run_id
+        # Preserve Shift timeline/tool metadata if the job summary omitted them.
+        existing = dict(run.evidence or {})
+        for key in ("timeline", "tool_calls", "schedule_slot_id", "triggered_by", "batch_id", "previous_verified_run_id"):
+            if key in existing and existing.get(key) is not None and key not in evidence:
+                evidence[key] = existing[key]
+        run.evidence = evidence
+        run.error_message = None
+        run.verified_at = now
+        run.completed_at = now
+        if workflow:
+            workflow.last_verified_run_id = run.run_id
+            workflow.status = "confirmed"
+            if summary.get("as_of_date"):
+                workflow.as_of_date = summary["as_of_date"]
+    else:
+        run.status = "failed"
+        run.error_message = error
+        run.completed_at = now
+        if workflow:
+            workflow.status = "stale"
+    db.commit()

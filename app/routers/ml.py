@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models.user import User
@@ -24,14 +22,12 @@ router = APIRouter()
 
 
 def _resolve_user_file(user_id: int, file_path: str) -> str:
-    norm = os.path.normpath(file_path.strip())
-    allowed = os.path.abspath(os.path.join("uploads", f"user_{user_id}"))
-    abs_path = os.path.abspath(norm)
-    if not abs_path.startswith(allowed + os.sep):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File not in your uploads folder")
-    if not os.path.isfile(abs_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {file_path}")
-    return abs_path
+    from app.utils.user_paths import UserPathError, resolve_user_upload
+
+    try:
+        return resolve_user_upload(user_id, file_path)
+    except UserPathError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 @router.get("/recipes")

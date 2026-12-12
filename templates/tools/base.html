@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="/static/css/dk_public.css">
     <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
     <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/dk_tools_shell.css">
+    <link rel="stylesheet" href="/static/css/dk_tools_shell.css?v={{ static_v('css/dk_tools_shell.css') }}">
     {% block extra_css %}{% endblock %}
 </head>
 <body class="dk-tools-body">
@@ -47,6 +47,7 @@
                             <li><a class="dropdown-item" href="/tools/transformation"><i class="fas fa-exchange-alt me-2"></i>Data Transformation</a></li>
                             <li><a class="dropdown-item" href="/tools/models"><i class="fas fa-cube me-2"></i>Models (dbt)</a></li>
                             <li><a class="dropdown-item" href="/tools/atlas"><i class="fas fa-sitemap me-2"></i>Atlas</a></li>
+                            <li><a class="dropdown-item" href="/tools/shift"><i class="fas fa-random me-2"></i>Shift</a></li>
                             <li><a class="dropdown-item" href="/tools/eda"><i class="fas fa-chart-bar me-2"></i>EDA Reports</a></li>
                             <li><a class="dropdown-item" href="/tools/pipeline"><i class="fas fa-cogs me-2"></i>Data Pipeline</a></li>
                             <li><a class="dropdown-item" href="/tools/jobs"><i class="fas fa-tasks me-2"></i>Job runs</a></li>
@@ -82,26 +83,33 @@
 
     <div class="dk-tools-max py-4">
         <div class="row g-4">
-            <div class="col-lg-3">
-                <aside class="dk-tools-sidebar">
-                    <p class="dk-tools-sidebar-overline">Data tools</p>
-                    <nav class="nav flex-column">
-                        <a class="nav-link {% if title == 'Data Ingestion' %}active{% endif %}" href="/tools/ingestion"><i class="fas fa-upload me-2"></i>Data Ingestion</a>
-                        <a class="nav-link {% if title == 'Data Quality' %}active{% endif %}" href="/tools/quality"><i class="fas fa-check-circle me-2"></i>Data Quality</a>
-                        <a class="nav-link {% if title == 'Data Standardization' %}active{% endif %}" href="/tools/standardization"><i class="fas fa-ruler me-2"></i>Standardization</a>
-                        <a class="nav-link {% if title == 'Data Mapping' %}active{% endif %}" href="/tools/mapping"><i class="fas fa-map me-2"></i>Data Mapping</a>
-                        <a class="nav-link {% if title == 'Data Transformation' %}active{% endif %}" href="/tools/transformation"><i class="fas fa-exchange-alt me-2"></i>Transformation</a>
-                        <a class="nav-link {% if title == 'Models' %}active{% endif %}" href="/tools/models"><i class="fas fa-cube me-2"></i>Models</a>
-                        <a class="nav-link {% if title == 'Atlas' %}active{% endif %}" href="/tools/atlas"><i class="fas fa-sitemap me-2"></i>Atlas</a>
-                        <a class="nav-link {% if title == 'Exploratory Data Analysis' %}active{% endif %}" href="/tools/eda"><i class="fas fa-chart-bar me-2"></i>EDA Reports</a>
-                        <a class="nav-link {% if title == 'Data Pipeline' %}active{% endif %}" href="/tools/pipeline"><i class="fas fa-cogs me-2"></i>Data Pipeline</a>
-                        <a class="nav-link {% if title == 'Job runs' %}active{% endif %}" href="/tools/jobs"><i class="fas fa-tasks me-2"></i>Job runs</a>
-                        <p class="dk-tools-sidebar-overline mt-3 mb-1">ML</p>
-                        <a class="nav-link {% if title == 'ML Studio' %}active{% endif %}" href="/tools/ml"><i class="fas fa-brain me-2"></i>ML Studio</a>
-                        <a class="nav-link {% if title == 'Data Lineage' %}active{% endif %}" href="/tools/lineage"><i class="fas fa-project-diagram me-2"></i>Data Lineage</a>
-                        <a class="nav-link {% if title == 'OpenLineage Dashboard' %}active{% endif %}" href="/tools/lineage-dashboard"><i class="fas fa-stream me-2"></i>OpenLineage</a>
-                        <a class="nav-link {% if title == 'Testing Platform' %}active{% endif %}" href="/tools/testing"><i class="fas fa-vial me-2"></i>Testing</a>
-                    </nav>
+            <div class="col-lg-3 dk-tools-sidebar-col">
+                <aside class="dk-tools-sidebar" data-tools-sidebar>
+                    <button type="button" class="dk-tools-nav-compact" data-tools-nav-toggle aria-expanded="false" aria-controls="dk-tools-sidebar-panel">
+                        <span class="dk-tools-nav-compact-label">{{ title }}</span>
+                        <span class="dk-tools-nav-compact-meta">Tools</span>
+                    </button>
+                    <div id="dk-tools-sidebar-panel" class="dk-tools-sidebar-panel">
+                        <p class="dk-tools-sidebar-overline">Data tools</p>
+                        <nav class="nav flex-column" aria-label="Data tools">
+                            <a class="nav-link {% if title == 'Data Ingestion' %}active{% endif %}" href="/tools/ingestion"><i class="fas fa-upload me-2"></i>Data Ingestion</a>
+                            <a class="nav-link {% if title == 'Data Quality' %}active{% endif %}" href="/tools/quality"><i class="fas fa-check-circle me-2"></i>Data Quality</a>
+                            <a class="nav-link {% if title == 'Data Standardization' %}active{% endif %}" href="/tools/standardization"><i class="fas fa-ruler me-2"></i>Standardization</a>
+                            <a class="nav-link {% if title == 'Data Mapping' %}active{% endif %}" href="/tools/mapping"><i class="fas fa-map me-2"></i>Data Mapping</a>
+                            <a class="nav-link {% if title == 'Data Transformation' %}active{% endif %}" href="/tools/transformation"><i class="fas fa-exchange-alt me-2"></i>Transformation</a>
+                            <a class="nav-link {% if title == 'Models' %}active{% endif %}" href="/tools/models"><i class="fas fa-cube me-2"></i>Models</a>
+                            <a class="nav-link {% if title == 'Atlas' %}active{% endif %}" href="/tools/atlas"><i class="fas fa-sitemap me-2"></i>Atlas</a>
+                            <a class="nav-link {% if title == 'Shift' %}active{% endif %}" href="/tools/shift"><i class="fas fa-random me-2"></i>Shift</a>
+                            <a class="nav-link {% if title == 'Exploratory Data Analysis' %}active{% endif %}" href="/tools/eda"><i class="fas fa-chart-bar me-2"></i>EDA Reports</a>
+                            <a class="nav-link {% if title == 'Data Pipeline' %}active{% endif %}" href="/tools/pipeline"><i class="fas fa-cogs me-2"></i>Data Pipeline</a>
+                            <a class="nav-link {% if title == 'Job runs' %}active{% endif %}" href="/tools/jobs"><i class="fas fa-tasks me-2"></i>Job runs</a>
+                            <p class="dk-tools-sidebar-overline mt-3 mb-1">ML</p>
+                            <a class="nav-link {% if title == 'ML Studio' %}active{% endif %}" href="/tools/ml"><i class="fas fa-brain me-2"></i>ML Studio</a>
+                            <a class="nav-link {% if title == 'Data Lineage' %}active{% endif %}" href="/tools/lineage"><i class="fas fa-project-diagram me-2"></i>Data Lineage</a>
+                            <a class="nav-link {% if title == 'OpenLineage Dashboard' %}active{% endif %}" href="/tools/lineage-dashboard"><i class="fas fa-stream me-2"></i>OpenLineage</a>
+                            <a class="nav-link {% if title == 'Testing Platform' %}active{% endif %}" href="/tools/testing"><i class="fas fa-vial me-2"></i>Testing</a>
+                        </nav>
+                    </div>
                 </aside>
             </div>
 
@@ -156,6 +164,15 @@
                 var next = current === "dark" ? "light" : "dark";
                 try { localStorage.setItem("dk-theme", next); } catch (e) {}
                 applyTheme(next);
+            });
+        })();
+        (function () {
+            var aside = document.querySelector("[data-tools-sidebar]");
+            var toggle = document.querySelector("[data-tools-nav-toggle]");
+            if (!aside || !toggle) return;
+            toggle.addEventListener("click", function () {
+                var open = aside.classList.toggle("is-open");
+                toggle.setAttribute("aria-expanded", open ? "true" : "false");
             });
         })();
     </script>

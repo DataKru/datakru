@@ -383,9 +383,30 @@ function showAlert(message, type) {
     }, 5000);
 }
 
-// Page loaded
-window.onload = function() {
-    // Page ready
+// Page loaded — support Shift evidence deep links (?file_name=&file_name_b=&run_id=)
+window.onload = async function() {
+    const params = new URLSearchParams(window.location.search);
+    const fileName = params.get('file_name');
+    const fileNameB = params.get('file_name_b');
+    const runId = params.get('run_id');
+    if (fileName) {
+        const input = document.getElementById('fileName');
+        if (input) input.value = fileName;
+        try {
+            await searchLineage();
+            if (fileNameB || runId) {
+                const note = document.createElement('div');
+                note.className = 'alert alert-light border small mt-3';
+                note.textContent =
+                    (runId ? ('Producing run: ' + runId + '. ') : '') +
+                    (fileNameB ? ('Also inspect input: ' + fileNameB + ' (search again with that file name to see its lineage).') : '');
+                const graph = document.getElementById('lineageGraph');
+                if (graph && graph.parentNode) graph.parentNode.insertBefore(note, graph.nextSibling);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
 };
 </script>
 {% endblock %} 

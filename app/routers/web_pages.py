@@ -1,5 +1,8 @@
+import hashlib
 import logging
 import os
+from pathlib import Path
+
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.routers.auth import get_current_user_from_cookie, _metabase_name_parts
@@ -14,6 +17,18 @@ from app.utils.templates import templates  # Use shared templates with GA4 suppo
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _static_fingerprint(rel_path: str) -> str:
+    """Content fingerprint so updated templates pull matching static assets."""
+    path = _REPO_ROOT / "static" / rel_path
+    try:
+        digest = hashlib.sha1(path.read_bytes()).hexdigest()[:12]
+        return digest
+    except OSError:
+        return "1"
 
 def _login_redirect(request: Request) -> str:
     """Send the user to login and bring them back to this tool afterwards (audit M2)."""
@@ -282,6 +297,28 @@ async def atlas_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         "tools/atlas.html",
         {"request": request, "user": user_or_redirect, "title": "Atlas"},
+    )
+
+
+@router.get("/shift", response_class=HTMLResponse)
+@router.head("/shift")
+async def shift_page(request: Request, db: Session = Depends(get_db)):
+    """Shift — guided stockout workflows over DataKru tools."""
+    user_or_redirect = await get_user_or_redirect(request, db)
+    if isinstance(user_or_redirect, RedirectResponse):
+        return user_or_redirect
+
+    if request.method == "HEAD":
+        return HTMLResponse(status_code=200)
+
+    return templates.TemplateResponse(
+        "tools/shift.html",
+        {
+            "request": request,
+            "user": user_or_redirect,
+            "title": "Shift",
+            "shift_ui_v": _static_fingerprint("js/shift_ui.js"),
+        },
     )
 
 

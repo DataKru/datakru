@@ -27,6 +27,7 @@
       {% endif %}
 
       <form method="post" action="/auth/register" id="registerForm">
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
         <div class="dk-field">
           <label class="dk-label" for="username">Username</label>
           <input class="dk-input" type="text" id="username" name="username" required minlength="3" autocomplete="username">
@@ -54,7 +55,12 @@
       </form>
 
       <div class="dk-auth-links">
-        Already have an account? <a href="/auth/login">Sign in</a>
+        Already have an account?
+        {% if next_url %}
+        <a href="/auth/login?next={{ next_url|urlencode }}">Sign in</a>
+        {% else %}
+        <a href="/auth/login">Sign in</a>
+        {% endif %}
       </div>
       <a href="/" class="dk-back">← Back to home</a>
     </div>

@@ -1,0 +1,121 @@
+{# Public, local-only sample run — verified demo fixtures (P2 20 → 5 → 8.75, threshold 7). #}
+{# Markup defaults to the finished story (no-JS safe); the inline script below starts it at the "at risk" step. #}
+{% set max_days = 21 %}
+{% set risk_days = 7 %}
+{% set threshold_pct = (risk_days / max_days * 100) %}
+{% set thr = '%.4f'|format(threshold_pct) ~ '%' %}
+<figure class="dk-sample-run" id="sample-run" data-state="done" data-sample-run aria-labelledby="sample-run-title" style="--dk-threshold: {{ thr }};">
+  <script>document.getElementById("sample-run").setAttribute("data-state", "initial");</script>
+  <div class="dk-sample-run-chrome">
+    <div class="dk-sample-run-brand">
+      <figcaption id="sample-run-title" class="dk-sample-run-title">DataKru Shift</figcaption>
+      <span class="dk-sample-run-launch">Launching soon</span>
+    </div>
+    <span class="dk-sample-run-badge">Sample data</span>
+  </div>
+  <p class="dk-sample-run-tagline">Scheduled stockout checks for your sales and inventory.</p>
+
+  <ol class="dk-sample-flow" aria-label="How this sample run works">
+    <li class="dk-sample-flow-step">
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5.5L13 6v7.5H4V2.5Z" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.2"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">Files received</span>
+    </li>
+    <li class="dk-sample-flow-step" aria-hidden="true"><span class="dk-sample-flow-arrow"></span></li>
+    <li class="dk-sample-flow-step">
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2" stroke="currentColor" stroke-width="1.2"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">9:00 AM check</span>
+    </li>
+    <li class="dk-sample-flow-step" aria-hidden="true"><span class="dk-sample-flow-arrow"></span></li>
+    <li class="dk-sample-flow-step">
+      <span class="dk-sample-flow-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </span>
+      <span class="dk-sample-flow-body">Brief published</span>
+    </li>
+  </ol>
+
+  <div class="dk-sample-chart" data-chart role="img"
+       aria-label="P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 8.75 days, recovered.">
+    <div class="dk-sample-chart-head">
+      <div class="dk-sample-chart-product">P2 · Days of stock left</div>
+      <span class="dk-sample-risk">Dashed line = 7-day threshold</span>
+    </div>
+
+    <div class="dk-sample-scale">
+      <span>0</span>
+      <span class="dk-sample-scale-risk">7d</span>
+      <span class="dk-sample-scale-end">21d</span>
+    </div>
+
+    <div class="dk-sample-bars">
+      <div class="dk-sample-row" data-row="mar7">
+        <div class="dk-sample-row-meta">
+          <span class="dk-sample-row-label">Mar 7</span>
+          <span class="dk-sample-row-state is-clear">Healthy</span>
+        </div>
+        <div class="dk-sample-track">
+          <div class="dk-sample-marker" aria-hidden="true"></div>
+          <div class="dk-sample-fill clear" style="width: {{ '%.4f'|format(20 / max_days * 100) }}%;"></div>
+        </div>
+        <div class="dk-sample-value">20d</div>
+      </div>
+
+      <div class="dk-sample-row" data-row="mar8">
+        <div class="dk-sample-row-meta">
+          <span class="dk-sample-row-label">Mar 8</span>
+          <span class="dk-sample-row-state is-risk">At risk</span>
+        </div>
+        <div class="dk-sample-track">
+          <div class="dk-sample-marker" aria-hidden="true"></div>
+          <div class="dk-sample-fill at-risk" style="width: {{ '%.4f'|format(5 / max_days * 100) }}%;"></div>
+        </div>
+        <div class="dk-sample-value risk">5d</div>
+      </div>
+
+      <div class="dk-sample-row dk-sample-row--next" data-row="mar9">
+        <div class="dk-sample-row-meta">
+          <span class="dk-sample-row-label">Mar 9</span>
+          <span class="dk-sample-row-state is-ok" data-show="done">Recovered</span>
+          <span class="dk-sample-row-state is-wait" data-show="initial">Next delivery</span>
+        </div>
+        <div class="dk-sample-track">
+          <div class="dk-sample-marker" aria-hidden="true"></div>
+          <div class="dk-sample-fill recovered" style="width: {{ '%.4f'|format(8.75 / max_days * 100) }}%;"></div>
+        </div>
+        <div class="dk-sample-value ok" data-show="done">8.75d</div>
+        <div class="dk-sample-value is-wait" data-show="initial">—</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="dk-sample-state" data-show="initial"><span class="is-risk">At risk · below 7 days</span></p>
+  <p class="dk-sample-state" data-show="done"><span class="is-ok">Recovered · 8.75 days, above the 7-day threshold</span></p>
+
+  <div class="dk-sample-slot">
+    <p class="dk-sample-watch" data-show="initial">
+      <span class="dk-sample-watch-dot" aria-hidden="true"></span>
+      Recovery watch is on. Waiting for P2 to climb back above 7 days.
+    </p>
+    <div class="dk-sample-notice" data-show="done">
+      <span class="dk-sample-notice-bell" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2.2a3.4 3.4 0 0 0-3.4 3.4v2.1l-1.2 1.8h9.2L11.4 7.7V5.6A3.4 3.4 0 0 0 8 2.2Z" stroke="currentColor" stroke-width="1.2"/><path d="M6.4 12.2a1.6 1.6 0 0 0 3.2 0" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </span>
+      <div>
+        <p class="dk-sample-notice-copy">Shift alerted you when P2 recovered.</p>
+        <p class="dk-sample-notice-sub">P2 recovered to 8.75 days of cover.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="dk-sample-actions">
+    <button type="button" class="dk-sample-cta" data-sample-play data-show="initial">Show the next delivery</button>
+    <button type="button" class="dk-sample-replay" data-sample-replay data-show="done">Replay sample</button>
+    <span class="dk-sample-hint">Sample only. Nothing is uploaded or saved.</span>
+  </div>
+
+  <p class="dk-sr-only" data-sample-live role="status" aria-live="polite"></p>
+</figure>

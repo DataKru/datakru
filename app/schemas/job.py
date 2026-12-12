@@ -11,6 +11,7 @@ JobType = Literal[
     "ml_experiment",
     "dbt_run",
     "atlas_refresh",
+    "shift_stockout",
 ]
 JobStatus = Literal["pending", "running", "succeeded", "failed", "cancelled"]
 

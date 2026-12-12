@@ -41,9 +41,11 @@ class NumpyEncoder(json.JSONEncoder):
         return super(NumpyEncoder, self).default(obj)
 
 # Import routers - add auth and web pages
-from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, models, platform, leads, health, atlas
+from app.routers import ingestion, quality, standardization, mapping, transformation, pipeline, auth, web_pages, eda, lineage, coming_soon, dashboards, metabase_integration, blogs, changelog, testing, seo, jobs, ml, models, platform, leads, health, atlas, shift
 import app.models.consulting_inquiry  # noqa: F401 — register ORM model for create_all
 import app.models.password_reset  # noqa: F401 — register ORM model for create_all
+import app.models.shift  # noqa: F401 — register Shift ORM for create_all
+import app.models.job  # noqa: F401 — register Job ORM for create_all
 from app.services.mlflow_config import ensure_tracking_experiment
 
 
@@ -92,7 +94,21 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("Database create_all on startup failed: %s", exc)
 
+    try:
+        from app.services.shift.scheduler import start_shift_scheduler
+
+        start_shift_scheduler()
+    except Exception as exc:
+        logger.warning("Shift scheduler failed to start: %s", exc)
+
     yield
+
+    try:
+        from app.services.shift.scheduler import stop_shift_scheduler
+
+        stop_shift_scheduler()
+    except Exception:
+        pass
 
 
 app = FastAPI(
@@ -251,6 +267,7 @@ app.include_router(jobs.router, prefix="/api/jobs", tags=["Jobs API"])
 app.include_router(ml.router, prefix="/api/ml", tags=["ML API"])
 app.include_router(models.router, prefix="/api/models", tags=["Models API"])
 app.include_router(atlas.router, prefix="/api/atlas", tags=["Atlas"])
+app.include_router(shift.router, prefix="/api/shift", tags=["Shift"])
 app.include_router(platform.router, prefix="/api/platform", tags=["Platform"])
 app.include_router(testing.router, prefix="/api/testing", tags=["Testing Platform API"])
 app.include_router(metabase_integration.router, tags=["Metabase Integration"])
@@ -447,28 +464,23 @@ async def static_cache_headers(request: Request, call_next):
 
 @app.get("/")
 async def home(request: Request):
-    """Home page - redirect authenticated users to dashboard"""
+    """Public marketing home for signed-in and signed-out visitors."""
     from app.routers.auth import get_current_user_from_cookie
     from app.database import get_db
-    from fastapi import Cookie
-    from typing import Optional
-    
-    # Check if user is authenticated by reading session cookie
+
+    current_user = None
     session_token = request.cookies.get("session_token")
     if session_token:
         try:
             db = next(get_db())
             current_user = await get_current_user_from_cookie(session_token=session_token, db=db)
-            if current_user:
-                # User is logged in, redirect to dashboard
-                return RedirectResponse(url="/auth/dashboard", status_code=302)
         except Exception:
-            # If any error occurs, continue to show home page
-            pass
-    
-    # User is not authenticated, show marketing home (redesign kit)
-    # GA4 snippet is included in the template; ga_measurement_id is global in Jinja env
-    return templates.TemplateResponse("marketing_home.html", {"request": request})
+            current_user = None
+
+    return templates.TemplateResponse(
+        "marketing_home.html",
+        {"request": request, "user": current_user},
+    )
 
 @app.get("/dashboard")
 async def dashboard_redirect():

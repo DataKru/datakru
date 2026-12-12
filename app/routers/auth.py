@@ -234,7 +234,11 @@ async def reset_password_submit(
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
     """Display registration page"""
-    return templates.TemplateResponse("auth/register.html", {"request": request})
+    next_url = _safe_next_path(request.query_params.get("next"))
+    return templates.TemplateResponse(
+        "auth/register.html",
+        {"request": request, "next_url": next_url or ""},
+    )
 
 @router.post("/token", response_model=Token)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
@@ -299,27 +303,29 @@ async def register(
     password: str = Form(...),
     confirm_password: str = Form(...),
     full_name: str = Form(None),
+    next: str = Form(""),
     db: Session = Depends(get_db)
 ):
     """Form-based registration"""
+    next_url = _safe_next_path(next) or ""
     # Validation
     if password != confirm_password:
         return templates.TemplateResponse(
-            "auth/register.html", 
-            {"request": request, "error": "Passwords do not match"}
+            "auth/register.html",
+            {"request": request, "error": "Passwords do not match", "next_url": next_url},
         )
     
     # Check if user already exists
     if get_user(db, username):
         return templates.TemplateResponse(
-            "auth/register.html", 
-            {"request": request, "error": "Username already exists"}
+            "auth/register.html",
+            {"request": request, "error": "Username already exists", "next_url": next_url},
         )
     
     if get_user_by_email(db, email):
         return templates.TemplateResponse(
-            "auth/register.html", 
-            {"request": request, "error": "Email already registered"}
+            "auth/register.html",
+            {"request": request, "error": "Email already registered", "next_url": next_url},
         )
     
     try:
@@ -333,11 +339,20 @@ async def register(
             user.email,
             user.full_name or "",
         )
-        return RedirectResponse(url="/auth/login?message=Registration successful", status_code=status.HTTP_302_FOUND)
+        from urllib.parse import quote
+
+        login_url = "/auth/login?message=Registration successful"
+        if next_url:
+            login_url += f"&next={quote(next_url, safe='')}"
+        return RedirectResponse(url=login_url, status_code=status.HTTP_302_FOUND)
     except Exception as e:
         return templates.TemplateResponse(
-            "auth/register.html", 
-            {"request": request, "error": f"Registration failed: {str(e)}"}
+            "auth/register.html",
+            {
+                "request": request,
+                "error": f"Registration failed: {str(e)}",
+                "next_url": next_url,
+            },
         )
 
 @router.post("/api/register", response_model=User)
