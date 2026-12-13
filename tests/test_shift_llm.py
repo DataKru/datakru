@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "tests"))
 _TEST_DB = REPO_ROOT / "tests" / "_shift_llm.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
+os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"  # tests never read the developer's .openaienv
 os.environ["SHIFT_LLM_DISABLED"] = "1"  # off by default; tests that need a model patch the environment
 if _TEST_DB.exists():
     _TEST_DB.unlink()
@@ -416,6 +417,17 @@ class InterpretationTests(_Base):
         self.assertFalse(r["supported"])
         self.assertTrue(r["clarification"])
 
+    def test_model_clarification_is_overridden_when_rules_see_a_stockout_check_with_a_time(self):
+        self.say(_interp(intent="needs_clarification", reason="too_vague"))
+        r = agent.interpret_instruction("Check my inventory every morning at 10:45.", user_id=1, config=self.cfg)
+        self.assertTrue(r["supported"])
+        self.assertEqual((r["schedule"]["hour"], r["schedule"]["minute"]), (10, 45))
+        self.assertTrue(any("clarification" in c for c in r["interpreter_meta"]["corrections"]))
+        # without an explicit time and clear stock intent the clarification stands
+        interpretation.clear_cache()
+        r = agent.interpret_instruction("watch my stuff", user_id=1, config=self.cfg)
+        self.assertFalse(r["supported"])
+
     def test_invalid_model_output_degrades_to_rules_and_is_not_reported_as_a_model_success(self):
         for payload in (_interp(hour=99), _interp(intent="drop_tables"), {"nonsense": 1}):
             interpretation.clear_cache()
@@ -451,6 +463,113 @@ class InterpretationTests(_Base):
         self.assertIn("8:30", body)
         self.assertNotIn(KEY, body)
         self.assertLess(len(body), 4000)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# 6. gpt-6-luna defaults, reasoning_effort, real usage, cost and budget
+# ---------------------------------------------------------------------------------------------------------
+PRICES = {
+    "SHIFT_LLM_PRICE_INPUT_PER_M": "0.10",
+    "SHIFT_LLM_PRICE_OUTPUT_PER_M": "0.50",
+    "SHIFT_LLM_PRICE_CACHED_INPUT_PER_M": "0.01",
+}
+
+
+class ModelDefaultsAndCostTests(_Base):
+    def setUp(self):
+        super().setUp()
+        self.provider = FakeProvider().start()
+        self.addCleanup(self.provider.stop)
+
+    def call(self, **extra):
+        cfg = llm.get_config(self.provider.env(**extra))
+        return cfg, llm.call_json("t", "system prompt", "user text", {"type": "object"}, config=cfg)
+
+    def test_openai_defaults_to_gpt_6_luna_with_no_reasoning_and_verified_pricing(self):
+        cfg = llm.get_config({"SHIFT_LLM_API_KEY": KEY})
+        self.assertEqual((cfg.provider, cfg.model, cfg.reasoning_effort), ("openai", "gpt-6-luna", "none"))
+        self.assertEqual((cfg.price_input_per_m, cfg.price_output_per_m, cfg.price_cached_per_m), (0.10, 0.50, 0.01))
+        self.assertTrue(cfg.pricing_source.startswith("verified:"))
+        self.assertEqual(llm.get_config({"SHIFT_LLM_API_KEY": KEY, "SHIFT_LLM_MODEL": "some-other-model"}).price_input_per_m, None)
+
+    def test_reasoning_effort_is_sent_as_a_chat_completions_parameter(self):
+        self.provider.responder = lambda req: json_reply({})
+        self.call(SHIFT_LLM_REASONING_EFFORT="none")
+        self.assertEqual(self.provider.requests[0]["body"]["reasoning_effort"], "none")
+        self.call(SHIFT_LLM_REASONING_EFFORT="off")
+        self.assertNotIn("reasoning_effort", self.provider.requests[1]["body"])
+        cfg = llm.get_config(self.provider.env(SHIFT_LLM_REASONING_EFFORT="turbo"))
+        self.assertEqual(cfg.status, "invalid_config")
+
+    def test_unsupported_reasoning_effort_is_dropped_once_without_failing(self):
+        def responder(req):
+            if "reasoning_effort" in req:
+                return Reply(status=400, error_text="Unrecognized request argument: reasoning_effort")
+            return json_reply({"ok": 1})
+
+        self.provider.responder = responder
+        _, out = self.call(SHIFT_LLM_REASONING_EFFORT="none")
+        self.assertTrue(out.ok)
+        self.assertIsNone(out.meta["reasoning_effort"])
+        self.assertEqual(len(self.provider.requests), 2)
+
+    def test_actual_usage_cost_and_response_identity_are_recorded(self):
+        self.provider.responder = lambda req: json_reply({"ok": 1}, usage=(1000, 100), cached_tokens=400, reasoning_tokens=0)
+        cfg, out = self.call(**PRICES)
+        m = out.meta
+        self.assertEqual((m["prompt_tokens"], m["completion_tokens"], m["cached_tokens"], m["reasoning_tokens"]), (1000, 100, 400, 0))
+        # 600 uncached input + 400 cached input + 100 output, per 1M tokens
+        self.assertAlmostEqual(m["cost_usd"], (600 * 0.10 + 400 * 0.01 + 100 * 0.50) / 1e6, places=9)
+        self.assertEqual(m["response_model"], "synthetic-model")  # echoed by the provider, not by us
+        self.assertTrue(m["response_id"].startswith("chatcmpl-"))
+        self.assertEqual(m["reasoning_effort"], None)  # openai_compatible does not default an effort
+        self.assertAlmostEqual(llm.spend_snapshot()["usd"], m["cost_usd"], places=9)
+
+    def test_cost_is_unknown_not_guessed_without_a_price(self):
+        self.provider.responder = lambda req: json_reply({"ok": 1}, usage=(500, 50))
+        _, out = self.call()
+        self.assertTrue(out.ok)
+        self.assertIsNone(out.meta["cost_usd"])
+
+    def test_daily_budget_blocks_calls_before_they_are_made(self):
+        self.provider.responder = lambda req: json_reply({"ok": 1}, usage=(1000, 100))
+        # Worst case per call is ~ (len/3 * 0.10 + 300 * 0.50) / 1e6 ≈ $0.00015; allow just one call.
+        env = {**PRICES, "SHIFT_LLM_DAILY_BUDGET_USD": "0.0002"}
+        first = self.call(**env)[1]
+        self.assertTrue(first.ok)
+        second = self.call(**env)[1]
+        self.assertFalse(second.ok)
+        self.assertEqual(second.meta["fallback_reason"], "budget_exhausted")
+        self.assertEqual(len(self.provider.requests), 1, "no paid request after the budget is used up")
+
+    def test_budget_without_a_price_refuses_to_call(self):
+        out = self.call(SHIFT_LLM_DAILY_BUDGET_USD="1")[1]
+        self.assertEqual(out.meta["fallback_reason"], "pricing_unknown")
+        self.assertEqual(self.provider.requests, [])
+
+    def test_local_credentials_file_is_loaded_without_printing_values(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".openaienv"
+            path.write_text("export OPENAI_API_KEY='file-key-0123456789'\nSHIFT_LLM_MODEL=gpt-6-luna\n# comment\n")
+            clean = {k: v for k, v in os.environ.items() if k not in ("SHIFT_LLM_NO_LOCAL_ENV", "OPENAI_API_KEY", "SHIFT_LLM_API_KEY")}
+            with mock.patch.dict(os.environ, clean, clear=True):
+                loaded, names = llm.load_local_env_file(str(path))
+                self.assertTrue(loaded)
+                self.assertEqual(sorted(names), ["OPENAI_API_KEY", "SHIFT_LLM_MODEL"])
+                self.assertEqual(os.environ["OPENAI_API_KEY"], "file-key-0123456789")
+                self.assertNotIn("file-key", repr(llm.get_config()))
+            # production never reads a local file
+            with mock.patch.dict(os.environ, {**clean, "ENVIRONMENT": "production"}, clear=True):
+                self.assertEqual(llm.load_local_env_file(str(path)), (False, []))
+                self.assertNotIn("OPENAI_API_KEY", os.environ)
+            with mock.patch.dict(os.environ, clean, clear=True):
+                self.assertEqual(llm.load_local_env_file(str(Path(tmp) / "missing")), (False, []))
+
+    def test_credentials_file_is_ignored_by_git_and_docker(self):
+        self.assertIn(".openaienv", (REPO_ROOT / ".gitignore").read_text())
+        self.assertIn(".openaienv", (REPO_ROOT / ".dockerignore").read_text())
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -876,7 +995,7 @@ class AskShiftTests(_Base):
         provider = FakeProvider(lambda req: json_reply(_interp(hour=8, minute=30, risk_days=7), usage=(200, 30))).start()
         self.addCleanup(provider.stop)
         sales, inv = _copy(self.user.id, "A", "llm_act")
-        with mock.patch.dict(os.environ, _model_env(provider)):
+        with mock.patch.dict(os.environ, _model_env(provider, **PRICES)):
             r1 = self.client.post("/api/shift/agent/interpret", json={"instruction": GOAL_A, "sales_path": sales, "inventory_path": inv}, cookies=self.cookies)
             self.assertEqual(r1.status_code, 200, r1.text)
             self.assertEqual(r1.json()["interpreter"], "model")
@@ -890,6 +1009,11 @@ class AskShiftTests(_Base):
         self.assertEqual(act.json()["activation"]["hour"], 8)
         self.assertEqual(act.json()["activation"]["minute"], 30)
         self.assertNotIn(KEY, act.text + r1.text)
+        # the paid preview call is attributed to the workflow it created, exactly once
+        usage = self.client.get(f"/api/shift/workflows/{act.json()['workflow_id']}/llm-usage", cookies=self.cookies).json()
+        self.assertEqual(usage["total"]["prompt_tokens"], 200)
+        self.assertAlmostEqual(usage["total"]["cost_usd"], (200 * 0.10 + 30 * 0.50) / 1e6, places=9)
+        self.assertEqual(usage["total"]["provider_requests"], 1)
 
     def test_unsupported_instruction_is_refused_with_an_explanation(self):
         provider = FakeProvider(lambda req: json_reply(_interp(intent="unsupported", reason="not_stockout_related"))).start()
@@ -915,6 +1039,40 @@ class AskShiftTests(_Base):
         self.assertNotIn("127.0.0.1", body)
         self.assertEqual(resp.json()["status"], "ready")
         self.assertEqual(self.client.get("/api/shift/llm/status").status_code, 401)
+
+    def test_workflow_usage_tracks_actual_tokens_latency_and_cost_and_ignores_the_scheduler(self):
+        wid = self.flow("llm_usage", ())
+        provider = FakeProvider(lambda req: json_reply(_route("get_brief_summary"), usage=(1000, 100), cached_tokens=400)).start()
+        self.addCleanup(provider.stop)
+        with mock.patch.dict(os.environ, _model_env(provider, **PRICES)):
+            self.ask("Which products could run out?", wid)
+            self.ask("Which products are at risk?", wid)
+            usage = self.client.get(f"/api/shift/workflows/{wid}/llm-usage", cookies=self.cookies).json()
+            one = (600 * 0.10 + 400 * 0.01 + 100 * 0.50) / 1e6
+            t = usage["total"]
+            self.assertEqual((t["model_used"], t["prompt_tokens"], t["completion_tokens"], t["cached_tokens"]), (2, 2000, 200, 800))
+            self.assertAlmostEqual(t["cost_usd"], 2 * one, places=9)
+            self.assertTrue(usage["cost_is_complete"])
+            self.assertEqual(t["provider_requests"], 2)
+            self.assertIsNotNone(usage["avg_provider_latency_ms"])
+            self.assertEqual(usage["by_task"]["ask"]["model_used"], 2)
+            # scheduled processing adds nothing: no tokens, no cost, no requests
+            self.deliver_and_run(wid, "D")
+            after = self.client.get(f"/api/shift/workflows/{wid}/llm-usage", cookies=self.cookies).json()
+            self.assertEqual(after["total"], usage["total"])
+            self.assertEqual(len(provider.requests), 2)
+        self.assertEqual(self.client.get("/api/shift/workflows/nope/llm-usage", cookies=self.cookies).status_code, 404)
+
+    def test_fallbacks_are_counted_without_tokens_or_cost(self):
+        wid = self.flow("llm_usage2", ())
+        provider = FakeProvider(lambda req: Reply(status=401)).start()
+        self.addCleanup(provider.stop)
+        with mock.patch.dict(os.environ, _model_env(provider, **PRICES)):
+            out = self.ask("Which products could run out?", wid)
+        t = out["llm_usage"]["total"]
+        self.assertEqual((t["model_used"], t["prompt_tokens"], t["cost_usd"]), (0, 0, 0.0))
+        self.assertGreaterEqual(t["fallbacks"], 1)
+        self.assertEqual(t["last_fallback_reason"], "auth_failed")
 
     def test_ui_has_no_interpreter_text_in_answers(self):
         js = (REPO_ROOT / "static" / "js" / "shift_ui.js").read_text(encoding="utf-8")

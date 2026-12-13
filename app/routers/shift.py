@@ -46,7 +46,7 @@ from app.services.shift.agent import (
     interpret_instruction,
     set_schedule_paused,
 )
-from app.services.shift import ask_routing, llm
+from app.services.shift import ask_routing, llm, usage as shift_usage
 from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
 from app.services.shift.scheduler import compute_next_run_at, poll_once, public_schedule, schedule_int
@@ -398,6 +398,20 @@ async def ask_workflow(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/workflows/{workflow_id}/llm-usage")
+async def get_llm_usage(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Actual model tokens, latency and cost for this workflow (no credentials, no prompts)."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return shift_usage.summarize((wf.rules or {}).get("llm_usage"))
 
 
 @router.get("/workflows/{workflow_id}/watches")

@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.shift import ShiftRun, ShiftWorkflow
-from app.services.shift import ask_routing
+from app.services.shift import ask_routing, usage as shift_usage
 from app.services.shift import tools as shift_tools
 from app.services.shift.ask_routing import RoutedCall, RouteOutcome
 
@@ -1229,6 +1229,10 @@ def ask_shift(
             "explanation": result.get("answer"),
         }
     ]
+    if approve_watch:
+        llm_usage = shift_usage.summarize((workflow.rules or {}).get("llm_usage"))
+    else:
+        llm_usage = shift_usage.record(db, workflow, "ask", meta)
     rules = dict(workflow.rules or {})
     history = list((rules.get("ask_history") or []))
     history.append(
@@ -1263,6 +1267,7 @@ def ask_shift(
         "needs_clarification": result.get("status") == "needs_clarification",
         "interpreter": "model" if meta.get("used_model") else "rules",
         "interpreter_meta": meta,
+        "llm_usage": llm_usage,
         "watches": watches_view.get("watches"),
         "notifications": watches_view.get("notifications"),
     }

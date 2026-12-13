@@ -20,7 +20,10 @@ success (`used_model=false`, `fallback_reason=...`).
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `SHIFT_LLM_PROVIDER` | no | `openai` | `openai`, `sarvam` or `openai_compatible` (aliases: `compatible`, `custom`). |
-| `SHIFT_LLM_MODEL` | no for `openai`/`sarvam` | `gpt-4o-mini` / `sarvam-105b` | Required for `openai_compatible`. |
+| `SHIFT_LLM_MODEL` | no for `openai`/`sarvam` | `gpt-6-luna` / `sarvam-105b` | Required for `openai_compatible`. |
+| `SHIFT_LLM_REASONING_EFFORT` | no | `none` (openai) | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `off` to omit. Sent as Chat Completions `reasoning_effort`; if the model rejects it Shift retries once without it (unbilled) and records the downgrade. |
+| `SHIFT_LLM_PRICE_INPUT_PER_M` / `_OUTPUT_PER_M` / `_CACHED_INPUT_PER_M` | no | verified table | USD per 1M tokens. Built-in verified price: `gpt-6-luna` $0.10 in / $0.50 out / $0.01 cached (OpenAI pricing page, Standard tier, checked 2026-12-13). Any other model has no price unless you set these; its cost is then reported as *unknown*, never guessed. |
+| `SHIFT_LLM_DAILY_BUDGET_USD` | no | off | Per-process daily spend cap. A pre-call worst-case estimate is checked; once exhausted, calls are skipped (`budget_exhausted`) and the rules engine answers. Requires a known price. Counted per replica. |
 | `SHIFT_LLM_API_KEY` | **yes** to enable the model | – | Store in a Kubernetes secret. Never in the image, repo, logs or a ConfigMap. |
 | `SHIFT_LLM_BASE_URL` | only for `openai_compatible` | provider default | `https://` only (plain `http://` only for localhost). No credentials/query in the URL. |
 | `SHIFT_LLM_DISABLED` | no | off | `1`/`true` forces the rules engine. |
@@ -34,6 +37,21 @@ Fallback key variables are honoured **only for their own vendor and host**: `OPE
 `openai` (host `api.openai.com`); `SARVAM_API_KEY` / `SARVAM_API_SUBSCRIPTION_KEY` only with `sarvam` (host
 `api.sarvam.ai`). An OpenAI key is never sent to Sarvam, to a custom endpoint, or anywhere else. `openai` and `sarvam`
 reject any other base URL outright; use `openai_compatible` with its own `SHIFT_LLM_API_KEY` for third-party endpoints.
+
+## Usage, latency and cost per workflow
+
+Every model interaction (interpretation and Ask) records the provider-reported token counts (prompt, completion,
+reasoning, cached), end-to-end and provider latency, and the cost computed from those actual tokens into
+`ShiftWorkflow.rules["llm_usage"]`. `GET /api/shift/workflows/{id}/llm-usage` returns the totals and a per-task
+breakdown; the Run activity diagnostics show them too. Fallbacks and cache hits are counted but carry no tokens or cost.
+The preview call made before activation is attributed to the workflow that consumes it (once).
+The scheduler and worker never call a model: `scheduled_processing_model_calls` is always 0.
+
+## Local development credentials
+
+For local runs only, `app.main` loads a git-ignored `.openaienv` file (also in `.dockerignore`, and blocked from
+images by `scripts/verify_image_context.py`). It is skipped when `ENVIRONMENT=production` or `SHIFT_LLM_NO_LOCAL_ENV` is
+set, and its values are never printed or logged. Production uses a Kubernetes secret instead.
 
 ## Provider notes
 

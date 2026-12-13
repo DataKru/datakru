@@ -103,3 +103,5 @@ data/
 # Internal planning/review notes
 goal/
 reviews/
+
+.openaienv

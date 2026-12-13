@@ -58,7 +58,10 @@ SYSTEM_PROMPT = (
     "levels, running out or stockouts (with or without a schedule). "
     "intent=unsupported for anything else (forecasting revenue, pricing, other datasets, general questions); "
     "set reason to not_stockout_related, unsupported_data or unsupported_metric. "
-    "intent=needs_clarification only when it is clearly about stock but too vague to act on; set reason=too_vague. "
+    "A missing look-ahead window, baseline or schedule is NOT a reason to ask: Shift applies defaults and shows "
+    "them for review, so 'Check my inventory every morning at 10:45' is stockout_monitoring with hour=10, minute=45. "
+    "intent=needs_clarification only when the instruction is so short or unclear that it is not evident it is "
+    "about stock at all; set reason=too_vague. "
     "hour (0-23) and minute (0-59) only if the instruction states a time of day, else null. "
     "timezone only if the instruction names one (IANA name), else null. "
     "risk_days only if the instruction names a number of days to look ahead; lookback_days only if it names "
@@ -194,7 +197,9 @@ def cache_get(text: str, cfg: llm.LLMConfig, user_id: Optional[int]) -> Optional
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit and time.monotonic() - hit[0] < ttl:
-            return dict(hit[1])
+            value = dict(hit[1])
+            hit[1]["pending"] = False  # the first consumer carries the cost of the paid call; later ones are free
+            return value
         _CACHE.pop(key, None)
     return None
 
@@ -205,7 +210,7 @@ def cache_put(text: str, cfg: llm.LLMConfig, user_id: Optional[int], value: Dict
     with _CACHE_LOCK:
         if len(_CACHE) > 200:
             _CACHE.clear()
-        _CACHE[_cache_key(text, cfg, user_id)] = (time.monotonic(), dict(value))
+        _CACHE[_cache_key(text, cfg, user_id)] = (time.monotonic(), {**value, "pending": True})
 
 
 def clear_cache() -> None:
@@ -224,7 +229,18 @@ def model_interpretation(
     cached = cache_get(text, cfg, user_id) if cfg.ready else None
     if cached:
         meta = dict(cached["meta"])
-        meta.update(cache_hit=True, latency_ms=0, prompt_tokens=None, completion_tokens=None, total_tokens=None)
+        meta["cache_hit"] = True
+        if not cached.get("pending"):
+            meta.update(
+                latency_ms=0,
+                attempts=0,
+                prompt_tokens=None,
+                completion_tokens=None,
+                total_tokens=None,
+                reasoning_tokens=None,
+                cached_tokens=None,
+                cost_usd=0.0,  # served from cache: nothing was sent or billed
+            )
         return cached["clean"], meta
 
     outcome = llm.call_json("shift_interpret", SYSTEM_PROMPT, text.strip()[:1200], INTERPRET_SCHEMA, config=cfg)

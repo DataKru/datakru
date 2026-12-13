@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models.shift import ShiftWorkflow
 from app.schemas.shift import MappingConfirm
-from app.services.shift import interpretation, llm
+from app.services.shift import interpretation, llm, usage as shift_usage
 from app.services.shift import tools as shift_tools
 from app.services.shift.planner import build_stockout_plan, interpret_goal, match_stockout_goal
 
@@ -124,6 +124,17 @@ def interpret_instruction(
         supported = intent == "stockout_monitoring"
         if supported != bool(plan.supported and match_stockout_goal(text)):
             meta["rules_disagree"] = True
+        if (
+            intent == "needs_clarification"
+            and explicit_time
+            and (match_stockout_goal(text) or re.search(r"\b(inventory|stock[- ]?outs?|out of stock|run(ning)? out)\b", text, re.I))
+        ):
+            # The text names inventory/stock-outs and an explicit time. The defaults
+            # (7-day look-ahead, 7-day baseline) are shown in the preview for review before activation,
+            # so asking again would only add friction. Recorded so the override is auditable.
+            intent = "stockout_monitoring"
+            supported = True
+            corrections.append("model asked for clarification; rules matched a stock-out check with an explicit time, so defaults were used")
         if intent == "needs_clarification":
             clarification = interpretation.CLARIFICATIONS.get(clean.get("reason") or "too_vague") or interpretation.CLARIFICATIONS["too_vague"]
         if supported:
@@ -325,6 +336,7 @@ def activate_continuous_workflow(
         lookback_days=lookback_days,
         risk_days=risk_days,
     )
+    shift_usage.record(db, wf, "interpret", interpreted.get("interpreter_meta"))
     _append_tool_call(
         tool_calls,
         tool="create_workflow",

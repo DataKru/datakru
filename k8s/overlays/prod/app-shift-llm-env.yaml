@@ -20,7 +20,12 @@ spec:
             - name: SHIFT_LLM_PROVIDER
               value: "openai"
             - name: SHIFT_LLM_MODEL
-              value: "gpt-4o-mini"
+              value: "gpt-6-luna"
+            - name: SHIFT_LLM_REASONING_EFFORT
+              value: "none"
+            # Per-replica daily spend cap in USD (price for gpt-6-luna is built in and verified).
+            - name: SHIFT_LLM_DAILY_BUDGET_USD
+              value: "5"
             # SHIFT_LLM_BASE_URL is only needed for provider "openai_compatible".
             - name: SHIFT_LLM_API_KEY
               valueFrom:

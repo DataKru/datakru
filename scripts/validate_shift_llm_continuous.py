@@ -74,6 +74,7 @@ def main() -> int:
             "PYTHONPATH": str(REPO),
         }
     )
+    env["SHIFT_LLM_NO_LOCAL_ENV"] = "1"  # the synthetic provider run must never pick up real credentials
     env.pop("SHIFT_SCHEDULER_DISABLED", None)
     env.pop("REDIS_URL", None)
     env.pop("OPENAI_API_KEY", None)

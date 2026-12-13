@@ -22,6 +22,10 @@ except ImportError:
     pass
 
 from app.services.mlflow_config import apply_local_defaults
+from app.services.shift.llm import load_local_env_file
+
+# Local development only: optional git-ignored .openaienv supplies Shift's provider key (see docs/SHIFT_LLM.md).
+load_local_env_file()
 
 apply_local_defaults()
 

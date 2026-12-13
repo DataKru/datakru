@@ -19,6 +19,8 @@ class Reply:
     status: int = 200
     content: Optional[str] = None  # assistant message content (a JSON string for a normal reply)
     usage: tuple = (40, 12)  # prompt, completion tokens
+    reasoning_tokens: int = 0  # reported inside completion tokens, like the real API
+    cached_tokens: int = 0  # reported inside prompt tokens
     headers: Dict[str, str] = field(default_factory=dict)
     delay: float = 0.0
     error_text: str = "synthetic error"
@@ -80,6 +82,8 @@ class FakeProvider:
                                     "prompt_tokens": reply.usage[0],
                                     "completion_tokens": reply.usage[1],
                                     "total_tokens": reply.usage[0] + reply.usage[1],
+                                    "completion_tokens_details": {"reasoning_tokens": reply.reasoning_tokens},
+                                    "prompt_tokens_details": {"cached_tokens": reply.cached_tokens},
                                 },
                             }
                         ).encode()

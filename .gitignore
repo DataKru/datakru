@@ -83,3 +83,6 @@ static/reports/
 # Local lineage store and scratch QA files
 lineage_data/
 tmp/
+
+# Local provider credentials (never commit or ship in an image)
+.openaienv

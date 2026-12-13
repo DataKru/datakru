@@ -31,6 +31,7 @@ FORBIDDEN = [
     (r"^output(/|$)", "generated output"),
     (r"^static/reports(/|$)", "generated reports"),
     (r"(^|/)\.env($|\.)", "environment file"),
+    (r"(^|/)\.openaienv$", "provider credentials file"),
     (r"(^|/)[^/]+\.(pem|key|p12|pfx)$", "key material"),
     (r"(^|/)(id_rsa[^/]*|credentials[^/]*|secrets\.txt|passwords\.txt|\.deployment-secrets)$", "credentials"),
     (r"^tests/_", "temporary test files"),

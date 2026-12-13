@@ -95,6 +95,7 @@ def env_for() -> dict:
             "DATABASE_URL": f"sqlite:///{VOLUME / 'app.db'}",
             "LINEAGE_STORAGE_PATH": str(VOLUME / "lineage_data"),
             "SHIFT_LLM_DISABLED": "1",
+            "SHIFT_LLM_NO_LOCAL_ENV": "1",
             "SHIFT_SCHEDULER_POLL_SECONDS": "2",
             "PYTHONPATH": "",
         }

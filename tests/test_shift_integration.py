@@ -20,6 +20,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 _TEST_DB = REPO_ROOT / "tests" / "_shift_integration.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
+os.environ.setdefault("SHIFT_LLM_DISABLED", "1")  # deterministic rules path; never a paid call from tests
+os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"
 if _TEST_DB.exists():
     _TEST_DB.unlink()
 

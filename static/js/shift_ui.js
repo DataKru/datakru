@@ -1289,11 +1289,20 @@
       m.selected_tool ? "tool " + m.selected_tool : null,
       m.result ? "result " + m.result : null,
       m.latency_ms != null ? "latency " + m.latency_ms + " ms" : null,
+      m.reasoning_effort ? "reasoning " + m.reasoning_effort : null,
       m.total_tokens != null ? "tokens " + m.total_tokens : null,
+      m.cost_usd != null ? "cost $" + Number(m.cost_usd).toFixed(6) : null,
       m.fallback_reason ? "fallback: " + m.fallback_reason : null,
       m.authorization_attempt_blocked ? "model approval attempt ignored" : null,
     ].filter(Boolean);
     state.diag[label] = label + " · " + parts.join(" · ");
+    if (result.llm_usage && result.llm_usage.total) {
+      var t = result.llm_usage.total;
+      state.diag["Workflow usage"] =
+        "Workflow usage · " + t.model_used + " model answers · " + t.fallbacks + " rules answers · " +
+        t.total_tokens + " tokens · " + t.latency_ms + " ms model time · $" + Number(t.cost_usd).toFixed(6) +
+        (result.llm_usage.cost_is_complete ? "" : " (some costs unknown)") + " · scheduled runs: 0 model calls";
+    }
     clearChildren(box);
     Object.keys(state.diag).forEach(function (k) {
       box.appendChild(el("div", { text: state.diag[k] }));
