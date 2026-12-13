@@ -179,6 +179,15 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
 <!-- Outcome workspace for saved workflows -->
 <section id="shift-view-workspace" class="shift-view">
   <div id="shift-blocker" class="shift-blocker d-none"></div>
+  <div id="shift-new-brief" class="alert alert-info d-none d-flex flex-wrap align-items-center gap-2" role="status">
+    <span id="shift-new-brief-text">A new brief is available.</span>
+    <button type="button" class="btn btn-sm btn-primary" id="shift-new-brief-view">View latest brief</button>
+  </div>
+  <div id="shift-oneoff-banner" class="alert alert-light border d-none" role="note">
+    <strong>One-time result.</strong>
+    <span>This workflow isn't scheduled, so Shift will not check again on its own.</span>
+    <button type="button" class="btn btn-sm btn-primary ms-1" id="shift-oneoff-activate">Set up daily checks</button>
+  </div>
   <div id="shift-notifications" class="mb-3"></div>
   <div class="shift-workspace-grid">
     <div class="shift-panel">
@@ -237,9 +246,29 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
       <div id="shift-schedule-drawer" class="mt-3 d-none">
         <h6 class="mb-2">Schedule</h6>
         <div id="shift-schedule-panel" class="shift-meta mb-2"></div>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2" id="shift-sched-controls">
           <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume</button>
+        </div>
+        <div id="shift-enable-box" class="d-none">
+          <p class="shift-meta mb-2">Turn this one-time result into continuous checks. Shift will check on this schedule using the next sales and inventory files you deliver.</p>
+          <div class="row g-2 align-items-end">
+            <div class="col-auto">
+              <label class="form-label small mb-1" for="shift-enable-hour">Hour</label>
+              <input type="number" id="shift-enable-hour" class="form-control form-control-sm" value="9" min="0" max="23" style="width:5rem">
+            </div>
+            <div class="col-auto">
+              <label class="form-label small mb-1" for="shift-enable-minute">Minute</label>
+              <input type="number" id="shift-enable-minute" class="form-control form-control-sm" value="0" min="0" max="59" style="width:5rem">
+            </div>
+            <div class="col-auto">
+              <label class="form-label small mb-1" for="shift-enable-tz">Timezone</label>
+              <input id="shift-enable-tz" class="form-control form-control-sm" value="Asia/Kolkata" style="width:10rem">
+            </div>
+            <div class="col-auto">
+              <button type="button" class="btn btn-sm btn-primary" id="shift-enable-schedule">Start daily checks</button>
+            </div>
+          </div>
         </div>
       </div>
       <details class="shift-disclosure mt-3">
@@ -259,7 +288,7 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
         <textarea id="shift-ask-input" class="form-control" placeholder="Why did P2 become newly at risk?"></textarea>
         <div class="d-flex flex-wrap gap-2 mt-2">
           <button type="button" class="btn btn-sm btn-primary" id="shift-ask-send">Ask</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="Why did P2 become newly at risk?">Why P2?</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask-why data-ask="Why did P2 become newly at risk?">Why P2?</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="How many extra units would give P2 14 days of cover?">Extra units</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="Tell me when P2 gets back to seven days of cover.">Watch P2</button>
         </div>
@@ -328,13 +357,17 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
         <input type="number" id="shift-interval" class="form-control" value="20" min="5" max="86400">
       </div>
       <div class="col-md-8">
-        <div id="shift-interpret-preview" class="alert alert-light border small mb-0">Review the instruction to see the proposed schedule.</div>
+        <div id="shift-interpret-preview" class="alert alert-light border small mb-1" aria-live="polite">Review the instruction to see the proposed schedule.</div>
+        <button type="button" class="btn btn-link btn-sm p-0 d-none" id="shift-schedule-reset">Use the time from my instruction instead</button>
       </div>
     </div>
-    <div class="d-flex flex-wrap gap-2 mt-3">
-      <button type="button" class="btn btn-outline-secondary" id="shift-use-samples"><i class="fas fa-flask me-1"></i>Use sample CSVs</button>
+    <p class="shift-meta mt-3 mb-1"><strong>Two ways to start.</strong>
+      <em>Use sample CSVs</em> and <em>Guided start</em> give you a one-time result with no schedule. You can add daily checks afterwards.
+      <em>Activate continuous workflow</em> publishes a first brief and then checks on the schedule above.</p>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <button type="button" class="btn btn-outline-secondary" id="shift-use-samples"><i class="fas fa-flask me-1"></i>Try sample CSVs (one-time)</button>
       <button type="button" class="btn btn-outline-secondary" id="shift-review"><i class="fas fa-eye me-1"></i>Review understanding</button>
-      <button type="button" class="btn btn-outline-primary" id="shift-start"><i class="fas fa-play me-1"></i>Guided start</button>
+      <button type="button" class="btn btn-outline-primary" id="shift-start"><i class="fas fa-play me-1"></i>Guided start (one-time)</button>
       <button type="button" class="btn btn-primary" id="shift-activate"><i class="fas fa-bolt me-1"></i>Activate continuous workflow</button>
     </div>
   </div>

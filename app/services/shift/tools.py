@@ -357,6 +357,12 @@ def deliver_inbox_pair(
     }
     rules = dict(workflow.rules or {})
     rules["delivery"] = delivery
+    # A new complete batch supersedes any earlier failed attempt.
+    schedule = dict(rules.get("schedule") or {})
+    if schedule:
+        schedule["last_error"] = None
+        rules["schedule"] = schedule
+    rules.pop("last_blocked_attempt", None)
     workflow.rules = rules
     db.commit()
     db.refresh(workflow)
@@ -387,7 +393,12 @@ def get_delivery_status(workflow: ShiftWorkflow) -> Dict[str, Any]:
     schedule = rules.get("schedule") or {}
     inbox_rel = delivery.get("inbox_rel") or schedule.get("inbox_rel")
     status = delivery.get("status") or "idle"
-    blocked = delivery.get("blocked_reason") or schedule.get("last_error")
+    # A schedule-level error describes an earlier attempt. It only explains the
+    # delivery state when nothing newer has been delivered; a freshly queued or
+    # processing batch must not inherit the previous batch's failure.
+    blocked = delivery.get("blocked_reason")
+    if not blocked and status == "idle":
+        blocked = schedule.get("last_error")
     if blocked and status in ("queued", "processing", "idle"):
         status = "blocked"
         delivery["blocked_reason"] = blocked
@@ -1172,10 +1183,16 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
             or "Replace the inventory/sales file or fix the missing column, confirm the as-of date, then use Refresh with new data."
         )
 
+    prev_verified_id = ((display_run.evidence or {}) if isinstance(display_run.evidence, dict) else {}).get(
+        "previous_verified_run_id"
+    )
+    is_first_brief = bool(display_run.status == "succeeded" and not prev_verified_id)
     return {
         "workflow_id": workflow.workflow_id,
         "run_id": display_run.run_id,
         "job_id": display_run.job_id,
+        "is_first_brief": is_first_brief,
+        "previous_run_id": prev_verified_id or None,
         "status": run.status,
         "stale": stale,
         "as_of_date": as_of,

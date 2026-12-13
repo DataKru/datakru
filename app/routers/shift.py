@@ -39,10 +39,15 @@ from app.schemas.shift import (
 )
 from app.services.job_service import JobService
 from app.services.shift import tools as shift_tools
-from app.services.shift.agent import activate_continuous_workflow, interpret_instruction, set_schedule_paused
+from app.services.shift.agent import (
+    activate_continuous_workflow,
+    enable_schedule,
+    interpret_instruction,
+    set_schedule_paused,
+)
 from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
-from app.services.shift.scheduler import compute_next_run_at, poll_once
+from app.services.shift.scheduler import compute_next_run_at, poll_once, public_schedule, schedule_int
 from app.utils.user_paths import UserPathError
 
 router = APIRouter()
@@ -58,6 +63,15 @@ def _http_from_path_error(exc: UserPathError) -> HTTPException:
     return HTTPException(status_code=exc.status_code, detail=str(exc))
 
 
+def _require_run_in_workflow(db: Session, user: User, workflow_id: str, run_id: Optional[str]) -> None:
+    """A run-specific request must name a run that belongs to this user's workflow."""
+    if not run_id:
+        return
+    run = shift_tools.get_run_for_user(db, run_id, user.id)
+    if not run or run.workflow_id != workflow_id:
+        raise HTTPException(status_code=404, detail="That brief could not be found for this workflow.")
+
+
 def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
     last_brief = None
     if wf.last_verified_run_id:
@@ -66,6 +80,9 @@ def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
         except Exception:
             last_brief = None
     enrichment = shift_tools.enrich_workflow_dict(db, wf)
+    rules_out = dict(wf.rules) if isinstance(wf.rules, dict) else wf.rules
+    if isinstance(rules_out, dict) and isinstance(rules_out.get("schedule"), dict):
+        rules_out["schedule"] = public_schedule(rules_out["schedule"])
     return ShiftWorkflowResponse(
         workflow_id=wf.workflow_id,
         goal=wf.goal,
@@ -77,7 +94,7 @@ def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
         as_of_date=wf.as_of_date,
         as_of_needs_confirmation=enrichment["as_of_needs_confirmation"],
         mapping=wf.mapping,
-        rules=wf.rules,
+        rules=rules_out,
         plan=wf.plan,
         last_verified_run_id=wf.last_verified_run_id,
         last_run_status=enrichment["last_run_status"],
@@ -178,6 +195,33 @@ async def update_schedule(
         raise HTTPException(status_code=404, detail="Workflow not found")
     rules = dict(wf.rules or {})
     schedule = dict(rules.get("schedule") or {})
+    if not schedule.get("schedule_type"):
+        # One-time workflow with no schedule yet.
+        if body.enabled or body.paused is False:
+            wf = enable_schedule(
+                db,
+                wf,
+                timezone_name=body.timezone or "Asia/Kolkata",
+                schedule_type=body.schedule_type or "cron_daily",
+                interval_seconds=body.interval_seconds or 30,
+                hour=body.hour if body.hour is not None else 9,
+                minute=body.minute if body.minute is not None else 0,
+            )
+            rules = dict(wf.rules or {})
+            schedule = dict(rules.get("schedule") or {})
+            body = body.model_copy(
+                update={
+                    "paused": None,
+                    "enabled": None,
+                    "schedule_type": None,
+                    "interval_seconds": None,
+                    "hour": None,
+                    "minute": None,
+                    "timezone": None,
+                }
+            )
+        elif body.paused is True or body.enabled is False:
+            raise HTTPException(status_code=400, detail="This workflow has no schedule to pause.")
     if body.paused is not None:
         wf = set_schedule_paused(db, wf, body.paused)
         rules = dict(wf.rules or {})
@@ -191,10 +235,10 @@ async def update_schedule(
         schedule["interval_seconds"] = body.interval_seconds
     if body.hour is not None:
         schedule["hour"] = body.hour
-        schedule["local_time"] = f"{int(body.hour):02d}:{int(schedule.get('minute') or 0):02d}"
+        schedule["local_time"] = f"{int(body.hour):02d}:{schedule_int(schedule, 'minute', 0):02d}"
     if body.minute is not None:
         schedule["minute"] = body.minute
-        schedule["local_time"] = f"{int(schedule.get('hour') or 9):02d}:{int(body.minute):02d}"
+        schedule["local_time"] = f"{schedule_int(schedule, 'hour', 9):02d}:{int(body.minute):02d}"
     if body.timezone is not None:
         schedule["timezone"] = body.timezone
     # Recompute next run whenever schedule knobs change (unless only pausing).
@@ -206,8 +250,8 @@ async def update_schedule(
             schedule["next_run_at"] = compute_next_run_at(
                 schedule_type=schedule.get("schedule_type") or "cron_daily",
                 interval_seconds=int(schedule.get("interval_seconds") or 30),
-                hour=int(schedule.get("hour") or 9),
-                minute=int(schedule.get("minute") or 0),
+                hour=schedule_int(schedule, "hour", 9),
+                minute=schedule_int(schedule, "minute", 0),
                 timezone_name=schedule.get("timezone") or "Asia/Kolkata",
             )
     rules["schedule"] = schedule
@@ -237,7 +281,7 @@ async def update_schedule(
             if isinstance(exc, UserPathError):
                 raise _http_from_path_error(exc) from exc
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"workflow": _workflow_response(db, wf), "schedule": schedule, "run": run_payload}
+    return {"workflow": _workflow_response(db, wf), "schedule": public_schedule(schedule), "run": run_payload}
 
 
 @router.post("/workflows/{workflow_id}/deliver", response_model=DeliveryStatusResponse)
@@ -321,6 +365,7 @@ async def ask_workflow(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_run_in_workflow(db, user, workflow_id, body.run_id)
     try:
         return ask_shift(
             db,
@@ -487,6 +532,43 @@ async def get_workflow(
     return _workflow_response(db, wf)
 
 
+@router.get("/workflows/{workflow_id}/live")
+async def live_status(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Cheap status snapshot an open workspace polls to stay current."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    latest = shift_tools.latest_run_for_workflow(db, wf)
+    if latest and latest.job_id and latest.status in ("pending", "running"):
+        shift_tools.sync_run_from_job(db, latest, wf)
+        db.refresh(latest)
+        db.refresh(wf)
+    rules = wf.rules or {}
+    verified_as_of = None
+    if wf.last_verified_run_id:
+        verified = shift_tools.get_run_for_user(db, wf.last_verified_run_id, user.id)
+        if verified and isinstance(verified.brief_json, dict):
+            verified_as_of = verified.brief_json.get("as_of_date")
+    return {
+        "workflow_id": wf.workflow_id,
+        "status": wf.status,
+        "last_verified_run_id": wf.last_verified_run_id,
+        "verified_as_of_date": verified_as_of,
+        "latest_run_id": latest.run_id if latest else None,
+        "latest_run_status": latest.status if latest else None,
+        "schedule": public_schedule(rules.get("schedule")),
+        "delivery": shift_tools.get_delivery_status(wf),
+        "blocked_attempt": rules.get("last_blocked_attempt"),
+        "watches": list(rules.get("watches") or []),
+        "notifications": list(rules.get("notifications") or []),
+    }
+
+
 @router.get("/workflows/{workflow_id}/resume", response_model=ResumeResponse)
 async def resume_workflow(
     workflow_id: str,
@@ -516,7 +598,7 @@ async def resume_workflow(
         quality=QualityCheckResponse(**payload["quality"]) if payload.get("quality") else None,
         delivery=DeliveryStatusResponse(**delivery),
         blocked_attempt=rules.get("last_blocked_attempt"),
-        schedule=rules.get("schedule"),
+        schedule=public_schedule(rules.get("schedule")),
         timeline=(payload.get("brief") or {}).get("timeline")
         or rules.get("last_schedule_timeline")
         or agent.get("timeline"),
@@ -695,6 +777,7 @@ async def get_brief(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_run_in_workflow(db, user, workflow_id, run_id)
     return BriefResponse(**shift_tools.get_brief(db, user.id, wf, run_id=run_id))
 
 
@@ -709,6 +792,7 @@ async def get_evidence(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_run_in_workflow(db, user, workflow_id, run_id)
     return EvidenceResponse(**shift_tools.get_evidence(db, user.id, wf, run_id=run_id))
 
 

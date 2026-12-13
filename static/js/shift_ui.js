@@ -16,7 +16,21 @@
     pendingWatch: null,
     quietOpen: false,
     askToken: 0,
+    latestVerifiedId: null,
+    latestAsOf: null,
+    viewRunId: null,
+    delivery: null,
+    blockedAttempt: null,
+    liveTimer: null,
+    liveSig: "",
+    liveBusy: false,
+    scheduleManual: false,
+    approving: false,
+    asking: false,
+    askRunId: null,
   };
+
+  var SAMPLE_FIXTURES = { "2026-03-07": { fixture: "D", label: "Mar 8" }, "2026-03-08": { fixture: "E", label: "Mar 9" } };
 
   function clearAskPanel() {
     state.askToken += 1;
@@ -289,7 +303,9 @@
       }
     }
     var change = "No new risks since the previous brief.";
-    if (brief.diff) {
+    if (brief.is_first_brief) {
+      change = "First brief. This sets your baseline; Shift will show what changed after the next delivery.";
+    } else if (brief.diff) {
       var parts = [];
       (brief.diff.newly_at_risk || []).forEach(function (p) {
         parts.push(p + " newly at risk");
@@ -302,15 +318,30 @@
     return { headline: headline, lede: lede, change: change };
   }
 
+  function scheduleActive(schedule) {
+    return !!(schedule && schedule.enabled && !schedule.paused);
+  }
+
   function renderSchedule(schedule) {
     var box = $("shift-schedule-panel");
+    state.schedule = schedule || null;
+    var enableBox = $("shift-enable-box");
+    var controls = $("shift-sched-controls");
+    var banner = $("shift-oneoff-banner");
+    if (banner) banner.classList.toggle("d-none", !!schedule);
+    if (enableBox) enableBox.classList.toggle("d-none", !!schedule);
+    if (controls) controls.classList.toggle("d-none", !schedule);
     if (!box) return;
     clearChildren(box);
-    state.schedule = schedule || null;
     if (!schedule) {
-      box.appendChild(el("div", { text: "No schedule yet." }));
+      box.appendChild(el("div", { text: "One-time result. No schedule is set, so Shift will not check again on its own." }));
       return;
     }
+    var active = scheduleActive(schedule);
+    var pause = $("shift-pause");
+    var resume = $("shift-resume-sched");
+    if (pause) pause.disabled = !active;
+    if (resume) resume.disabled = active;
     var mode = schedule.schedule_type === "cron_daily" ? "Daily" : "Demo interval";
     var local =
       schedule.local_time ||
@@ -320,7 +351,7 @@
     box.appendChild(
       el("div", {
         text:
-          (schedule.enabled && !schedule.paused ? "Active" : "Paused") +
+          (active ? "Active" : "Paused") +
           " · " +
           mode +
           (local && schedule.schedule_type === "cron_daily" ? " at " + local : "") +
@@ -331,12 +362,15 @@
     if (schedule.schedule_type === "interval") {
       box.appendChild(el("div", { text: "Every " + schedule.interval_seconds + "s" }));
     }
-    if (schedule.next_run_at) {
+    if (active && schedule.next_run_at) {
       box.appendChild(el("div", { text: "Next check: " + formatNextRun(schedule.next_run_at, schedule.timezone) }));
+    } else if (!active) {
+      box.appendChild(el("div", { text: "No check is scheduled while paused. Resume to schedule the next one." }));
     }
   }
 
   function renderDelivery(delivery) {
+    state.delivery = delivery || null;
     var box = $("shift-delivery-panel");
     if (!box) return;
     clearChildren(box);
@@ -356,6 +390,7 @@
   }
 
   function renderBlocker(blocked, brief) {
+    state.blockedAttempt = blocked || null;
     var box = $("shift-blocker");
     if (!box) return;
     if (!blocked || !blocked.reason) {
@@ -474,11 +509,33 @@
         })
       );
     }
+    box.appendChild(
+      el("div", {
+        className: "shift-meta",
+        text: ev.brief_csv
+          ? "Brief CSV: " + ev.brief_csv
+          : "Brief CSV: not available for this run (it is created when a run succeeds).",
+      })
+    );
+    if (ev.quality_artifact) box.appendChild(el("div", { className: "shift-meta", text: "Quality report: " + ev.quality_artifact }));
     var links = el("div", { className: "mt-2 d-flex flex-wrap gap-2" });
     links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.jobs_url || (brief.job_id ? "/tools/jobs?job_id=" + brief.job_id : "/tools/jobs")), text: "Job" }));
     links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.lineage_url || "/tools/lineage"), text: "Lineage" }));
-    links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.explore_url || "/tools/eda"), text: "Explore" }));
+    var explore = el("a", {
+      className: "btn btn-sm btn-outline-secondary" + (ev.brief_csv ? "" : " disabled"),
+      href: safeHref(ev.brief_csv ? ev.explore_url || "/tools/eda" : "/tools/eda"),
+      text: "Explore brief CSV",
+    });
+    if (!ev.brief_csv) explore.setAttribute("aria-disabled", "true");
+    links.appendChild(explore);
     box.appendChild(links);
+    box.appendChild(
+      el("div", {
+        className: "shift-meta mt-1",
+        text:
+          "Explore opens the brief CSV for this run. Lineage shows a graph only when the lineage service has recorded this run; otherwise it says so.",
+      })
+    );
   }
 
   function renderTimeline(timeline, forceOpen) {
@@ -537,6 +594,59 @@
     });
   }
 
+  function renderMeta(brief, schedule) {
+    var meta = $("shift-meta-row");
+    if (!meta || !brief) return;
+    clearChildren(meta);
+    meta.appendChild(el("span", { html: "Data date <strong>" + escapeHtml(brief.as_of_date || "—") + "</strong>" }));
+    if (schedule) {
+      var active = scheduleActive(schedule);
+      meta.appendChild(el("span", { html: "Schedule <strong>" + (active ? "active" : "paused") + "</strong>" }));
+      if (active && schedule.next_run_at) {
+        meta.appendChild(
+          el("span", {
+            html: "Next check <strong>" + escapeHtml(formatNextRun(schedule.next_run_at, schedule.timezone)) + "</strong>",
+          })
+        );
+      }
+    } else {
+      meta.appendChild(el("span", { html: "Schedule <strong>none (one-time)</strong>" }));
+    }
+    if (brief.job_id) meta.appendChild(el("span", { html: "Job <strong>" + escapeHtml(brief.job_id.slice(0, 8)) + "</strong>" }));
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function nextSample() {
+    // Based on the newest verified brief, even while an older one is on screen.
+    var asOf = state.latestAsOf || (state.brief && state.brief.as_of_date);
+    return (asOf && SAMPLE_FIXTURES[asOf]) || null;
+  }
+
+  function updateSampleButton() {
+    var btn = $("shift-deliver-sample");
+    if (!btn) return;
+    var next = nextSample();
+    btn.disabled = !next;
+    btn.textContent = next ? "Load next-day sample (" + next.label + ")" : "No further samples";
+  }
+
+  function updateAskSuggestions(brief) {
+    var first = !!(brief && brief.is_first_brief);
+    var why = document.querySelector("[data-ask-why]");
+    var input = $("shift-ask-input");
+    if (why) {
+      var q = first ? "Which products are at risk?" : "Why did P2 become newly at risk?";
+      why.textContent = first ? "At-risk products" : "Why P2?";
+      why.setAttribute("data-ask", q);
+    }
+    if (input) input.placeholder = first ? "Which products are at risk?" : "Why did P2 become newly at risk?";
+  }
+
   function renderWorkspace(brief, extras) {
     extras = extras || {};
     state.brief = brief;
@@ -545,38 +655,20 @@
     text($("shift-headline"), summary.headline);
     text($("shift-lede"), summary.lede);
     text($("shift-change"), summary.change);
-    var meta = $("shift-meta-row");
-    clearChildren(meta);
-    meta.appendChild(el("span", { html: "Data date <strong>" + (brief.as_of_date || "—") + "</strong>" }));
-    var schedule = extras.schedule || state.schedule;
-    if (schedule) {
-      meta.appendChild(
-        el("span", {
-          html:
-            "Schedule <strong>" +
-            (schedule.enabled && !schedule.paused ? "active" : "paused") +
-            "</strong>",
-        })
-      );
-      if (schedule.next_run_at) {
-        meta.appendChild(
-          el("span", {
-            html: "Next check <strong>" + formatNextRun(schedule.next_run_at, schedule.timezone) + "</strong>",
-          })
-        );
-      }
-    }
-    if (brief.job_id) meta.appendChild(el("span", { html: "Job <strong>" + brief.job_id.slice(0, 8) + "</strong>" }));
+    var schedule = "schedule" in extras ? extras.schedule : state.schedule;
+    renderMeta(brief, schedule);
     renderHorizontalChart(brief);
     renderBriefTable(brief);
     renderEvidence(brief);
     renderTimeline(brief.timeline || extras.timeline || [], !!extras.forceTimeline);
     renderToolCalls(brief.tool_calls || extras.tool_calls || []);
     renderSchedule(schedule);
-    renderDelivery(extras.delivery);
-    renderBlocker(extras.blocked_attempt, brief);
+    renderDelivery("delivery" in extras ? extras.delivery : state.delivery);
+    renderBlocker("blocked_attempt" in extras ? extras.blocked_attempt : state.blockedAttempt, brief);
     renderNotifications(extras.notifications || state.notifications);
     renderWatches(extras.watches || state.watches);
+    updateSampleButton();
+    updateAskSuggestions(brief);
   }
 
   async function loadRunHistory(selectedRunId) {
@@ -613,6 +705,64 @@
     return rows;
   }
 
+  function shortId(id) {
+    return String(id || "").slice(0, 8);
+  }
+
+  // Keep the address bar reproducible: a pinned (historical or linked) brief keeps its run id.
+  function syncUrl(workflowId, runId, mode) {
+    var url = "/tools/shift?workflow_id=" + encodeURIComponent(workflowId);
+    if (runId) url += "&run_id=" + encodeURIComponent(runId);
+    if (mode === "none") return;
+    if (mode === "push") history.pushState({ workflowId: workflowId, runId: runId || null }, "", url);
+    else history.replaceState({ workflowId: workflowId, runId: runId || null }, "", url);
+  }
+
+  function hideNewBriefNotice() {
+    var box = $("shift-new-brief");
+    if (box) box.classList.add("d-none");
+  }
+
+  function showNewBriefNotice(asOf) {
+    var box = $("shift-new-brief");
+    if (!box) return;
+    text(
+      $("shift-new-brief-text"),
+      "A new brief" + (asOf ? " (data date " + asOf + ")" : "") + " was published. You are viewing an earlier brief."
+    );
+    box.classList.remove("d-none");
+  }
+
+  // Load one run's brief + evidence. Throws with a readable message when it cannot be loaded.
+  async function fetchRun(workflowId, runId) {
+    var q = "?run_id=" + encodeURIComponent(runId);
+    var brief = await api("/api/shift/workflows/" + workflowId + "/brief" + q);
+    var ev = await api("/api/shift/workflows/" + workflowId + "/evidence" + q);
+    brief.evidence = ev;
+    return brief;
+  }
+
+  async function showRun(runId, opts) {
+    opts = opts || {};
+    if (!state.workflowId || !runId) return;
+    var workflowId = state.workflowId;
+    try {
+      var brief = await fetchRun(workflowId, runId);
+      if (workflowId !== state.workflowId) return;
+      clearAskPanel();
+      var pinned = runId !== state.latestVerifiedId;
+      state.viewRunId = pinned ? runId : null;
+      renderWorkspace(brief, { schedule: state.schedule });
+      await loadRunHistory(brief.run_id);
+      if (!opts.noUrl) syncUrl(workflowId, state.viewRunId, "push");
+      if (!pinned) hideNewBriefNotice();
+    } catch (err) {
+      showAlert("That brief could not be loaded: " + err.message, "danger");
+      var select = $("shift-run-select");
+      if (select && state.brief) select.value = state.brief.run_id;
+    }
+  }
+
   async function openWorkflow(workflowId, opts) {
     opts = opts || {};
     state.quietOpen = !!opts.quiet;
@@ -622,18 +772,39 @@
       var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
       var wf = resume.workflow;
       state.workflowId = wf.workflow_id;
-      history.replaceState({}, "", "/tools/shift?workflow_id=" + encodeURIComponent(wf.workflow_id));
+      state.latestVerifiedId = wf.last_verified_run_id || null;
+      state.viewRunId = null;
       await loadPicker(wf.workflow_id);
       $("shift-goal").value = wf.goal || $("shift-goal").value;
       await refreshDatasets(wf.sales_path, wf.inventory_path);
-      state.schedule = resume.schedule || (wf.rules && wf.rules.schedule);
+      state.schedule = resume.schedule || null;
+      state.delivery = resume.delivery || null;
+      state.blockedAttempt = resume.blocked_attempt || null;
       state.watches = resume.watches || [];
       state.notifications = resume.notifications || [];
+      applyScheduleToForm(state.schedule);
+      hideNewBriefNotice();
+      var renderedBrief = null;
+      var pinnedNote = null;
 
+      state.latestAsOf = (resume.brief && resume.brief.as_of_date) || null;
       if (resume.brief && !opts.forceMap) {
         var brief = resume.brief;
         brief.evidence = resume.evidence || brief.evidence || {};
         if ((!brief.timeline || !brief.timeline.length) && resume.timeline) brief.timeline = resume.timeline;
+        // A deep link names a specific run: load that run's own brief and evidence.
+        if (opts.runId && opts.runId !== brief.run_id) {
+          try {
+            brief = await fetchRun(wf.workflow_id, opts.runId);
+            state.viewRunId = opts.runId;
+          } catch (err) {
+            pinnedNote =
+              "The linked brief (run " + shortId(opts.runId) + ") could not be loaded: " + err.message +
+              " Showing the latest verified brief instead.";
+          }
+        } else if (opts.runId && opts.runId === brief.run_id) {
+          state.viewRunId = opts.runId;
+        }
         renderWorkspace(brief, {
           schedule: state.schedule,
           delivery: resume.delivery,
@@ -643,7 +814,12 @@
           watches: state.watches,
           notifications: state.notifications,
         });
+        renderedBrief = brief;
         await loadRunHistory(brief.run_id);
+        if (state.viewRunId && state.viewRunId !== state.latestVerifiedId) {
+          // Pinned to a past brief: say so if a newer one already exists.
+          showNewBriefNotice(resume.brief && resume.brief.as_of_date);
+        }
       } else if (wf.sales_path && wf.inventory_path) {
         showStep("shift-step-map");
         var salesSchema = await api("/api/shift/inspect?file_path=" + encodeURIComponent(wf.sales_path));
@@ -660,11 +836,114 @@
       } else {
         showStep("shift-step-goal");
       }
-      if (!opts.quiet) showAlert("Opened latest verified brief.", "success");
+      syncUrl(wf.workflow_id, state.viewRunId, opts.noUrl ? "none" : "replace");
+      if (renderedBrief && $("shift-alert")) clearChildren($("shift-alert"));
+      if (pinnedNote) showAlert(pinnedNote, "warning");
+      else if (!opts.quiet && renderedBrief && renderedBrief.status === "succeeded") {
+        showAlert(
+          state.viewRunId
+            ? "Opened the brief for " + (renderedBrief.as_of_date || "that date") + "."
+            : "Opened latest verified brief.",
+          "success"
+        );
+      } else if (!opts.quiet && !renderedBrief) {
+        showAlert("Opened workflow. No verified brief exists yet; finish the steps to publish your first one.", "info");
+      }
+      if (renderedBrief) startLive();
+      else stopLive();
     } finally {
       state.quietOpen = false;
       setBusy(false);
     }
+  }
+
+  // ---- Live workspace: keep an open tab current without a reload -------------------------
+
+  function stopLive() {
+    if (state.liveTimer) clearInterval(state.liveTimer);
+    state.liveTimer = null;
+  }
+
+  function startLive() {
+    stopLive();
+    state.liveSig = "";
+    state.liveTimer = setInterval(pollLive, 4000);
+  }
+
+  async function pollLive() {
+    if (state.liveBusy || !state.workflowId || document.hidden || state.busy || state.asking) return;
+    var view = $("shift-view-workspace");
+    if (!view || !view.classList.contains("is-active")) return;
+    var workflowId = state.workflowId;
+    state.liveBusy = true;
+    try {
+      var live = await api("/api/shift/workflows/" + workflowId + "/live");
+      if (workflowId !== state.workflowId || state.busy || state.asking) return;
+      await applyLive(live);
+    } catch (err) {
+      // transient network or auth errors: try again on the next tick
+    } finally {
+      state.liveBusy = false;
+    }
+  }
+
+  async function applyLive(live) {
+    var sig = JSON.stringify([live.schedule, live.delivery, live.blocked_attempt, live.watches, live.notifications]);
+    if (sig !== state.liveSig) {
+      state.liveSig = sig;
+      state.notifications = live.notifications || [];
+      state.watches = live.watches || [];
+      renderSchedule(live.schedule || null);
+      renderDelivery(live.delivery);
+      renderBlocker(live.blocked_attempt, state.brief);
+      renderNotifications(state.notifications);
+      renderWatches(state.watches);
+      if (state.brief) renderMeta(state.brief, live.schedule || null);
+    }
+    var latest = live.last_verified_run_id;
+    if (!latest || latest === state.latestVerifiedId) return;
+    state.latestVerifiedId = latest;
+    state.latestAsOf = live.verified_as_of_date || state.latestAsOf;
+    if (state.viewRunId) {
+      // Reviewing history: keep the selection and say a newer brief exists.
+      showNewBriefNotice(live.verified_as_of_date);
+      if (state.brief) await loadRunHistory(state.brief.run_id);
+      return;
+    }
+    await refreshLatestBrief();
+  }
+
+  async function refreshLatestBrief() {
+    var workflowId = state.workflowId;
+    var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
+    if (workflowId !== state.workflowId || !resume.brief) return;
+    var brief = resume.brief;
+    brief.evidence = resume.evidence || brief.evidence || {};
+    if ((!brief.timeline || !brief.timeline.length) && resume.timeline) brief.timeline = resume.timeline;
+    state.latestVerifiedId = resume.workflow.last_verified_run_id || state.latestVerifiedId;
+    state.latestAsOf = brief.as_of_date || state.latestAsOf;
+    state.viewRunId = null;
+    state.schedule = resume.schedule || null;
+    state.watches = resume.watches || [];
+    state.notifications = resume.notifications || [];
+    renderWorkspace(brief, {
+      schedule: state.schedule,
+      delivery: resume.delivery,
+      blocked_attempt: resume.blocked_attempt,
+      timeline: resume.timeline,
+      tool_calls: resume.tool_calls,
+      watches: state.watches,
+      notifications: state.notifications,
+    });
+    await loadRunHistory(brief.run_id);
+    syncUrl(workflowId, null, "replace");
+    hideNewBriefNotice();
+    // A previous Ask answer belongs to the earlier brief: label it instead of clearing it.
+    var ans = $("shift-ask-answer");
+    if (ans && ans.textContent && state.askRunId && state.askRunId !== brief.run_id && !ans.querySelector(".shift-ask-stale")) {
+      ans.appendChild(el("div", { className: "shift-meta shift-ask-stale mt-1", text: "This answer used an earlier brief." }));
+    }
+    showAlert("Updated with the new brief for " + (brief.as_of_date || "the latest data date") + ".", "success");
   }
 
   function renderPlan(plan) {
@@ -720,6 +999,66 @@
     return { sales: read("shift-map-sales"), inventory: read("shift-map-inventory") };
   }
 
+  function readInt(id, fallback) {
+    var node = $(id);
+    if (!node || node.value === "" || node.value == null) return fallback;
+    var n = Number(node.value);
+    return isFinite(n) ? n : fallback;
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  // The schedule exactly as it would be submitted right now.
+  function effectiveSchedule() {
+    var mode = scheduleMode();
+    return {
+      mode: mode,
+      hour: readInt("shift-schedule-hour", 9),
+      minute: readInt("shift-schedule-minute", 0),
+      timezone: ($("shift-tz") && $("shift-tz").value.trim()) || "Asia/Kolkata",
+      interval: readInt("shift-interval", 20),
+    };
+  }
+
+  function updateSchedulePreview(source) {
+    var box = $("shift-interpret-preview");
+    if (!box) return;
+    var sch = effectiveSchedule();
+    var origin = state.scheduleManual
+      ? "set by you"
+      : source === "instruction"
+      ? "from your instruction"
+      : source === "default"
+      ? "default time, none found in your instruction"
+      : "";
+    if (sch.mode === "interval") {
+      box.textContent = "Shift will check every " + sch.interval + " seconds (demo interval).";
+    } else {
+      box.textContent =
+        "Shift will check daily at " + pad2(sch.hour) + ":" + pad2(sch.minute) + " " + sch.timezone + (origin ? " · " + origin : "");
+    }
+    var reset = $("shift-schedule-reset");
+    if (reset) reset.classList.toggle("d-none", !state.scheduleManual);
+  }
+
+  function applyScheduleToForm(schedule) {
+    if (!schedule || !schedule.schedule_type) return;
+    var daily = $("shift-sched-daily");
+    var interval = $("shift-sched-interval");
+    if (daily) daily.checked = schedule.schedule_type === "cron_daily";
+    if (interval) interval.checked = schedule.schedule_type !== "cron_daily";
+    syncScheduleModeUi();
+    if (schedule.hour != null && $("shift-schedule-hour")) $("shift-schedule-hour").value = schedule.hour;
+    if (schedule.minute != null && $("shift-schedule-minute")) $("shift-schedule-minute").value = schedule.minute;
+    if (schedule.timezone && $("shift-tz")) $("shift-tz").value = schedule.timezone;
+    if (schedule.interval_seconds && $("shift-interval")) $("shift-interval").value = schedule.interval_seconds;
+    // What is saved is authoritative; never let a later review overwrite it silently.
+    state.scheduleManual = true;
+    updateSchedulePreview();
+  }
+
   async function reviewInstruction() {
     var result = await api("/api/shift/agent/interpret", {
       method: "POST",
@@ -729,21 +1068,16 @@
         inventory_path: ($("shift-inventory") && $("shift-inventory").value) || "uploads/preview.csv",
       }),
     });
-    var box = $("shift-interpret-preview");
     var s = result.schedule || {};
-    if ($("shift-schedule-hour") && s.hour != null) $("shift-schedule-hour").value = s.hour;
-    if ($("shift-schedule-minute") && s.minute != null) $("shift-schedule-minute").value = s.minute;
-    if (box) {
-      box.textContent =
-        "Understood: " +
-        String(s.hour != null ? s.hour : 9).padStart(2, "0") +
-        ":" +
-        String(s.minute || 0).padStart(2, "0") +
-        " " +
-        (s.timezone || "Asia/Kolkata") +
-        " · interpreter " +
-        (result.interpreter || "rules");
+    // Inferred time fills the form only until the user edits it themselves.
+    if (!state.scheduleManual) {
+      if ($("shift-schedule-hour") && s.hour != null) $("shift-schedule-hour").value = s.hour;
+      if ($("shift-schedule-minute") && s.minute != null) $("shift-schedule-minute").value = s.minute;
     }
+    state.interpretedSource = s.time_source || null;
+    updateSchedulePreview(state.interpretedSource);
+    var box = $("shift-interpret-preview");
+    if (box && result.interpreter) box.textContent += " · interpreter " + result.interpreter;
     return result;
   }
 
@@ -757,17 +1091,18 @@
     setBusy(true, "Activating…", "Inspect → Map → Quality → Calculate → Verify → Publish");
     try {
       await reviewInstruction();
+      var sch = effectiveSchedule();
       var result = await api("/api/shift/agent/activate", {
         method: "POST",
         body: JSON.stringify({
           instruction: $("shift-goal").value.trim(),
           sales_path: sales,
           inventory_path: inv,
-          timezone: ($("shift-tz") && $("shift-tz").value) || "Asia/Kolkata",
-          schedule_type: scheduleMode(),
-          interval_seconds: Number(($("shift-interval") && $("shift-interval").value) || 20),
-          hour: Number(($("shift-schedule-hour") && $("shift-schedule-hour").value) || 9),
-          minute: Number(($("shift-schedule-minute") && $("shift-schedule-minute").value) || 0),
+          timezone: sch.timezone,
+          schedule_type: sch.mode,
+          interval_seconds: sch.interval,
+          hour: sch.hour,
+          minute: sch.minute,
           run_now: true,
           run_async: true,
         }),
@@ -860,6 +1195,8 @@
       ($("shift-run-select") && $("shift-run-select").value) ||
       null;
     var token = ++state.askToken;
+    state.asking = true;
+    state.askRunId = runId;
     setBusy(true, "Asking Shift…");
     try {
       var payload = { question: q };
@@ -914,6 +1251,11 @@
         prop.appendChild(el("div", { text: result.proposal.summary || "Approve watch?" }));
         var approve = el("button", { type: "button", className: "btn btn-sm btn-primary mt-2", text: "Approve watch" });
         approve.addEventListener("click", function () {
+          // One approval per proposal: ignore repeats while a request is pending.
+          if (state.approving || approve.disabled) return;
+          state.approving = true;
+          approve.disabled = true;
+          approve.textContent = "Saving…";
           api("/api/shift/workflows/" + state.workflowId + "/ask", {
             method: "POST",
             body: JSON.stringify({
@@ -925,11 +1267,20 @@
             }),
           })
             .then(function (r) {
+              // The proposal is done: clear it so it cannot be approved again.
+              prop.classList.add("d-none");
+              clearChildren(prop);
               showAlert(r.answer || "Watch saved.", "success");
-              return openWorkflow(state.workflowId, { quiet: true });
+              if (r.watches) renderWatches(r.watches);
+              if (r.notifications) renderNotifications(r.notifications);
             })
             .catch(function (err) {
+              approve.disabled = false;
+              approve.textContent = "Approve watch";
               showAlert(err.message, "danger");
+            })
+            .then(function () {
+              state.approving = false;
             });
         });
         prop.appendChild(approve);
@@ -942,7 +1293,10 @@
       if (token !== state.askToken) return;
       showAlert(err.message, "danger");
     } finally {
-      if (token === state.askToken) setBusy(false);
+      if (token === state.askToken) {
+        state.asking = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -952,7 +1306,8 @@
       method: "POST",
       body: JSON.stringify(payload),
     });
-    renderSchedule(result.schedule);
+    renderSchedule(result.schedule || null);
+    if (state.brief) renderMeta(state.brief, result.schedule || null);
     if (payload.run_now) await openWorkflow(state.workflowId, { quiet: true });
     return result;
   }
@@ -977,14 +1332,24 @@
     showAlert("Batch " + (delivery.batch_id || "") + " queued for the next check.", "success");
   }
 
-  async function deliverSample(fixture) {
+  async function deliverSample() {
     if (!state.workflowId) return;
+    var next = nextSample();
+    if (!next) {
+      showAlert("There are no further sample deliveries after this data date.", "info");
+      return;
+    }
+    if (state.delivery && (state.delivery.status === "queued" || state.delivery.status === "processing")) {
+      showAlert("A batch is already waiting for the next check. Wait for it to publish before loading another.", "warning");
+      return;
+    }
     var delivery = await api(
-      "/api/shift/workflows/" + state.workflowId + "/deliver-sample?fixture=" + encodeURIComponent(fixture || "D"),
+      "/api/shift/workflows/" + state.workflowId + "/deliver-sample?fixture=" + encodeURIComponent(next.fixture),
       { method: "POST", body: "{}" }
     );
     renderDelivery(delivery);
-    showAlert("Sample batch " + (delivery.batch_id || "") + " queued.", "success");
+    state.liveSig = "";
+    showAlert("Sample batch " + (delivery.batch_id || "") + " queued for " + next.label + ".", "success");
   }
 
   async function uploadFile(fileInput, role) {
@@ -1016,7 +1381,13 @@
   // Events
   $("shift-new") &&
     $("shift-new").addEventListener("click", function () {
+      stopLive();
       state.workflowId = null;
+      state.viewRunId = null;
+      state.latestVerifiedId = null;
+      state.scheduleManual = false;
+      hideNewBriefNotice();
+      updateSchedulePreview();
       history.replaceState({}, "", "/tools/shift");
       showStep("shift-step-goal");
     });
@@ -1033,18 +1404,35 @@
   $("shift-run-select") &&
     $("shift-run-select").addEventListener("change", function (e) {
       if (!state.workflowId || !e.target.value) return;
-      clearAskPanel();
-      api("/api/shift/workflows/" + state.workflowId + "/brief?run_id=" + encodeURIComponent(e.target.value))
-        .then(function (brief) {
-          return api("/api/shift/workflows/" + state.workflowId + "/evidence?run_id=" + encodeURIComponent(e.target.value)).then(function (ev) {
-            brief.evidence = ev;
-            renderWorkspace(brief, { schedule: state.schedule, watches: state.watches, notifications: state.notifications });
-          });
-        })
-        .catch(function (err) {
-          showAlert(err.message, "danger");
-        });
+      showRun(e.target.value);
     });
+  $("shift-new-brief-view") &&
+    $("shift-new-brief-view").addEventListener("click", function () {
+      if (!state.workflowId) return;
+      state.viewRunId = null;
+      hideNewBriefNotice();
+      refreshLatestBrief().catch(function (err) {
+        showAlert(err.message, "danger");
+      });
+    });
+  window.addEventListener("popstate", function () {
+    var p = new URLSearchParams(window.location.search);
+    var wf = p.get("workflow_id");
+    var run = p.get("run_id");
+    if (!wf) {
+      stopLive();
+      state.workflowId = null;
+      showStep("shift-step-goal");
+      return;
+    }
+    if (wf === state.workflowId && state.brief) {
+      showRun(run || state.latestVerifiedId, { noUrl: true });
+    } else {
+      openWorkflow(wf, { quiet: true, runId: run, noUrl: true }).catch(function (err) {
+        showAlert(err.message, "danger");
+      });
+    }
+  });
   $("shift-toggle-deliver") &&
     $("shift-toggle-deliver").addEventListener("click", function () {
       $("shift-deliver-drawer").classList.toggle("d-none");
@@ -1061,7 +1449,7 @@
   $("shift-resume-sched") && $("shift-resume-sched").addEventListener("click", function () { patchSchedule({ paused: false }).catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-run-now") && $("shift-run-now").addEventListener("click", function () { patchSchedule({ run_now: true, run_async: true }).catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-deliver") && $("shift-deliver").addEventListener("click", function () { deliverPair().catch(function (e) { showAlert(e.message, "danger"); }); });
-  $("shift-deliver-sample") && $("shift-deliver-sample").addEventListener("click", function () { deliverSample("D").catch(function (e) { showAlert(e.message, "danger"); }); });
+  $("shift-deliver-sample") && $("shift-deliver-sample").addEventListener("click", function () { deliverSample().catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-ask-send") && $("shift-ask-send").addEventListener("click", function () { askShift(); });
   document.querySelectorAll("[data-ask]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -1109,8 +1497,63 @@
     });
 
   document.querySelectorAll('input[name="shift-sched-mode"]').forEach(function (node) {
-    node.addEventListener("change", syncScheduleModeUi);
+    node.addEventListener("change", function () {
+      syncScheduleModeUi();
+      updateSchedulePreview(state.interpretedSource);
+    });
   });
+  // A time the user typed is theirs: later instruction reviews must not overwrite it.
+  ["shift-schedule-hour", "shift-schedule-minute"].forEach(function (id) {
+    $(id) &&
+      $(id).addEventListener("input", function () {
+        state.scheduleManual = true;
+        updateSchedulePreview(state.interpretedSource);
+      });
+  });
+  ["shift-tz", "shift-interval"].forEach(function (id) {
+    $(id) &&
+      $(id).addEventListener("input", function () {
+        updateSchedulePreview(state.interpretedSource);
+      });
+  });
+  var reviewTimer = null;
+  $("shift-goal") &&
+    $("shift-goal").addEventListener("input", function () {
+      clearTimeout(reviewTimer);
+      reviewTimer = setTimeout(function () {
+        reviewInstruction().catch(function () {});
+      }, 500);
+    });
+  $("shift-schedule-reset") &&
+    $("shift-schedule-reset").addEventListener("click", function () {
+      state.scheduleManual = false;
+      reviewInstruction().catch(function (e) {
+        showAlert(e.message, "danger");
+      });
+    });
+  $("shift-oneoff-activate") &&
+    $("shift-oneoff-activate").addEventListener("click", function () {
+      var drawer = $("shift-schedule-drawer");
+      if (drawer) drawer.classList.remove("d-none");
+      var hour = $("shift-enable-hour");
+      if (hour) {
+        hour.scrollIntoView({ block: "center" });
+        hour.focus();
+      }
+    });
+  $("shift-enable-schedule") &&
+    $("shift-enable-schedule").addEventListener("click", function () {
+      var hour = readInt("shift-enable-hour", 9);
+      var minute = readInt("shift-enable-minute", 0);
+      var tz = ($("shift-enable-tz") && $("shift-enable-tz").value.trim()) || "Asia/Kolkata";
+      patchSchedule({ enabled: true, schedule_type: "cron_daily", hour: hour, minute: minute, timezone: tz })
+        .then(function () {
+          showAlert("Daily checks start at " + pad2(hour) + ":" + pad2(minute) + " " + tz + ".", "success");
+        })
+        .catch(function (e) {
+          showAlert(e.message, "danger");
+        });
+    });
   syncScheduleModeUi();
   wireUpload("shift-upload-sales-btn", "shift-upload-sales", "sales");
   wireUpload("shift-upload-inventory-btn", "shift-upload-inventory", "inventory");
@@ -1122,7 +1565,7 @@
   var params = new URLSearchParams(window.location.search);
   var wfId = params.get("workflow_id");
   if (wfId) {
-    openWorkflow(wfId, { quiet: true }).catch(function (err) {
+    openWorkflow(wfId, { quiet: true, runId: params.get("run_id") || null }).catch(function (err) {
       showAlert(err.message, "danger");
     });
   }

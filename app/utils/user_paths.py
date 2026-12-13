@@ -50,6 +50,22 @@ def resolve_user_output(user_id: int, file_path: str, *, must_exist: bool = Fals
     return abs_path
 
 
+def resolve_user_data_file(user_id: int, file_path: str) -> str:
+    """Absolute path to a file the user owns: an upload or a generated output.
+
+    Raises UserPathError (403 outside both folders, 404 if missing).
+    """
+    if not file_path or not isinstance(file_path, str):
+        raise UserPathError("file_path is required", status_code=400)
+    abs_path = os.path.abspath(os.path.normpath(file_path.strip()))
+    for allowed in (user_upload_dir(user_id), user_output_dir(user_id)):
+        if abs_path.startswith(allowed + os.sep):
+            if not os.path.isfile(abs_path):
+                raise UserPathError(f"File not found: {file_path}", status_code=404)
+            return abs_path
+    raise UserPathError("Access denied: File does not belong to user", status_code=403)
+
+
 def ensure_user_upload_dir(user_id: int) -> str:
     path = user_upload_dir(user_id)
     os.makedirs(path, exist_ok=True)

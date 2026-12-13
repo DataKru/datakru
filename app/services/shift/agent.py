@@ -56,8 +56,9 @@ def _iso(dt: Optional[datetime] = None) -> str:
 
 def _rule_schedule_from_text(text: str) -> Dict[str, Any]:
     hour, minute = 9, 0
+    time_found = False
     m = re.search(r"\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", text, re.I)
-    if m:
+    if m and int(m.group(1)) <= 23 and int(m.group(2) or 0) <= 59:
         hour = int(m.group(1))
         minute = int(m.group(2) or 0)
         ampm = (m.group(3) or "").lower()
@@ -65,6 +66,11 @@ def _rule_schedule_from_text(text: str) -> Dict[str, Any]:
             hour += 12
         if ampm == "am" and hour == 12:
             hour = 0
+        time_found = True
+    elif re.search(r"\bmidnight\b", text, re.I):
+        hour, minute, time_found = 0, 0, True
+    elif re.search(r"\bnoon\b", text, re.I):
+        hour, minute, time_found = 12, 0, True
     risk_days = 7
     m_risk = re.search(r"next\s+(\d+)\s+days?", text, re.I)
     if m_risk:
@@ -74,6 +80,7 @@ def _rule_schedule_from_text(text: str) -> Dict[str, Any]:
     return {
         "hour": hour,
         "minute": minute,
+        "time_found": time_found,
         "timezone": "Asia/Kolkata",
         "risk_days": risk_days,
         "lookback_days": lookback_days,
@@ -97,6 +104,7 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
     risk_days = sched["risk_days"]
     lookback_days = sched["lookback_days"]
     late = sched["watch_for_late_data"]
+    time_source = "instruction" if sched.get("time_found") else "default"
 
     api_key = os.getenv("SHIFT_LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("ATLAS_LLM_API_KEY")
     provider = os.getenv("SHIFT_LLM_PROVIDER") or os.getenv("ATLAS_LLM_PROVIDER") or "openai"
@@ -130,6 +138,8 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
             raw = (resp.choices[0].message.content or "").strip()
             raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
             parsed = json.loads(raw)
+            if "hour" in parsed:
+                time_source = "instruction"
             hour = int(parsed.get("hour", hour))
             minute = int(parsed.get("minute", minute))
             risk_days = int(parsed.get("risk_days", risk_days))
@@ -170,6 +180,7 @@ def interpret_instruction(instruction: str) -> Dict[str, Any]:
             "watch_for_late_data": late,
             "proposed_local_time": f"{hour:02d}:{minute:02d}",
             "proposed_timezone": "Asia/Kolkata",
+            "time_source": time_source,
         },
         "interpreter": interpreter,
         "interpreter_meta": {
@@ -754,17 +765,57 @@ def set_schedule_paused(db: Session, workflow: ShiftWorkflow, paused: bool) -> S
     schedule = dict(rules.get("schedule") or {})
     schedule["paused"] = paused
     schedule["enabled"] = not paused
+    if paused:
+        # A paused schedule has no pending check; resume recomputes it.
+        schedule["next_run_at"] = None
     if not paused:
-        from app.services.shift.scheduler import compute_next_run_at
+        from app.services.shift.scheduler import compute_next_run_at, schedule_int
 
         schedule["next_run_at"] = compute_next_run_at(
             schedule_type=schedule.get("schedule_type") or "cron_daily",
             interval_seconds=int(schedule.get("interval_seconds") or 30),
-            hour=int(schedule.get("hour") or 9),
-            minute=int(schedule.get("minute") or 0),
+            hour=schedule_int(schedule, "hour", 9),
+            minute=schedule_int(schedule, "minute", 0),
             timezone_name=schedule.get("timezone") or "Asia/Kolkata",
         )
     rules["schedule"] = schedule
+    workflow.rules = rules
+    db.commit()
+    db.refresh(workflow)
+    return workflow
+
+
+def enable_schedule(
+    db: Session,
+    workflow: ShiftWorkflow,
+    *,
+    timezone_name: str = "Asia/Kolkata",
+    schedule_type: str = "cron_daily",
+    interval_seconds: int = 30,
+    hour: int = 9,
+    minute: int = 0,
+) -> ShiftWorkflow:
+    """Turn a one-time (unscheduled) workflow into a continuous one.
+
+    Builds the same schedule record activation creates, backed by the workflow inbox.
+    The next check waits for a delivered sales+inventory batch.
+    """
+    if schedule_type not in ("interval", "cron_daily"):
+        schedule_type = "cron_daily"
+    inbox = shift_tools.ensure_workflow_inbox(workflow.user_id, workflow.workflow_id)
+    activation = _build_activation(
+        timezone_name=timezone_name or "Asia/Kolkata",
+        schedule_type=schedule_type,
+        interval_seconds=int(interval_seconds),
+        hour=int(hour),
+        minute=int(minute),
+        inbox_rel=inbox["inbox_rel"],
+        watch_for_late=False,
+        enabled=True,
+        require_fresh_inbox=True,
+    )
+    rules = dict(workflow.rules or {})
+    rules["schedule"] = activation
     workflow.rules = rules
     db.commit()
     db.refresh(workflow)

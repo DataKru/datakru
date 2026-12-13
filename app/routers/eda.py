@@ -16,6 +16,7 @@ from app.utils.eda_analysis import (
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+from app.utils.user_paths import UserPathError, resolve_user_data_file
 
 # Custom JSON encoder to handle pandas and numpy types
 class CustomJSONEncoder(json.JSONEncoder):
@@ -103,8 +104,10 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        if not os.path.exists(request.file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+        try:
+            resolve_user_data_file(current_user.id, request.file_path)
+        except UserPathError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
         # Read the file
         file_extension = request.file_path.split(".")[-1].lower()
@@ -207,8 +210,10 @@ async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = De
         raise HTTPException(status_code=401, detail="Authentication required")
     
     try:
-        if not os.path.exists(request.file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+        try:
+            resolve_user_data_file(current_user.id, request.file_path)
+        except UserPathError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
         # Read the file
         file_extension = request.file_path.split(".")[-1].lower()

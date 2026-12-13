@@ -251,7 +251,8 @@ document.addEventListener('DOMContentLoaded', function() {
 let currentResults = null;
 
 function loadRecentFiles() {
-    fetch('/api/ingestion/recent-files')
+    const requested = new URLSearchParams(window.location.search).get('file_path');
+    fetch('/api/ingestion/recent-files?include_outputs=true')
         .then(response => response.json())
         .then(data => {
             const fileSelect = document.getElementById('fileSelect');
@@ -266,6 +267,20 @@ function loadRecentFiles() {
                 });
             } else {
                 console.log('No files found');
+            }
+            if (requested) {
+                const match = Array.from(fileSelect.options).find(o => o.value === requested);
+                if (match) {
+                    fileSelect.value = requested;
+                    fileSelect.dispatchEvent(new Event('change'));
+                } else {
+                    const note = document.createElement('div');
+                    note.className = 'alert alert-warning mt-2';
+                    note.setAttribute('role', 'alert');
+                    note.textContent = 'The file you were sent here to open (' + requested +
+                        ') is not available in your account. Choose another file from the list.';
+                    fileSelect.parentNode.appendChild(note);
+                }
             }
         })
         .catch(error => {

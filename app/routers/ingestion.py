@@ -13,6 +13,7 @@ import traceback
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
+from app.utils.user_paths import UserPathError, resolve_user_data_file, user_output_dir
 import uuid
 
 router = APIRouter()
@@ -457,9 +458,15 @@ async def preview_data(file_path: str, current_user: User = Depends(get_current_
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/recent-files")
-async def get_recent_files(current_user: User = Depends(get_current_user_from_cookie)):
+async def get_recent_files(
+    include_outputs: bool = False,
+    current_user: User = Depends(get_current_user_from_cookie),
+):
     """
-    Get list of recently uploaded files
+    Get list of recently uploaded files.
+
+    include_outputs=true also lists the user's own generated Shift brief CSVs so
+    tools like Explore can open them.
     """
     if not current_user:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -467,11 +474,32 @@ async def get_recent_files(current_user: User = Depends(get_current_user_from_co
     try:
         # User-specific upload directory
         user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
-        if not os.path.exists(user_upload_dir):
-            print(f"User upload directory {user_upload_dir} does not exist")
-            return JSONResponse(content={"files": []})
-        
         files = []
+        if include_outputs:
+            shift_root = os.path.join(user_output_dir(current_user.id), "shift")
+            if os.path.isdir(shift_root):
+                for dirpath, _dirs, names in os.walk(shift_root):
+                    if "brief.csv" not in names:
+                        continue
+                    abs_csv = os.path.join(dirpath, "brief.csv")
+                    rel = os.path.relpath(abs_csv, os.getcwd()).replace("\\", "/")
+                    parts = os.path.relpath(dirpath, shift_root).split(os.sep)
+                    label = "Shift brief"
+                    if len(parts) >= 2:
+                        label = f"Shift brief · workflow {parts[0][:8]} · run {parts[1][:8]}"
+                    st = os.stat(abs_csv)
+                    files.append(
+                        {
+                            "name": label + " (brief.csv)",
+                            "path": rel,
+                            "size": st.st_size,
+                            "modified": st.st_mtime,
+                            "source": "shift_output",
+                        }
+                    )
+        if not os.path.exists(user_upload_dir):
+            return JSONResponse(content={"files": sorted(files, key=lambda x: x["modified"], reverse=True)})
+        
         for filename in os.listdir(user_upload_dir):
             file_path = os.path.join(user_upload_dir, filename)
             if os.path.isfile(file_path):
@@ -506,13 +534,11 @@ async def preview_file_data(request: FilePathRequest, current_user: User = Depen
     try:
         file_path = request.file_path
         
-        # Validate that the file belongs to the current user
-        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
-        if not file_path.startswith(user_upload_dir):
-            raise HTTPException(status_code=403, detail="Access denied: File does not belong to user")
-        
-        if not os.path.exists(file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+        # Validate that the file belongs to the current user (uploads or generated outputs)
+        try:
+            resolve_user_data_file(current_user.id, file_path)
+        except UserPathError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
         file_extension = file_path.split(".")[-1].lower()
         
@@ -552,13 +578,11 @@ async def get_file_columns(request: FilePathRequest, current_user: User = Depend
     try:
         file_path = request.file_path
         
-        # Validate that the file belongs to the current user
-        user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
-        if not file_path.startswith(user_upload_dir):
-            raise HTTPException(status_code=403, detail="Access denied: File does not belong to user")
-        
-        if not os.path.exists(file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+        # Validate that the file belongs to the current user (uploads or generated outputs)
+        try:
+            resolve_user_data_file(current_user.id, file_path)
+        except UserPathError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
         file_extension = file_path.split(".")[-1].lower()
         

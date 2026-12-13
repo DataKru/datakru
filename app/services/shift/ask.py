@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -97,6 +98,18 @@ def _previous_verified_run(db: Session, workflow: ShiftWorkflow, run: ShiftRun) 
     return prev
 
 
+_WATCH_LOCKS: Dict[str, threading.Lock] = {}
+_WATCH_LOCKS_GUARD = threading.Lock()
+
+
+def _watch_lock(workflow_id: str) -> threading.Lock:
+    with _WATCH_LOCKS_GUARD:
+        lock = _WATCH_LOCKS.get(workflow_id)
+        if lock is None:
+            lock = _WATCH_LOCKS[workflow_id] = threading.Lock()
+        return lock
+
+
 def _brief_link(workflow_id: str, run_id: str) -> str:
     return f"/tools/shift?workflow_id={workflow_id}&run_id={run_id}"
 
@@ -120,17 +133,35 @@ def compare_product_across_briefs(
     current_run = _verified_run_for_ask(db, user_id, workflow, run_id)
     previous_run = _previous_verified_run(db, workflow, current_run)
     if not previous_run:
+        current_brief = shift_tools.get_brief(db, user_id, workflow, run_id=current_run.run_id)
+        row = _row_for(current_brief, product_id)
+        as_of = current_brief.get("as_of_date")
+        if row and row.get("days_remaining") is not None:
+            now_line = (
+                f"On {as_of}, {product_id} has {row.get('days_remaining')} days of cover "
+                f"(stock {row.get('stock_on_hand')}, selling about {row.get('sales_rate')} units/day)."
+            )
+        else:
+            now_line = f"On {as_of}, {product_id} is in this brief."
+        answer = (
+            "This is your first verified brief, so it sets the baseline and there is nothing earlier to compare yet. "
+            f"{now_line} "
+            f"Once the next delivery is published, ask why {product_id} changed. "
+            f"For now you can ask how many extra units {product_id} needs for 14 days of cover, "
+            f"or ask Shift to tell you when {product_id} is back above its threshold."
+        )
+        answer = _annotate_answer(answer, as_of_date=as_of, workflow_id=workflow.workflow_id, run_id=current_run.run_id)
         return {
             "tool": "compare_product_across_briefs",
-            "status": "insufficient_data",
+            "status": "baseline",
             "product_id": product_id,
-            "answer": (
-                f"Need the previous verified brief to explain why {product_id} changed. "
-                f"Only the {current_run.brief_json.get('as_of_date') if isinstance(current_run.brief_json, dict) else 'current'} brief is available."
-            ),
+            "answer": answer,
+            "as_of_date": as_of,
+            "brief_url": _brief_link(workflow.workflow_id, current_run.run_id),
             "evidence": {
                 "current_run_id": current_run.run_id,
                 "previous_run_id": None,
+                "baseline": True,
             },
         }
     current = shift_tools.get_brief(db, user_id, workflow, run_id=current_run.run_id)
@@ -453,25 +484,48 @@ def create_cover_watch(
             ),
             "proposal": proposal,
         }
-    rules = dict(workflow.rules or {})
-    watches = list(rules.get("watches") or [])
-    watch_id = str(uuid.uuid4())
-    watch = {
-        "watch_id": watch_id,
-        "product_id": product_id,
-        "condition": "days_remaining_gte",
-        "threshold_days": float(threshold_days),
-        "status": "active",
-        "created_at": _utcnow(),
-        "triggered_at": None,
-        "triggered_run_id": None,
-        "paused": False,
-    }
-    watches.append(watch)
-    rules["watches"] = watches
-    workflow.rules = rules
-    db.commit()
-    db.refresh(workflow)
+    # Approving the same proposal twice (double-click, retry, second tab) must not
+    # create a second watch. Serialize per workflow and re-read the stored rules.
+    with _watch_lock(workflow.workflow_id):
+        db.refresh(workflow)
+        rules = dict(workflow.rules or {})
+        watches = list(rules.get("watches") or [])
+        existing = next(
+            (
+                w
+                for w in watches
+                if str(w.get("product_id", "")).upper() == product_id
+                and w.get("condition", "days_remaining_gte") == "days_remaining_gte"
+                and abs(float(w.get("threshold_days") or 0) - float(threshold_days)) < 1e-9
+                and w.get("status") in ("active", "waiting", "paused")
+            ),
+            None,
+        )
+        if existing:
+            return {
+                "tool": "create_cover_watch",
+                "status": "ok",
+                "already_exists": True,
+                "answer": f"Already watching {product_id} for ≥ {threshold_days:g} days of cover.",
+                "watch": existing,
+            }
+        watch_id = str(uuid.uuid4())
+        watch = {
+            "watch_id": watch_id,
+            "product_id": product_id,
+            "condition": "days_remaining_gte",
+            "threshold_days": float(threshold_days),
+            "status": "active",
+            "created_at": _utcnow(),
+            "triggered_at": None,
+            "triggered_run_id": None,
+            "paused": False,
+        }
+        watches.append(watch)
+        rules["watches"] = watches
+        workflow.rules = rules
+        db.commit()
+        db.refresh(workflow)
     return {
         "tool": "create_cover_watch",
         "status": "ok",
@@ -518,12 +572,23 @@ def set_watch_paused(db: Session, workflow: ShiftWorkflow, watch_id: str, paused
 
 def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: ShiftRun) -> List[Dict[str, Any]]:
     """Evaluate active watches against a new verified brief. One notification per watch×run."""
+    with _watch_lock(workflow.workflow_id):
+        db.refresh(workflow)
+        return _evaluate_watches_locked(db, workflow, run)
+
+
+def _evaluate_watches_locked(db: Session, workflow: ShiftWorkflow, run: ShiftRun) -> List[Dict[str, Any]]:
     if run.status != "succeeded" or not run.brief_json:
         return []
     rules = dict(workflow.rules or {})
     watches = list(rules.get("watches") or [])
     notifications = list(rules.get("notifications") or [])
     existing_keys = {(n.get("watch_id"), n.get("run_id")) for n in notifications}
+    # Identical recoveries from duplicate watches (older data) still alert once.
+    existing_events = {
+        (str(n.get("product_id", "")).upper(), n.get("run_id"), float(n.get("threshold_days") or 0))
+        for n in notifications
+    }
     brief = run.brief_json if isinstance(run.brief_json, dict) else {}
     rows = brief.get("rows") or []
     posted: List[Dict[str, Any]] = []
@@ -567,6 +632,14 @@ def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: Shif
             watch["status"] = "active"
             changed = True
             continue
+        event_key = (pid, run.run_id, float(threshold))
+        if event_key in existing_events:
+            # Another watch already announced this exact recovery.
+            watch["status"] = "triggered"
+            watch["triggered_run_id"] = run.run_id
+            changed = True
+            continue
+        existing_events.add(event_key)
         note = {
             "notification_id": str(uuid.uuid4()),
             "watch_id": watch.get("watch_id"),
@@ -617,6 +690,10 @@ def _rule_route(question: str) -> Tuple[str, Dict[str, Any]]:
         return "create_cover_watch", {"product_id": product, "threshold_days": threshold, "approved": False}
     if re.search(r"list watch|my watches|active watch", lower):
         return "list_watches", {}
+    if re.search(r"which products|what.*at risk|products at risk|summary|status", lower) and not re.search(
+        r"\bwhy\b|changed|became", lower
+    ):
+        return "get_brief_summary", {}
     if re.search(r"why|newly at risk|became|changed", lower):
         return "compare_product_across_briefs", {"product_id": product}
     return "compare_product_across_briefs", {"product_id": product}

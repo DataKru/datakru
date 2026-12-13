@@ -234,14 +234,39 @@ async function searchLineage() {
     }
 }
 
+function escHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+// The search API returns datasets/jobs/runs; older callers may send a ready-made graph.
+function graphFromLineage(data) {
+    if (data && data.graph && Array.isArray(data.graph.nodes)) return data.graph;
+    const nodes = [];
+    (data.datasets || []).forEach(function (d) {
+        nodes.push({ name: d.name, type: 'input', namespace: d.namespace, description: d.description, fields: d.fields });
+    });
+    (data.jobs || []).forEach(function (j) {
+        nodes.push({ name: j.name, type: 'process', namespace: j.namespace, description: j.description });
+    });
+    return { nodes: nodes };
+}
+
 function displayLineage(lineageData) {
     const graphDiv = document.getElementById('lineageGraph');
-    
-    if (!lineageData.graph || lineageData.graph.nodes.length === 0) {
+    const graph = graphFromLineage(lineageData || {});
+
+    if (graph.nodes.length === 0) {
+        const name = escHtml((lineageData && lineageData.file_name) || '');
+        const connected = lineageData && lineageData.marquez_connected;
+        const reason = connected === false
+            ? 'The lineage service is not connected in this environment, so no graph can be shown for <strong>' + name + '</strong>. Your jobs and output files are still available from Jobs.'
+            : 'No lineage was recorded for <strong>' + name + '</strong>. Lineage appears after a job reads or writes this file.';
         graphDiv.innerHTML = `
-            <div class="text-center py-5">
+            <div class="text-center py-5" role="status">
                 <i class="fas fa-search fa-3x text-muted mb-3"></i>
-                <p class="text-muted">No lineage data found for this file</p>
+                <p class="text-muted mb-0">${reason}</p>
             </div>
         `;
         return;
@@ -250,17 +275,17 @@ function displayLineage(lineageData) {
     let html = '<div class="lineage-flow">';
     
     // Display nodes in order with connections
-    lineageData.graph.nodes.forEach((node, index) => {
+    graph.nodes.forEach((node, index) => {
         const nodeClass = getNodeClass(node.type);
         const nodeId = `node-${index}`;
         
         html += `
-            <div class="lineage-node ${nodeClass}" id="${nodeId}" onclick="selectNode('${nodeId}', ${JSON.stringify(node).replace(/"/g, '&quot;')})">
-                <i class="fas ${getNodeIcon(node.type)}"></i> ${node.name}
+            <div class="lineage-node ${nodeClass}" id="${nodeId}" onclick="selectNode('${nodeId}', ${JSON.stringify(node).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')})">
+                <i class="fas ${getNodeIcon(node.type)}"></i> ${escHtml(node.name)}
             </div>
         `;
         
-        if (index < lineageData.graph.nodes.length - 1) {
+        if (index < graph.nodes.length - 1) {
             html += '<div class="text-center mb-2"><i class="fas fa-arrow-down text-muted"></i></div>';
         }
     });
@@ -306,14 +331,14 @@ function displayNodeDetails(nodeData) {
     
     let html = `
         <div class="lineage-details">
-            <h6><i class="fas ${getNodeIcon(nodeData.type)}"></i> ${nodeData.name}</h6>
+            <h6><i class="fas ${getNodeIcon(nodeData.type)}"></i> ${escHtml(nodeData.name)}</h6>
             <div class="detail-row">
                 <span class="detail-label">Type:</span>
                 <span class="detail-value">${nodeData.type}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Namespace:</span>
-                <span class="detail-value">${nodeData.namespace || 'datakru'}</span>
+                <span class="detail-value">${escHtml(nodeData.namespace || 'datakru')}</span>
             </div>
     `;
     
@@ -321,7 +346,7 @@ function displayNodeDetails(nodeData) {
         html += `
             <div class="detail-row">
                 <span class="detail-label">Description:</span>
-                <span class="detail-value">${nodeData.description}</span>
+                <span class="detail-value">${escHtml(nodeData.description)}</span>
             </div>
         `;
     }

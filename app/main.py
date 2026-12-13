@@ -479,7 +479,12 @@ async def home(request: Request):
 
     return templates.TemplateResponse(
         "marketing_home.html",
-        {"request": request, "user": current_user},
+        {
+            "request": request,
+            "user": current_user,
+            # Flip on when Shift is open to everyone; until then the page says "Launching soon".
+            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+        },
     )
 
 @app.get("/dashboard")

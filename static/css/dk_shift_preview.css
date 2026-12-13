@@ -387,6 +387,11 @@
   cursor: pointer;
   transition: opacity var(--dk-duration-fast) var(--dk-ease);
 }
+a.dk-sample-cta {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 .dk-sample-cta:hover { opacity: 0.9; }
 .dk-sample-replay {
   font: inherit;

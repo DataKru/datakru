@@ -138,6 +138,8 @@ class BriefResponse(BaseModel):
     evidence: Optional[Dict[str, Any]] = None
     timeline: Optional[List[Dict[str, Any]]] = None
     tool_calls: Optional[List[Dict[str, Any]]] = None
+    is_first_brief: bool = False
+    previous_run_id: Optional[str] = None
 
 
 class AgentActivateRequest(BaseModel):

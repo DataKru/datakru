@@ -46,6 +46,27 @@ def compute_next_run_at(
     return candidate.astimezone(timezone.utc).isoformat()
 
 
+def schedule_int(schedule: Dict[str, Any], key: str, default: int) -> int:
+    """Read an int schedule field without treating 0 (midnight, minute :00) as missing."""
+    value = (schedule or {}).get(key)
+    if value is None or value == "":
+        return int(default)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def public_schedule(schedule: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Schedule view for clients: a paused/disabled schedule has no pending check."""
+    if schedule is None:
+        return None
+    out = dict(schedule)
+    if out.get("paused") or not out.get("enabled"):
+        out["next_run_at"] = None
+    return out
+
+
 def _parse_iso(value: Optional[str]) -> Optional[datetime]:
     if not value:
         return None
@@ -89,8 +110,8 @@ def claim_due_workflows(db: Session, *, now: Optional[datetime] = None) -> List[
             schedule["next_run_at"] = compute_next_run_at(
                 schedule_type=schedule.get("schedule_type") or "interval",
                 interval_seconds=int(schedule.get("interval_seconds") or 30),
-                hour=int(schedule.get("hour") or 9),
-                minute=int(schedule.get("minute") or 0),
+                hour=schedule_int(schedule, "hour", 9),
+                minute=schedule_int(schedule, "minute", 0),
                 timezone_name=schedule.get("timezone") or "Asia/Kolkata",
                 after=now,
             )
@@ -166,8 +187,8 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
             schedule["next_run_at"] = compute_next_run_at(
                 schedule_type=schedule.get("schedule_type") or "interval",
                 interval_seconds=int(schedule.get("interval_seconds") or 30),
-                hour=int(schedule.get("hour") or 9),
-                minute=int(schedule.get("minute") or 0),
+                hour=schedule_int(schedule, "hour", 9),
+                minute=schedule_int(schedule, "minute", 0),
                 timezone_name=schedule.get("timezone") or "Asia/Kolkata",
             )
             schedule["retry_count"] = 0
@@ -302,8 +323,8 @@ def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: D
         schedule["next_run_at"] = compute_next_run_at(
             schedule_type=schedule.get("schedule_type") or "interval",
             interval_seconds=int(schedule.get("interval_seconds") or 30),
-            hour=int(schedule.get("hour") or 9),
-            minute=int(schedule.get("minute") or 0),
+            hour=schedule_int(schedule, "hour", 9),
+            minute=schedule_int(schedule, "minute", 0),
             timezone_name=schedule.get("timezone") or "Asia/Kolkata",
         )
         evidence = dict(run.evidence or {})
