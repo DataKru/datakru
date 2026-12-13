@@ -210,6 +210,10 @@ class WatchPauseRequest(BaseModel):
     paused: bool = True
 
 
+class NotificationReadRequest(BaseModel):
+    notification_ids: Optional[List[str]] = None  # None marks every unread notification read
+
+
 class ShiftRunResponse(BaseModel):
     run_id: str
     workflow_id: str

@@ -869,6 +869,11 @@ def _active_run(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
     )
 
 
+def active_run_for(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
+    """A pending/running run of this workflow, read fresh from the database."""
+    return _active_run(db, workflow)
+
+
 def build_and_run_stockout(
     db: Session,
     user_id: int,
@@ -1011,6 +1016,9 @@ def build_and_run_stockout(
         return run, job
 
     run_job_by_id(job.job_id)
+    # The job ran in its own session. Under snapshot isolation (MySQL REPEATABLE READ) this session would keep
+    # seeing the job as pending until its transaction ends, so end it before reading the outcome.
+    db.commit()
     db.expire_all()
     job = job_service.get_job_for_user(job.job_id, user_id)
     run = get_run_for_user(db, run.run_id, user_id) or run
@@ -1094,6 +1102,11 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
             workflow.rules = rules
         db.commit()
         db.refresh(run)
+        if not already:
+            # This sync is what made the run verified (the job-completion hook did not): do the downstream work.
+            from app.services.shift import publication
+
+            publication.finalize_verified(db, workflow, run)
         return run
     if job.status == "failed":
         if run.status != "failed":

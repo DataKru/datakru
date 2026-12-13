@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.shift import ShiftRun, ShiftWorkflow
 from app.services.shift import ask_routing, runs as shift_runs, usage as shift_usage
 from app.services.shift import tools as shift_tools
+from app.services.shift import watches as watches_mod
 from app.services.shift.ask_routing import RoutedCall, RouteOutcome
 
 logger = logging.getLogger(__name__)
@@ -96,16 +97,7 @@ def _previous_verified_run(db: Session, workflow: ShiftWorkflow, run: ShiftRun) 
     return prev
 
 
-_WATCH_LOCKS: Dict[str, threading.Lock] = {}
-_WATCH_LOCKS_GUARD = threading.Lock()
-
-
-def _watch_lock(workflow_id: str) -> threading.Lock:
-    with _WATCH_LOCKS_GUARD:
-        lock = _WATCH_LOCKS.get(workflow_id)
-        if lock is None:
-            lock = _WATCH_LOCKS[workflow_id] = threading.Lock()
-        return lock
+_watch_lock = watches_mod.watch_lock  # one lock registry shared with watch evaluation
 
 
 def _incomplete_reason(row: Dict[str, Any]) -> str:
@@ -705,6 +697,8 @@ def approve_cover_watch(
             "approved_by_user_id": user_id,
             "proposal_id": proposal["proposal_id"],
         }
+        # Start from where the product is now (no notification): the first crossing after this is what counts.
+        watches_mod.baseline(watch, shift_runs.latest_verified(db, workflow))
         watches.append(watch)
         proposal.update(status="approved", watch_id=watch["watch_id"], approved_at=_utcnow())
         rules["watches"] = watches
@@ -720,145 +714,29 @@ def approve_cover_watch(
     }
 
 
-def list_watches(workflow: ShiftWorkflow) -> Dict[str, Any]:
+def list_watches(workflow: ShiftWorkflow, db: Optional[Session] = None) -> Dict[str, Any]:
+    """Watches (with a plain-language state) and persisted notifications for the workflow."""
     rules = workflow.rules or {}
-    watches = list(rules.get("watches") or [])
-    notes = list(rules.get("notifications") or [])
+    watches = [watches_mod.watch_view(w) for w in (rules.get("watches") or [])]
+    notes = watches_mod.list_notifications(db, workflow) if db is not None else []
+    notes = notes + [n for n in (rules.get("notifications") or []) if isinstance(n, dict)]  # pre-table records
     return {
         "tool": "list_watches",
         "status": "ok",
         "watches": watches,
         "notifications": notes,
-        "answer": f"{sum(1 for w in watches if w.get('status') == 'active' and not w.get('paused'))} active watches, "
-        f"{sum(1 for w in watches if w.get('status') == 'triggered')} triggered.",
+        "answer": f"{sum(1 for w in watches if w.get('status') in ('active', 'waiting') and not w.get('paused'))} active watches, "
+        f"{sum(1 for w in watches if w.get('status') == 'triggered')} recovered.",
     }
 
 
 def set_watch_paused(db: Session, workflow: ShiftWorkflow, watch_id: str, paused: bool) -> Dict[str, Any]:
-    rules = dict(workflow.rules or {})
-    watches = list(rules.get("watches") or [])
-    found = None
-    for watch in watches:
-        if watch.get("watch_id") == watch_id:
-            watch["paused"] = paused
-            if paused and watch.get("status") == "active":
-                watch["status"] = "paused"
-            elif not paused and watch.get("status") == "paused":
-                watch["status"] = "active"
-            found = watch
-            break
-    if not found:
-        raise ValueError("Watch not found")
-    rules["watches"] = watches
-    workflow.rules = rules
-    db.commit()
-    db.refresh(workflow)
-    return {"watch": found}
+    return watches_mod.set_paused(db, workflow, watch_id, paused)
 
 
 def evaluate_watches_after_brief(db: Session, workflow: ShiftWorkflow, run: ShiftRun) -> List[Dict[str, Any]]:
-    """Evaluate active watches against a new verified brief. One notification per watch×run."""
-    with _watch_lock(workflow.workflow_id):
-        db.refresh(workflow)
-        return _evaluate_watches_locked(db, workflow, run)
-
-
-def _evaluate_watches_locked(db: Session, workflow: ShiftWorkflow, run: ShiftRun) -> List[Dict[str, Any]]:
-    if run.status != "succeeded" or not run.brief_json:
-        return []
-    rules = dict(workflow.rules or {})
-    watches = list(rules.get("watches") or [])
-    notifications = list(rules.get("notifications") or [])
-    existing_keys = {(n.get("watch_id"), n.get("run_id")) for n in notifications}
-    # Identical recoveries from duplicate watches (older data) still alert once.
-    existing_events = {
-        (str(n.get("product_id", "")).upper(), n.get("run_id"), float(n.get("threshold_days") or 0))
-        for n in notifications
-    }
-    brief = run.brief_json if isinstance(run.brief_json, dict) else {}
-    rows = brief.get("rows") or []
-    posted: List[Dict[str, Any]] = []
-
-    # Exact predecessor recorded when this brief was published — never infer from created_at.
-    prev_run = _previous_verified_run(db, workflow, run)
-    prev_brief = prev_run.brief_json if prev_run and isinstance(prev_run.brief_json, dict) else {}
-
-    changed = False
-    for watch in watches:
-        if watch.get("paused") or watch.get("status") not in ("active", "waiting"):
-            continue
-        if (watch.get("watch_id"), run.run_id) in existing_keys:
-            continue
-        pid = str(watch.get("product_id", "")).upper()
-        row = next((r for r in rows if str(r.get("product_id", "")).upper() == pid), None)
-        if not row or row.get("incomplete") or row.get("days_remaining") is None:
-            watch["status"] = "waiting"
-            changed = True
-            continue
-        current = float(row["days_remaining"])
-        threshold = float(watch.get("threshold_days") or 7)
-        prev_row = next(
-            (r for r in (prev_brief.get("rows") or []) if str(r.get("product_id", "")).upper() == pid),
-            None,
-        )
-        previous = prev_row.get("days_remaining") if prev_row else None
-        # Require a verifiable previous value so same-second / missing baselines stay waiting.
-        if previous is None:
-            watch["status"] = "waiting"
-            changed = True
-            continue
-        try:
-            previous_f = float(previous)
-        except (TypeError, ValueError):
-            watch["status"] = "waiting"
-            changed = True
-            continue
-        crossed = current >= threshold and previous_f < threshold
-        if not crossed:
-            watch["status"] = "active"
-            changed = True
-            continue
-        event_key = (pid, run.run_id, float(threshold))
-        if event_key in existing_events:
-            # Another watch already announced this exact recovery.
-            watch["status"] = "triggered"
-            watch["triggered_run_id"] = run.run_id
-            changed = True
-            continue
-        existing_events.add(event_key)
-        note = {
-            "notification_id": str(uuid.uuid4()),
-            "watch_id": watch.get("watch_id"),
-            "run_id": run.run_id,
-            "product_id": pid,
-            "message": (
-                f"{pid} reached {current} days of cover (threshold {threshold:g}). "
-                f"Previously {previous_f}."
-            ),
-            "previous": previous_f,
-            "current": current,
-            "threshold_days": threshold,
-            "brief_run_id": run.run_id,
-            "previous_run_id": prev_run.run_id if prev_run else None,
-            "as_of_date": brief.get("as_of_date"),
-            "brief_url": _brief_link(workflow.workflow_id, run.run_id),
-            "created_at": _utcnow(),
-            "read": False,
-        }
-        notifications.append(note)
-        watch["status"] = "triggered"
-        watch["triggered_at"] = note["created_at"]
-        watch["triggered_run_id"] = run.run_id
-        posted.append(note)
-        changed = True
-
-    if changed or posted:
-        rules["watches"] = watches
-        rules["notifications"] = notifications[-50:]
-        workflow.rules = rules
-        db.commit()
-        db.refresh(workflow)
-    return posted
+    """Evaluate approved watches against a newly verified brief (idempotent). Returns new notifications."""
+    return list(watches_mod.evaluate_after_brief(db, workflow, run).get("notifications") or [])
 
 
 def _verified_products(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Optional[str]) -> List[str]:
@@ -1213,7 +1091,7 @@ def ask_shift(
                     strict_requested=asks_for_strictly_more(question),
                 )
             elif tool == "list_watches":
-                result = list_watches(workflow)
+                result = list_watches(workflow, db)
             elif tool == "summarize_changes_since_previous_brief":
                 result = summarize_changes_since_previous_brief(db, user_id, workflow, run_id=run_id)
             elif tool == "list_unassessable_products":
@@ -1281,7 +1159,7 @@ def ask_shift(
     workflow.rules = rules
     db.commit()
 
-    watches_view = list_watches(workflow)
+    watches_view = list_watches(workflow, db)
     answered_run_id = (result.get("evidence") or {}).get("run_id") or (result.get("evidence") or {}).get("current_run_id")
     authoritative = shift_runs.latest_verified(db, workflow)
     return {

@@ -23,6 +23,7 @@ from app.schemas.shift import (
     DeliveryStatusResponse,
     EvidenceResponse,
     MappingConfirm,
+    NotificationReadRequest,
     PlanResponse,
     ProposeMappingsResponse,
     QualityCheckResponse,
@@ -47,7 +48,7 @@ from app.services.shift.agent import (
     interpret_instruction,
     set_schedule_paused,
 )
-from app.services.shift import ask_routing, llm, usage as shift_usage
+from app.services.shift import ask_routing, llm, usage as shift_usage, watches as watches_mod
 from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
 from app.services.shift.scheduler import compute_next_run_at, poll_once, public_schedule, schedule_int
@@ -440,7 +441,38 @@ async def get_watches(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
-    return list_watches(wf)
+    return list_watches(wf, db)
+
+
+@router.get("/workflows/{workflow_id}/notifications")
+async def get_notifications(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Persisted in-app notifications for this workflow (survive reloads and other browsers)."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    notes = watches_mod.list_notifications(db, wf)
+    return {"notifications": notes, "unread": sum(1 for n in notes if not n["read"])}
+
+
+@router.post("/workflows/{workflow_id}/notifications/read")
+async def read_notifications(
+    workflow_id: str,
+    body: NotificationReadRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    marked = watches_mod.mark_read(db, wf, body.notification_ids)
+    notes = watches_mod.list_notifications(db, wf)
+    return {"marked": marked, "notifications": notes, "unread": sum(1 for n in notes if not n["read"])}
 
 
 @router.post("/workflows/{workflow_id}/watches/{watch_id}")
@@ -614,8 +646,9 @@ async def live_status(
         "schedule": public_schedule(rules.get("schedule")),
         "delivery": shift_tools.get_delivery_status(wf),
         "blocked_attempt": rules.get("last_blocked_attempt"),
-        "watches": list(rules.get("watches") or []),
-        "notifications": list(rules.get("notifications") or []),
+        "watches": [watches_mod.watch_view(w) for w in (rules.get("watches") or [])],
+        "notifications": watches_mod.list_notifications(db, wf),
+        "unread_notifications": sum(1 for n in watches_mod.list_notifications(db, wf) if not n["read"]),
     }
 
 
@@ -655,8 +688,8 @@ async def resume_workflow(
         tool_calls=(payload.get("brief") or {}).get("tool_calls") or agent.get("tool_calls"),
         interpreter=(agent.get("interpreted") or {}).get("interpreter_meta")
         or {"used_model": False, "mode": agent.get("interpreted", {}).get("interpreter") if isinstance(agent.get("interpreted"), dict) else None},
-        watches=list(rules.get("watches") or []),
-        notifications=list(rules.get("notifications") or []),
+        watches=[watches_mod.watch_view(w) for w in (rules.get("watches") or [])],
+        notifications=watches_mod.list_notifications(db, wf_obj),
     )
 
 

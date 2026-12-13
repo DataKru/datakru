@@ -31,6 +31,14 @@ from app.services.shift import tools as shift_tools  # noqa: E402
 from app.services.shift.scheduler import claim_due_workflows, execute_scheduled_workflow  # noqa: E402
 from app.utils.user_paths import UserPathError, resolve_user_data_file  # noqa: E402
 
+
+def _notifications(db, wf):
+    """Persisted in-app notifications for a workflow (table-backed)."""
+    from app.services.shift import watches as _watches
+
+    return _watches.list_notifications(db, wf)
+
+
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "shift"
 GOAL = "Every morning, use my sales and inventory data to tell me which products could run out in the next seven days."
 
@@ -268,7 +276,7 @@ class ShiftQaFixTests(unittest.TestCase):
         db = SessionLocal()
         try:
             wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
-            notes = [n for n in (wf.rules or {}).get("notifications") or [] if n.get("product_id") == "P2"]
+            notes = [n for n in _notifications(db, wf) if n.get("product_id") == "P2"]
             self.assertEqual(len(notes), 1, notes)
         finally:
             db.close()

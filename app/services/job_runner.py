@@ -552,3 +552,9 @@ def _sync_shift_run_after_job(
         if workflow:
             workflow.status = "stale"
     db.commit()
+    if succeeded and summary and workflow is not None:
+        # Whatever started the job (agent, scheduler, refresh, API), a newly verified brief is followed by the
+        # same idempotent downstream work. Failures there are recorded on the run and never undo it.
+        from app.services.shift import publication
+
+        publication.finalize_verified(db, workflow, run)
