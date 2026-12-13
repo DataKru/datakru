@@ -18,6 +18,10 @@
     askToken: 0,
     latestVerifiedId: null,
     latestAsOf: null,
+    goalText: "",
+    enableManual: false,
+    enableFor: null,
+    enablePrefilled: null,
     viewRunId: null,
     delivery: null,
     blockedAttempt: null,
@@ -318,6 +322,39 @@
     return { headline: headline, lede: lede, change: change };
   }
 
+  // Prefill "Set up daily checks" from the time the user asked for, unless they have edited it.
+  async function prefillEnableForm() {
+    var hint = $("shift-enable-hint");
+    if (state.enableManual || !state.goalText || state.schedule) return;
+    var forWorkflow = state.workflowId;
+    var key = forWorkflow + "|" + state.goalText;
+    if (state.enablePrefilled === key) return;
+    state.enablePrefilled = key;
+    try {
+      var r = await api("/api/shift/agent/interpret", {
+        method: "POST",
+        body: JSON.stringify({
+          instruction: state.goalText,
+          sales_path: ($("shift-sales") && $("shift-sales").value) || "uploads/preview.csv",
+          inventory_path: ($("shift-inventory") && $("shift-inventory").value) || "uploads/preview.csv",
+        }),
+      });
+      if (state.enableManual || forWorkflow !== state.workflowId) return;
+      var sch = r.schedule || {};
+      if (sch.hour != null && $("shift-enable-hour")) $("shift-enable-hour").value = sch.hour;
+      if (sch.minute != null && $("shift-enable-minute")) $("shift-enable-minute").value = sch.minute;
+      if (sch.timezone && $("shift-enable-tz")) $("shift-enable-tz").value = sch.timezone;
+      if (hint) {
+        hint.textContent =
+          sch.time_source === "instruction"
+            ? "Time taken from your instruction: " + pad2(sch.hour) + ":" + pad2(sch.minute) + " " + (sch.timezone || "") + ". Change it if you like."
+            : "Your instruction named no time, so this starts at the default " + pad2(sch.hour != null ? sch.hour : 9) + ":" + pad2(sch.minute || 0) + ".";
+      }
+    } catch (err) {
+      state.enablePrefilled = null; // keep the defaults already in the form; retry next time
+    }
+  }
+
   function scheduleActive(schedule) {
     return !!(schedule && schedule.enabled && !schedule.paused);
   }
@@ -330,6 +367,7 @@
     var banner = $("shift-oneoff-banner");
     if (banner) banner.classList.toggle("d-none", !!schedule);
     if (enableBox) enableBox.classList.toggle("d-none", !!schedule);
+    if (!schedule) prefillEnableForm();
     if (controls) controls.classList.toggle("d-none", !schedule);
     if (!box) return;
     clearChildren(box);
@@ -384,9 +422,27 @@
           "Status: " +
           delivery.status +
           (delivery.batch_id ? " · batch " + delivery.batch_id : "") +
-          (delivery.message ? " — " + delivery.message : ""),
+          (delivery.message ? " — " + friendlyReason(delivery.message) : ""),
       })
     );
+  }
+
+  // Server messages can mention inbox paths; users get a short explanation instead.
+  function friendlyReason(reason, kind) {
+    if (kind === "missing_delivery" || /inbox missing|no ready batch/i.test(reason || "")) {
+      return "Shift checked, but no new sales and inventory files were waiting. Deliver both files together to publish the next brief.";
+    }
+    return String(reason || "").replace(/(?:uploads|output)\/[^\s,;)]+/g, "your delivery inbox");
+  }
+
+  function openDeliverDrawer() {
+    var drawer = $("shift-deliver-drawer");
+    if (drawer) drawer.classList.remove("d-none");
+    var target = $("shift-deliver-sales") || $("shift-deliver-sample");
+    if (target) {
+      target.scrollIntoView({ block: "center" });
+      target.focus();
+    }
   }
 
   function renderBlocker(blocked, brief) {
@@ -400,16 +456,19 @@
     }
     box.classList.remove("d-none");
     clearChildren(box);
-    box.appendChild(el("strong", { text: "Delivery blocked" }));
-    box.appendChild(el("div", { className: "mt-1", text: blocked.reason }));
-    if (brief && brief.as_of_date) {
-      box.appendChild(
-        el("div", {
-          className: "shift-meta mt-1",
-          text: "Last verified brief from " + brief.as_of_date + " stays visible below.",
-        })
-      );
+    box.appendChild(el("strong", { text: "No new brief yet" }));
+    box.appendChild(el("div", { className: "mt-1", text: friendlyReason(blocked.reason, blocked.kind) }));
+    // Two different dates: the newest verified brief, and the one on screen.
+    var latest = state.latestAsOf || (brief && brief.as_of_date);
+    var viewing = brief && brief.as_of_date;
+    if (latest) {
+      var line = "Latest verified brief: " + latest + ".";
+      if (viewing && viewing !== latest) line += " You are viewing the brief for " + viewing + ".";
+      box.appendChild(el("div", { className: "shift-meta mt-1", text: line }));
     }
+    var action = el("button", { type: "button", className: "btn btn-sm btn-primary mt-2", text: "Deliver data" });
+    action.addEventListener("click", openDeliverDrawer);
+    box.appendChild(action);
   }
 
   function renderNotifications(notes) {
@@ -631,8 +690,13 @@
     var btn = $("shift-deliver-sample");
     if (!btn) return;
     var next = nextSample();
-    btn.disabled = !next;
-    btn.textContent = next ? "Load next-day sample (" + next.label + ")" : "No further samples";
+    var waiting = !!(state.delivery && (state.delivery.status === "queued" || state.delivery.status === "processing"));
+    btn.disabled = !next || waiting;
+    btn.textContent = !next
+      ? "No further samples"
+      : waiting
+      ? "Batch waiting for the next check"
+      : "Load next-day sample (" + next.label + ")";
   }
 
   function updateAskSuggestions(brief) {
@@ -697,7 +761,10 @@
     rows.forEach(function (wf) {
       var opt = el("option", {
         value: wf.workflow_id,
-        text: (wf.goal || "Stockout").slice(0, 48) + " · " + (wf.as_of_date || wf.status),
+        text:
+          (wf.goal || "Stockout").slice(0, 48) +
+          " · " +
+          ((wf.last_verified_brief && wf.last_verified_brief.as_of_date) || wf.as_of_date || wf.status),
       });
       if (selectedId && wf.workflow_id === selectedId) opt.selected = true;
       select.appendChild(opt);
@@ -771,6 +838,13 @@
     try {
       var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
       var wf = resume.workflow;
+      if (state.enableFor !== wf.workflow_id) {
+        state.enableManual = false;
+        state.enableFor = wf.workflow_id;
+        var eh = $("shift-enable-hint");
+        if (eh) eh.textContent = "";
+      }
+      state.goalText = wf.goal || "";
       state.workflowId = wf.workflow_id;
       state.latestVerifiedId = wf.last_verified_run_id || null;
       state.viewRunId = null;
@@ -899,11 +973,16 @@
       renderNotifications(state.notifications);
       renderWatches(state.watches);
       if (state.brief) renderMeta(state.brief, live.schedule || null);
+      updateSampleButton();
     }
     var latest = live.last_verified_run_id;
     if (!latest || latest === state.latestVerifiedId) return;
     state.latestVerifiedId = latest;
     state.latestAsOf = live.verified_as_of_date || state.latestAsOf;
+    updateSampleButton();
+    // The workflow picker shows the newest verified date, so refresh it on every publication.
+    loadPicker(state.workflowId).catch(function () {});
+    if (state.brief) renderBlocker(live.blocked_attempt, state.brief);
     if (state.viewRunId) {
       // Reviewing history: keep the selection and say a newer brief exists.
       showNewBriefNotice(live.verified_as_of_date);
@@ -936,6 +1015,7 @@
       notifications: state.notifications,
     });
     await loadRunHistory(brief.run_id);
+    loadPicker(workflowId).catch(function () {});
     syncUrl(workflowId, null, "replace");
     hideNewBriefNotice();
     // A previous Ask answer belongs to the earlier brief: label it instead of clearing it.
@@ -1183,6 +1263,17 @@
     }
   }
 
+  function toolStatusLabel(status) {
+    return status === "needs_approval" ? "waiting for your approval" : status;
+  }
+
+  function renderAskTools(box, calls) {
+    clearChildren(box);
+    calls.forEach(function (c) {
+      box.appendChild(el("div", { text: c.tool + " · " + toolStatusLabel(c.status) }));
+    });
+  }
+
   async function askShift(question) {
     if (!state.workflowId) {
       showAlert("Open a workflow first.", "warning");
@@ -1240,9 +1331,7 @@
       var tools = $("shift-ask-tools");
       if (tools) {
         clearChildren(tools);
-        (result.tool_calls || []).forEach(function (c) {
-          tools.appendChild(el("div", { text: c.tool + " · " + c.status }));
-        });
+        renderAskTools(tools, result.tool_calls || []);
       }
       var prop = $("shift-ask-proposal");
       if (result.proposal && prop) {
@@ -1270,6 +1359,11 @@
               // The proposal is done: clear it so it cannot be approved again.
               prop.classList.add("d-none");
               clearChildren(prop);
+              // The answer above must stop asking for approval now that it is done.
+              var answerBox = $("shift-ask-answer");
+              if (answerBox) answerBox.textContent = r.answer || "Watch saved.";
+              var toolsBox = $("shift-ask-tools");
+              if (toolsBox) renderAskTools(toolsBox, r.tool_calls && r.tool_calls.length ? r.tool_calls : [{ tool: "create_cover_watch", status: "ok" }]);
               showAlert(r.answer || "Watch saved.", "success");
               if (r.watches) renderWatches(r.watches);
               if (r.notifications) renderNotifications(r.notifications);
@@ -1531,6 +1625,14 @@
         showAlert(e.message, "danger");
       });
     });
+  ["shift-enable-hour", "shift-enable-minute", "shift-enable-tz"].forEach(function (id) {
+    $(id) &&
+      $(id).addEventListener("input", function () {
+        state.enableManual = true;
+        var hint = $("shift-enable-hint");
+        if (hint) hint.textContent = "Using the time you entered.";
+      });
+  });
   $("shift-oneoff-activate") &&
     $("shift-oneoff-activate").addEventListener("click", function () {
       var drawer = $("shift-schedule-drawer");

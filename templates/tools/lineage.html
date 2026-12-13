@@ -175,6 +175,8 @@
     border-left-color: #dc3545;
 }
 
+.lineage-node { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+
 .lineage-details {
     background: #f8f9fa;
     border-radius: 8px;
@@ -240,58 +242,114 @@ function escHtml(value) {
     });
 }
 
-// The search API returns datasets/jobs/runs; older callers may send a ready-made graph.
-function graphFromLineage(data) {
-    if (data && data.graph && Array.isArray(data.graph.nodes)) return data.graph;
-    const nodes = [];
-    (data.datasets || []).forEach(function (d) {
-        nodes.push({ name: d.name, type: 'input', namespace: d.namespace, description: d.description, fields: d.fields });
-    });
-    (data.jobs || []).forEach(function (j) {
-        nodes.push({ name: j.name, type: 'process', namespace: j.namespace, description: j.description });
-    });
-    return { nodes: nodes };
+function nodeHtml(node, id) {
+    const payload = JSON.stringify(node).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    return `
+        <div class="lineage-node ${getNodeClass(node.type)}" id="${id}" role="button" tabindex="0"
+             onclick="selectNode('${id}', ${payload})"
+             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectNode('${id}', ${payload}); }">
+            <i class="fas ${getNodeIcon(node.type)}"></i> ${escHtml(node.name)}
+        </div>
+    `;
 }
 
+function emptyLineageHtml(name, connected) {
+    const label = escHtml(name || '');
+    const reason = connected === false
+        ? 'The lineage service is not connected in this environment, so no graph can be shown for <strong>' + label + '</strong>. Your jobs and output files are still available from Jobs.'
+        : 'No lineage was recorded for <strong>' + label + '</strong>. Lineage appears after a job reads or writes this file.';
+    return `
+        <div class="text-center py-5" role="status">
+            <i class="fas fa-search fa-3x text-muted mb-3"></i>
+            <p class="text-muted mb-0">${reason}</p>
+        </div>
+    `;
+}
+
+// A name search finds records that mention the file. They are not a chain, so no arrows are drawn.
 function displayLineage(lineageData) {
     const graphDiv = document.getElementById('lineageGraph');
-    const graph = graphFromLineage(lineageData || {});
+    const data = lineageData || {};
+    const datasets = data.datasets || [];
+    const jobs = data.jobs || [];
+    const runs = data.runs || [];
 
-    if (graph.nodes.length === 0) {
-        const name = escHtml((lineageData && lineageData.file_name) || '');
-        const connected = lineageData && lineageData.marquez_connected;
-        const reason = connected === false
-            ? 'The lineage service is not connected in this environment, so no graph can be shown for <strong>' + name + '</strong>. Your jobs and output files are still available from Jobs.'
-            : 'No lineage was recorded for <strong>' + name + '</strong>. Lineage appears after a job reads or writes this file.';
-        graphDiv.innerHTML = `
-            <div class="text-center py-5" role="status">
-                <i class="fas fa-search fa-3x text-muted mb-3"></i>
-                <p class="text-muted mb-0">${reason}</p>
-            </div>
-        `;
+    if (datasets.length === 0 && jobs.length === 0) {
+        graphDiv.innerHTML = emptyLineageHtml(data.file_name, data.marquez_connected);
         return;
     }
-    
-    let html = '<div class="lineage-flow">';
-    
-    // Display nodes in order with connections
-    graph.nodes.forEach((node, index) => {
-        const nodeClass = getNodeClass(node.type);
-        const nodeId = `node-${index}`;
-        
-        html += `
-            <div class="lineage-node ${nodeClass}" id="${nodeId}" onclick="selectNode('${nodeId}', ${JSON.stringify(node).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')})">
-                <i class="fas ${getNodeIcon(node.type)}"></i> ${escHtml(node.name)}
-            </div>
-        `;
-        
-        if (index < graph.nodes.length - 1) {
-            html += '<div class="text-center mb-2"><i class="fas fa-arrow-down text-muted"></i></div>';
-        }
-    });
-    
+
+    let idx = 0;
+    const section = (title, items, type) => {
+        if (!items.length) return '';
+        let html = `<h6 class="mt-3">${title} <span class="text-muted fw-normal">(${items.length})</span></h6><div class="d-flex flex-column gap-2">`;
+        items.forEach((item) => {
+            html += nodeHtml({ name: item.name, type: type, namespace: item.namespace, description: item.description, fields: item.fields }, 'node-' + (idx++));
+        });
+        return html + '</div>';
+    };
+    graphDiv.innerHTML = `
+        <div class="alert alert-light border small" role="note">
+            <strong>Matches for &ldquo;${escHtml(data.file_name || '')}&rdquo;.</strong>
+            These records mention the file name. They are a list, not a lineage chain, and the same
+            name can belong to several workflows. To see what produced a specific brief, open Lineage
+            from that brief's evidence.
+        </div>
+        ${section('Datasets', datasets, 'input')}
+        ${section('Jobs', jobs, 'process')}
+        <p class="small text-muted mt-3 mb-0">${runs.length} recorded run${runs.length === 1 ? '' : 's'} mention this file.</p>
+    `;
+}
+
+// Exactly one run: recorded inputs -> job -> recorded outputs. Nothing is inferred from names.
+function displayRunLineage(data) {
+    const graphDiv = document.getElementById('lineageGraph');
+    const inputs = data.inputs || [];
+    const outputs = data.outputs || [];
+    const run = data.run || {};
+    let idx = 0;
+    let html = `<div class="small text-muted mb-2" role="note">Recorded for run <code>${escHtml((run.id || '').slice(0, 8))}</code>` +
+        (run.state ? ' (' + escHtml(String(run.state).toLowerCase()) + ')' : '') +
+        '. Only relationships stored for this run are shown.</div><div class="lineage-flow">';
+    const arrow = '<div class="text-center mb-2" aria-hidden="true"><i class="fas fa-arrow-down text-muted"></i></div>';
+    html += '<div class="small fw-semibold mb-1">Inputs</div>';
+    if (inputs.length) {
+        inputs.forEach((name) => { html += nodeHtml({ name: name, type: 'input', namespace: 'datakru' }, 'node-' + (idx++)); });
+    } else {
+        html += '<div class="text-muted small mb-2">No inputs were recorded for this run.</div>';
+    }
+    html += arrow + '<div class="small fw-semibold mb-1">Job</div>';
+    html += nodeHtml({ name: (data.job && data.job.name) || 'Job', type: 'process', namespace: 'datakru', description: data.job && data.job.description }, 'node-' + (idx++));
+    html += arrow + '<div class="small fw-semibold mb-1">Outputs</div>';
+    if (outputs.length) {
+        outputs.forEach((name) => { html += nodeHtml({ name: name, type: 'output', namespace: 'datakru' }, 'node-' + (idx++)); });
+    } else {
+        html += '<div class="text-muted small mb-2">No outputs were recorded for this run.</div>';
+    }
     html += '</div>';
     graphDiv.innerHTML = html;
+}
+
+async function loadRunLineage(runId) {
+    showLoading('lineageGraph');
+    const graphDiv = document.getElementById('lineageGraph');
+    try {
+        const response = await fetch('/api/lineage/run/' + encodeURIComponent(runId));
+        const data = await response.json();
+        if (response.ok && data.status === 'success') {
+            currentLineageData = { run: data };
+            displayRunLineage(data);
+            return true;
+        }
+        const reason = data.status === 'unavailable'
+            ? 'Lineage records could not be read, so the chain for this run cannot be shown.'
+            : 'No lineage was recorded for this run, so there is no chain to show.';
+        graphDiv.innerHTML = `<div class="text-center py-5" role="status"><i class="fas fa-search fa-3x text-muted mb-3"></i><p class="text-muted mb-0">${reason}</p></div>`;
+    } catch (e) {
+        console.error(e);
+        graphDiv.innerHTML = '<div class="text-center py-5" role="status"><p class="text-muted mb-0">Lineage could not be loaded.</p></div>';
+    }
+    return false;
 }
 
 function getNodeClass(type) {
@@ -377,8 +435,13 @@ function openOriginalMarquezUI() {
 }
 
 function refreshLineage() {
-    if (currentLineageData) {
+    const runId = new URLSearchParams(window.location.search).get('run_id');
+    if (currentLineageData && currentLineageData.run) {
+        displayRunLineage(currentLineageData.run);
+    } else if (currentLineageData) {
         displayLineage(currentLineageData);
+    } else if (runId) {
+        loadRunLineage(runId);
     }
 }
 
@@ -408,29 +471,25 @@ function showAlert(message, type) {
     }, 5000);
 }
 
-// Page loaded — support Shift evidence deep links (?file_name=&file_name_b=&run_id=)
+// Page loaded: Shift evidence deep links (?run_id=&file_name=&file_name_b=)
 window.onload = async function() {
     const params = new URLSearchParams(window.location.search);
     const fileName = params.get('file_name');
-    const fileNameB = params.get('file_name_b');
     const runId = params.get('run_id');
-    if (fileName) {
-        const input = document.getElementById('fileName');
-        if (input) input.value = fileName;
-        try {
-            await searchLineage();
-            if (fileNameB || runId) {
-                const note = document.createElement('div');
-                note.className = 'alert alert-light border small mt-3';
-                note.textContent =
-                    (runId ? ('Producing run: ' + runId + '. ') : '') +
-                    (fileNameB ? ('Also inspect input: ' + fileNameB + ' (search again with that file name to see its lineage).') : '');
-                const graph = document.getElementById('lineageGraph');
-                if (graph && graph.parentNode) graph.parentNode.insertBefore(note, graph.nextSibling);
+    const input = document.getElementById('fileName');
+    if (fileName && input) input.value = fileName;
+    try {
+        if (runId) {
+            const ok = await loadRunLineage(runId);
+            if (!ok && fileName) {
+                // Fall back to a labelled list of matches (no arrows).
+                await searchLineage();
             }
-        } catch (e) {
-            console.error(e);
+        } else if (fileName) {
+            await searchLineage();
         }
+    } catch (e) {
+        console.error(e);
     }
 };
 </script>

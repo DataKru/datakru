@@ -38,6 +38,20 @@ async def search_lineage(file_name: str, current_user: User = Depends(get_curren
         logger.error(f"Error searching lineage for {file_name}: {e}")
         return JSONResponse(content={"error": str(e)}, status_code=500)
 
+@router.get("/run/{run_id}")
+async def get_run_lineage(run_id: str, current_user: User = Depends(get_current_user_from_cookie)):
+    """Recorded lineage for one run: its inputs, job and outputs (owner only)."""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        data = lineage_tracker.get_run_lineage(run_id, str(current_user.id))
+    except Exception as e:
+        logger.error(f"Error loading run lineage {run_id}: {e}")
+        return JSONResponse(content={"status": "unavailable", "reason": "Lineage records could not be read."})
+    if data.get("status") == "not_found":
+        return JSONResponse(content=data, status_code=404)
+    return JSONResponse(content=data)
+
 @router.get("/recent-activity")
 async def get_recent_activity(current_user: User = Depends(get_current_user_from_cookie)):
     """Get recent lineage activity for the current user"""

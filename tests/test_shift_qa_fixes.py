@@ -315,6 +315,69 @@ class ShiftQaFixTests(unittest.TestCase):
         self.assertEqual(status["tool_calls"][0]["tool"], "get_brief_summary")
         self.assertIn("P1", status["answer"])
 
+    def test_proposing_an_existing_watch_does_not_ask_for_approval_again(self):
+        body = self._activate("qa_watch_prop")
+        wid = body["workflow_id"]
+        self._deliver_and_run(wid, "D")
+        approve = {
+            "question": "Tell me when P2 gets back to seven days of cover.",
+            "approve_watch": True,
+            "watch_product_id": "P2",
+            "watch_threshold_days": 7,
+        }
+        self._ask(wid, approve)
+        again = self._ask(wid, {"question": "Tell me when P2 gets back to seven days of cover."})
+        self.assertFalse(again.get("proposal"), again)
+        self.assertIn("Already watching", again["answer"])
+        self.assertNotIn("needs_approval", [c["status"] for c in again["tool_calls"]])
+
+    # -- lineage ---------------------------------------------------------------------------
+    def test_run_lineage_is_scoped_to_one_run_even_when_file_names_repeat(self):
+        a = self._activate("qa_lin")  # qa_lin_sales.csv / qa_lin_inventory.csv
+        b = self._activate("qa_lin")  # same file names, different workflow
+        run_a = self.client.get(f"/api/shift/workflows/{a['workflow_id']}/evidence", cookies=self.cookies).json()
+        run_b = self.client.get(f"/api/shift/workflows/{b['workflow_id']}/evidence", cookies=self.cookies).json()
+        self.assertTrue(run_a["lineage_run_id"] and run_b["lineage_run_id"])
+        self.assertNotEqual(run_a["lineage_run_id"], run_b["lineage_run_id"])
+
+        la = self.client.get(f"/api/lineage/run/{run_a['lineage_run_id']}", cookies=self.cookies)
+        self.assertEqual(la.status_code, 200, la.text)
+        data = la.json()
+        self.assertEqual(data["run"]["id"], run_a["lineage_run_id"])
+        self.assertEqual(data["inputs"], ["qa_lin_sales.csv", "qa_lin_inventory.csv"])
+        self.assertEqual(data["outputs"], ["brief.csv"])
+        self.assertIn("shift_stockout", data["job"]["name"])
+        lb = self.client.get(f"/api/lineage/run/{run_b['lineage_run_id']}", cookies=self.cookies).json()
+        self.assertEqual(lb["run"]["id"], run_b["lineage_run_id"])
+        self.assertEqual(len(lb["inputs"]), 2)
+
+    def test_run_lineage_hides_unknown_and_other_users_runs(self):
+        missing = self.client.get("/api/lineage/run/not-a-run", cookies=self.cookies)
+        self.assertEqual(missing.status_code, 404)
+        body = self._activate("qa_lin_owner")
+        ev = self.client.get(f"/api/shift/workflows/{body['workflow_id']}/evidence", cookies=self.cookies).json()
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            other = db.query(User).filter(User.username == "shift_qa_other").first()
+            if not other:
+                other = User(
+                    username="shift_qa_other",
+                    email="shift_qa_other@example.com",
+                    hashed_password=get_password_hash("testpass"),
+                    full_name="Other",
+                    is_active=True,
+                    is_admin=False,
+                )
+                db.add(other)
+                db.commit()
+                db.refresh(other)
+            other_cookies = {"session_token": create_access_token(data={"sub": other.username})}
+        finally:
+            db.close()
+        denied = self.client.get(f"/api/lineage/run/{ev['lineage_run_id']}", cookies=other_cookies)
+        self.assertEqual(denied.status_code, 404)
+
     # -- path ownership --------------------------------------------------------------------
     def test_user_data_paths_do_not_match_a_longer_user_id(self):
         owned = REPO_ROOT / "uploads" / "user_1" / "qa_owned.csv"

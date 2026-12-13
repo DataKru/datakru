@@ -296,7 +296,7 @@ def execute_shift_stockout_for_user(
                 file_name=file_label,
                 transformation_type="shift_stockout",
                 run_id=lineage_run_id or "",
-                input_dataset=f"{os.path.basename(sales_abs)}+{os.path.basename(inv_abs)}",
+                input_datasets=[os.path.basename(sales_abs), os.path.basename(inv_abs)],
                 output_dataset=os.path.basename(brief_csv_path),
             )
         except Exception:

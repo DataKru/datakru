@@ -287,18 +287,22 @@ class DataKruLineageTracker:
         run_id: str,
         input_dataset: str = None,
         output_dataset: str = None,
+        input_datasets: Optional[List[str]] = None,
     ) -> None:
-        """Complete transformation/pipeline lineage (OpenLineage COMPLETE)."""
+        """Complete transformation/pipeline lineage (OpenLineage COMPLETE).
+
+        ``input_datasets`` records each input separately; ``input_dataset`` is the legacy single name.
+        """
         if not run_id or str(run_id).startswith("failed_"):
             return
         try:
             job_name = f"transformation_{transformation_type}_{file_name.replace('.', '_')}"
             safe = file_name.replace(".", "_")
-            inputs = [{
-                "name": input_dataset or f"processed_{safe}",
-                "namespace": self.namespace,
-                "type": "DB_TABLE",
-            }]
+            input_names = [n for n in (input_datasets or []) if n] or [input_dataset or f"processed_{safe}"]
+            inputs = [
+                {"name": name, "namespace": self.namespace, "type": "DB_TABLE"}
+                for name in input_names
+            ]
             outputs = [{
                 "name": output_dataset
                 or f"transformed_{transformation_type}_{safe}",
@@ -371,6 +375,50 @@ class DataKruLineageTracker:
             logger.error(f"Failed to export lineage events: {e}")
             return []
     
+    def get_run_lineage(self, run_id: str, user_id: str) -> Dict:
+        """The recorded inputs, job and outputs of exactly one run, if it belongs to ``user_id``.
+
+        Only relationships stored on the run are returned; nothing is inferred from file names.
+        Legacy runs that stored "a.csv+b.csv" as one input are split back into separate inputs.
+        """
+        run = self.client.get_run(run_id)
+        if run is None or str((run.get("run_args") or {}).get("user_id")) != str(user_id):
+            return {"status": "not_found", "marquez_connected": self.client.ping_marquez()}
+        args = run.get("run_args") or {}
+        job_name = run.get("job_name")
+        if not job_name and args.get("transformation_type") and args.get("file_name"):
+            # The job row can be gone for older runs; its name is derived from the run arguments.
+            job_name = f"transformation_{args['transformation_type']}_{str(args['file_name']).replace('.', '_')}"
+        job = {"name": job_name, "description": run.get("job_description")}
+
+        def names(items):
+            out = []
+            for item in items or []:
+                name = item.get("name") if isinstance(item, dict) else str(item)
+                for part in str(name or "").split("+"):
+                    part = part.strip()
+                    if part and part not in out:
+                        out.append(part)
+            return out
+
+        inputs = names(run.get("inputs"))
+        outputs = names(run.get("outputs"))
+        job_name = job.get("name") or "Job"
+        return {
+            "status": "success",
+            "run": {
+                "id": run.get("id"),
+                "state": run.get("state"),
+                "start_time": run.get("start_time"),
+                "end_time": run.get("end_time"),
+            },
+            "job": {"name": job_name, "description": job.get("description")},
+            "inputs": inputs,
+            "outputs": outputs,
+            "recorded": bool(inputs or outputs),
+            "marquez_connected": self.client.ping_marquez(),
+        }
+
     def get_data_lineage(self, file_name: str) -> Dict:
         """Search local OpenLineage records (and Marquez, when reachable) for a file."""
         needle = (file_name or "").strip()

@@ -475,6 +475,20 @@ def create_cover_watch(
         "summary": f"Notify when {product_id} reaches {threshold_days:g}+ days of cover.",
     }
     if not approved:
+        for w in (workflow.rules or {}).get("watches") or []:
+            if (
+                str(w.get("product_id", "")).upper() == product_id
+                and w.get("condition", "days_remaining_gte") == "days_remaining_gte"
+                and abs(float(w.get("threshold_days") or 0) - float(threshold_days)) < 1e-9
+                and w.get("status") in ("active", "waiting", "paused")
+            ):
+                return {
+                    "tool": "create_cover_watch",
+                    "status": "ok",
+                    "already_exists": True,
+                    "answer": f"Already watching {product_id} for ≥ {threshold_days:g} days of cover. Nothing to approve.",
+                    "watch": w,
+                }
         return {
             "tool": "create_cover_watch",
             "status": "needs_approval",

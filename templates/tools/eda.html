@@ -560,13 +560,15 @@ function displayResults(data) {
             html += `
                 <div class="card">
                     <div class="card-header" id="${accordionId}">
-                        <h2 class="mb-0">
-                            <button class="btn btn-link" type="button" data-toggle="collapse" data-target="#${collapseId}">
+                        <h2 class="mb-0 fs-6">
+                            <button class="btn btn-link" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#${collapseId}" aria-expanded="${index === 0 ? 'true' : 'false'}"
+                                    aria-controls="${collapseId}">
                                 ${analysisType.replace(/_/g, ' ').toUpperCase()}
                             </button>
                         </h2>
                     </div>
-                    <div id="${collapseId}" class="collapse" data-parent="#resultsAccordion">
+                    <div id="${collapseId}" class="collapse${index === 0 ? ' show' : ''}" data-bs-parent="#resultsAccordion" aria-labelledby="${accordionId}">
                         <div class="card-body">
                             ${formatResult(result)}
                         </div>

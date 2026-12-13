@@ -165,9 +165,16 @@ class OpenLineageClient:
             # Create job
             inputs_json = json.dumps(inputs or [])
             outputs_json = json.dumps(outputs or [])
+            # Upsert in place. INSERT OR REPLACE deleted the old row and issued a new id, which
+            # orphaned every earlier run of a job that reuses the same name (e.g. the same file names).
             cursor.execute('''
-                INSERT OR REPLACE INTO jobs (namespace_id, name, type, description, inputs, outputs)
+                INSERT INTO jobs (namespace_id, name, type, description, inputs, outputs)
                 VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(namespace_id, name) DO UPDATE SET
+                    type = excluded.type,
+                    description = excluded.description,
+                    inputs = excluded.inputs,
+                    outputs = excluded.outputs
             ''', (namespace_id, job_name, job_type, description, inputs_json, outputs_json))
             
             conn.commit()
@@ -244,11 +251,12 @@ class OpenLineageClient:
             inputs_json = json.dumps(inputs or [])
             
             # Update run
+            # Run ids are unique; also re-attach the run to the job's current id.
             cursor.execute('''
                 UPDATE runs 
-                SET state = ?, end_time = ?, outputs = ?, inputs = ?
-                WHERE id = ? AND job_id = ?
-            ''', ("COMPLETED", end_time, outputs_json, inputs_json, run_id, job_id))
+                SET state = ?, end_time = ?, outputs = ?, inputs = ?, job_id = ?
+                WHERE id = ?
+            ''', ("COMPLETED", end_time, outputs_json, inputs_json, job_id, run_id))
             
             conn.commit()
             conn.close()
@@ -320,6 +328,38 @@ class OpenLineageClient:
             logger.error(f"Failed to fail run: {e}")
             return {"status": "error", "error": str(e)}
     
+    def get_run(self, run_id: str) -> Optional[Dict]:
+        """One run by id, with its job name when the job row still exists."""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                '''
+                SELECT r.id, r.state, r.start_time, r.end_time, r.run_args, r.inputs, r.outputs,
+                       j.name AS job_name, j.description AS job_description
+                FROM runs r LEFT JOIN jobs j ON r.job_id = j.id
+                WHERE r.id = ?
+                ''',
+                (run_id,),
+            ).fetchone()
+            conn.close()
+            if not row:
+                return None
+            return {
+                "id": row["id"],
+                "state": row["state"],
+                "start_time": row["start_time"],
+                "end_time": row["end_time"],
+                "run_args": json.loads(row["run_args"] or "{}"),
+                "inputs": json.loads(row["inputs"] or "[]"),
+                "outputs": json.loads(row["outputs"] or "[]"),
+                "job_name": row["job_name"],
+                "job_description": row["job_description"],
+            }
+        except Exception as e:
+            logger.error(f"Failed to read run {run_id}: {e}")
+            return None
+
     def get_lineage_data(self, namespace: str = "datakru") -> Dict:
         """Get all lineage data for a namespace"""
         try:
@@ -398,8 +438,9 @@ class OpenLineageClient:
                     "start_time": run[3],
                     "end_time": run[4],
                     "run_args": json.loads(run[5] or "{}"),
-                    "outputs": json.loads(run[6] or "[]"),
-                    "inputs": json.loads(run[7] or "[]"),
+                    # Table order is (..., run_args, inputs, outputs); these were previously swapped.
+                    "inputs": json.loads(run[6] or "[]"),
+                    "outputs": json.loads(run[7] or "[]"),
                     "created_at": run[8]
                 })
             
@@ -431,17 +472,17 @@ class OpenLineageClient:
             for run_data in lineage_data["runs"]:
                 event = {
                     "eventType": "COMPLETE",
-                    "eventTime": run_data[8],  # created_at
+                    "eventTime": run_data["created_at"],
                     "run": {
                         "facets": {},
-                        "id": run_data[0]  # run_id
+                        "id": run_data["id"]
                     },
                     "job": {
                         "namespace": namespace,
                         "name": "data_processing_job"
                     },
-                    "inputs": json.loads(run_data[7] or "[]"),  # inputs
-                    "outputs": json.loads(run_data[6] or "[]")   # outputs
+                    "inputs": run_data.get("inputs") or [],
+                    "outputs": run_data.get("outputs") or []
                 }
                 events.append(event)
             
