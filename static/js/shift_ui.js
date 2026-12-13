@@ -32,6 +32,9 @@
     approving: false,
     asking: false,
     askRunId: null,
+    selectSeq: 0,
+    selecting: false,
+    latestAttempt: null,
   };
 
   var SAMPLE_FIXTURES = { "2026-03-07": { fixture: "D", label: "Mar 8" }, "2026-03-08": { fixture: "E", label: "Mar 9" } };
@@ -669,7 +672,33 @@
     var meta = $("shift-meta-row");
     if (!meta || !brief) return;
     clearChildren(meta);
-    meta.appendChild(el("span", { html: "Data date <strong>" + escapeHtml(brief.as_of_date || "—") + "</strong>" }));
+    // Three separate facts: the brief on screen, the latest verified brief, and the latest attempt.
+    var latestId = state.latestVerifiedId;
+    var earlier = !!(latestId && brief.run_id && brief.run_id !== latestId);
+    meta.appendChild(
+      el("span", {
+        html:
+          "Data date <strong>" + escapeHtml(brief.as_of_date || "—") + "</strong>" +
+          (earlier ? ' <span class="shift-tag" title="You are viewing an earlier verified brief">earlier brief</span>' : ""),
+      })
+    );
+    if (earlier) {
+      meta.appendChild(
+        el("span", { html: "Latest verified <strong>" + escapeHtml(state.latestAsOf || "newer brief") + "</strong>" })
+      );
+    }
+    if (state.usesSample) {
+      meta.appendChild(
+        el("span", {
+          html: '<span class="shift-tag is-quiet" title="This workflow is running on the bundled demo datasets. It changes when real data replaces them.">Sample data</span>',
+        })
+      );
+    }
+    var attempt = state.latestAttempt;
+    if (attempt && attempt.status && attempt.status !== "succeeded") {
+      var attemptLabel = { failed: "did not complete", running: "in progress", pending: "queued" }[attempt.status] || attempt.status;
+      meta.appendChild(el("span", { html: "Latest attempt <strong>" + escapeHtml(attemptLabel) + "</strong>" }));
+    }
     if (schedule) {
       var active = scheduleActive(schedule);
       meta.appendChild(el("span", { html: "Schedule <strong>" + (active ? "active" : "paused") + "</strong>" }));
@@ -749,19 +778,34 @@
 
   async function loadRunHistory(selectedRunId) {
     if (!state.workflowId) return;
-    var runs = await api("/api/shift/workflows/" + state.workflowId + "/runs");
+    var workflowId = state.workflowId;
+    var runs = await api("/api/shift/workflows/" + workflowId + "/runs");
+    if (workflowId !== state.workflowId) return; // a different workflow was opened meanwhile
     var select = $("shift-run-select");
     if (!select) return;
+    if (runs.length) {
+      // The newest-created run is the latest attempt; it only matters here when it did not verify.
+      var first = runs.find(function (r) { return r.is_latest_attempt; }) || runs[0];
+      state.latestAttempt = { id: first.run_id, status: first.status };
+      var verified = runs.find(function (r) { return r.is_latest_verified; });
+      if (verified && verified.brief_json) state.latestAsOf = verified.brief_json.as_of_date || state.latestAsOf;
+    }
+    // Always select the brief that is actually on screen, not whichever response arrived last.
+    var shown = (state.brief && state.brief.run_id) || selectedRunId;
     clearChildren(select);
-    runs.forEach(function (run) {
-      var label =
-        (run.brief_json && run.brief_json.as_of_date ? run.brief_json.as_of_date : run.status) +
-        " · " +
-        run.run_id.slice(0, 8);
-      var opt = el("option", { value: run.run_id, text: label });
-      if (selectedRunId && run.run_id === selectedRunId) opt.selected = true;
-      select.appendChild(opt);
-    });
+    runs
+      .filter(function (run) { return run.status === "succeeded"; })
+      .forEach(function (run) {
+        var label =
+          (run.brief_json && run.brief_json.as_of_date ? run.brief_json.as_of_date : run.status) +
+          " · " +
+          run.run_id.slice(0, 8) +
+          (run.is_latest_verified ? " · latest verified" : "");
+        var opt = el("option", { value: run.run_id, text: label });
+        if (shown && run.run_id === shown) opt.selected = true;
+        select.appendChild(opt);
+      });
+    if (state.brief) renderMeta(state.brief, state.schedule);
   }
 
   async function loadPicker(selectedId) {
@@ -825,20 +869,28 @@
     opts = opts || {};
     if (!state.workflowId || !runId) return;
     var workflowId = state.workflowId;
+    // Only the newest user selection may update the screen; a slower earlier response is dropped.
+    var seq = ++state.selectSeq;
+    state.selecting = true;
     try {
       var brief = await fetchRun(workflowId, runId);
-      if (workflowId !== state.workflowId) return;
+      if (workflowId !== state.workflowId || seq !== state.selectSeq) return;
       clearAskPanel();
       var pinned = runId !== state.latestVerifiedId;
       state.viewRunId = pinned ? runId : null;
       renderWorkspace(brief, { schedule: state.schedule });
       await loadRunHistory(brief.run_id);
+      if (workflowId !== state.workflowId || seq !== state.selectSeq) return;
       if (!opts.noUrl) syncUrl(workflowId, state.viewRunId, "push");
       if (!pinned) hideNewBriefNotice();
+      else showNewBriefNotice(state.latestAsOf);
     } catch (err) {
+      if (seq !== state.selectSeq) return;
       showAlert("That brief could not be loaded: " + err.message, "danger");
       var select = $("shift-run-select");
       if (select && state.brief) select.value = state.brief.run_id;
+    } finally {
+      if (seq === state.selectSeq) state.selecting = false;
     }
   }
 
@@ -846,9 +898,12 @@
     opts = opts || {};
     state.quietOpen = !!opts.quiet;
     if (!opts.quiet || state.workflowId !== workflowId) clearAskPanel();
+    var seq = ++state.selectSeq;
+    state.selecting = true;
     setBusy(true, "Opening brief…", workflowId);
     try {
       var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
+      if (seq !== state.selectSeq) return; // superseded by a newer selection
       var wf = resume.workflow;
       if (state.enableFor !== wf.workflow_id) {
         state.enableManual = false;
@@ -857,10 +912,20 @@
         if (eh) eh.textContent = "";
       }
       state.goalText = wf.goal || "";
+      if (state.workflowId !== wf.workflow_id) {
+        // Another workflow's diagnostics must never linger; its own are restored from the ledger below.
+        var keep = state.diag && state.diag.Instruction;
+        state.diag = keep && opts.quiet ? { Instruction: keep } : {};
+        paintDiagnostics();
+      }
       state.workflowId = wf.workflow_id;
-      state.latestVerifiedId = wf.last_verified_run_id || null;
+      state.latestVerifiedId =
+        (resume.brief && resume.brief.latest_verified_run_id) || wf.last_verified_run_id || null;
+      state.usesSample = !!wf.uses_sample_data;
+      state.latestAttempt = resume.latest_run ? { id: resume.latest_run.run_id, status: resume.latest_run.status } : null;
       state.viewRunId = null;
       await loadPicker(wf.workflow_id);
+      if (seq !== state.selectSeq) return;
       $("shift-goal").value = wf.goal || $("shift-goal").value;
       await refreshDatasets(wf.sales_path, wf.inventory_path);
       state.schedule = resume.schedule || null;
@@ -882,8 +947,10 @@
         if (opts.runId && opts.runId !== brief.run_id) {
           try {
             brief = await fetchRun(wf.workflow_id, opts.runId);
+            if (seq !== state.selectSeq) return;
             state.viewRunId = opts.runId;
           } catch (err) {
+            if (seq !== state.selectSeq) return;
             pinnedNote =
               "The linked brief (run " + shortId(opts.runId) + ") could not be loaded: " + err.message +
               " Showing the latest verified brief instead.";
@@ -935,10 +1002,12 @@
       } else if (!opts.quiet && !renderedBrief) {
         showAlert("Opened workflow. No verified brief exists yet; finish the steps to publish your first one.", "info");
       }
+      loadUsage();
       if (renderedBrief) startLive();
       else stopLive();
     } finally {
       state.quietOpen = false;
+      if (seq === state.selectSeq) state.selecting = false;
       setBusy(false);
     }
   }
@@ -957,14 +1026,14 @@
   }
 
   async function pollLive() {
-    if (state.liveBusy || !state.workflowId || document.hidden || state.busy || state.asking) return;
+    if (state.liveBusy || !state.workflowId || document.hidden || state.busy || state.asking || state.selecting) return;
     var view = $("shift-view-workspace");
     if (!view || !view.classList.contains("is-active")) return;
     var workflowId = state.workflowId;
     state.liveBusy = true;
     try {
       var live = await api("/api/shift/workflows/" + workflowId + "/live");
-      if (workflowId !== state.workflowId || state.busy || state.asking) return;
+      if (workflowId !== state.workflowId || state.busy || state.asking || state.selecting) return;
       await applyLive(live);
     } catch (err) {
       // transient network or auth errors: try again on the next tick
@@ -974,7 +1043,15 @@
   }
 
   async function applyLive(live) {
-    var sig = JSON.stringify([live.schedule, live.delivery, live.blocked_attempt, live.watches, live.notifications]);
+    var attemptChanged =
+      live.latest_run_id &&
+      (!state.latestAttempt || state.latestAttempt.id !== live.latest_run_id || state.latestAttempt.status !== live.latest_run_status);
+    if (attemptChanged) state.latestAttempt = { id: live.latest_run_id, status: live.latest_run_status };
+    if (!!live.uses_sample_data !== !!state.usesSample) {
+      state.usesSample = !!live.uses_sample_data;
+      if (state.brief) renderMeta(state.brief, live.schedule || null);
+    }
+    var sig = JSON.stringify([live.schedule, live.delivery, live.blocked_attempt, live.watches, live.notifications, live.latest_run_status]);
     if (sig !== state.liveSig) {
       state.liveSig = sig;
       state.notifications = live.notifications || [];
@@ -992,6 +1069,7 @@
     state.latestVerifiedId = latest;
     state.latestAsOf = live.verified_as_of_date || state.latestAsOf;
     updateSampleButton();
+    loadUsage(); // a scheduled run just finished: show its measured (zero-model) accounting
     // The workflow picker shows the newest verified date, so refresh it on every publication.
     loadPicker(state.workflowId).catch(function () {});
     if (state.brief) renderBlocker(live.blocked_attempt, state.brief);
@@ -1004,15 +1082,28 @@
     await refreshLatestBrief();
   }
 
-  async function refreshLatestBrief() {
+  async function refreshLatestBrief(userInitiated) {
     var workflowId = state.workflowId;
+    // A poll must never override a selection the user made (or is making); an explicit click may.
+    var seq = userInitiated ? ++state.selectSeq : state.selectSeq;
+    if (userInitiated) state.selecting = true;
+    try {
+      await refreshLatestBriefInner(workflowId, seq, userInitiated);
+    } finally {
+      if (userInitiated && seq === state.selectSeq) state.selecting = false;
+    }
+  }
+
+  async function refreshLatestBriefInner(workflowId, seq, userInitiated) {
     var resume = await api("/api/shift/workflows/" + workflowId + "/resume");
     if (workflowId !== state.workflowId || !resume.brief) return;
+    if (seq !== state.selectSeq || (!userInitiated && (state.selecting || state.viewRunId))) return;
     var brief = resume.brief;
     brief.evidence = resume.evidence || brief.evidence || {};
     if ((!brief.timeline || !brief.timeline.length) && resume.timeline) brief.timeline = resume.timeline;
-    state.latestVerifiedId = resume.workflow.last_verified_run_id || state.latestVerifiedId;
+    state.latestVerifiedId = brief.latest_verified_run_id || resume.workflow.last_verified_run_id || state.latestVerifiedId;
     state.latestAsOf = brief.as_of_date || state.latestAsOf;
+    state.latestAttempt = resume.latest_run ? { id: resume.latest_run.run_id, status: resume.latest_run.status } : state.latestAttempt;
     state.viewRunId = null;
     state.schedule = resume.schedule || null;
     state.watches = resume.watches || [];
@@ -1117,6 +1208,13 @@
   function updateSchedulePreview(source) {
     var box = $("shift-interpret-preview");
     if (!box) return;
+    if (state.unsupportedMessage) {
+      // Nothing runnable was understood: explain, and never show a default time as a plan.
+      box.textContent = state.unsupportedMessage;
+      var rs = $("shift-schedule-reset");
+      if (rs) rs.classList.add("d-none");
+      return;
+    }
     var sch = effectiveSchedule();
     var origin = state.scheduleManual
       ? "set by you"
@@ -1167,9 +1265,18 @@
       if ($("shift-schedule-minute") && s.minute != null) $("shift-schedule-minute").value = s.minute;
     }
     state.interpretedSource = s.time_source || null;
+    var unsupported = result.supported === false || result.executable === false;
+    state.unsupportedMessage = unsupported
+      ? (result.clarification || result.summary || "Shift cannot run this instruction.") + " Nothing will be scheduled for it."
+      : null;
+    var activate = $("shift-activate");
+    if (activate) {
+      activate.disabled = !!unsupported;
+      activate.title = unsupported ? "This instruction is not something Shift can run yet" : "";
+    }
     updateSchedulePreview(state.interpretedSource);
     var box = $("shift-interpret-preview");
-    if (box && result.clarification) box.textContent = result.clarification;
+    if (box && result.clarification && !unsupported) box.textContent = result.clarification;
     renderDiagnostics("Instruction", result);
     return result;
   }
@@ -1183,7 +1290,11 @@
     }
     setBusy(true, "Activating…", "Inspect → Map → Quality → Calculate → Verify → Publish");
     try {
-      await reviewInstruction();
+      var reviewed = await reviewInstruction();
+      if (reviewed && (reviewed.supported === false || reviewed.executable === false)) {
+        showAlert(state.unsupportedMessage || "Shift cannot run this instruction.", "warning");
+        return;
+      }
       var sch = effectiveSchedule();
       var result = await api("/api/shift/agent/activate", {
         method: "POST",
@@ -1277,36 +1388,115 @@
   }
 
   // Technical diagnostics live under "Run activity", never in the answer text.
-  function renderDiagnostics(label, result) {
-    var box = $("shift-interpreter-meta");
-    if (!box || !result) return;
-    var m = result.interpreter_meta || {};
-    state.diag = state.diag || {};
+  var SOURCE_LABELS = {
+    provider: "Live model response",
+    cached: "Cached model response",
+    rules: "Rules fallback",
+    failed: "Provider failure",
+    approval: "Explicit approval",
+    scheduled: "Scheduled run (no model)",
+  };
+
+  function sourceLabel(m) {
+    if (!m) return "";
+    if (m.execution_label) return m.execution_label;
+    if (m.label) return m.label; // a persisted usage event already carries its label
+    if (m.cache_hit) return SOURCE_LABELS.cached;
+    if (m.used_model) return SOURCE_LABELS.provider;
+    return SOURCE_LABELS.rules;
+  }
+
+  function fmtCost(usd, known) {
+    if (known === false || usd == null) return "cost unknown";
+    var n = Number(usd);
+    if (!isFinite(n)) return "cost unknown";
+    return "$" + (n === 0 ? "0.000000" : n < 0.000001 ? n.toExponential(2) : n.toFixed(6));
+  }
+
+  function describeEvent(label, e) {
+    // e is either an interpreter_meta object or a persisted usage event; both share these names.
+    var live = e.execution_source ? e.execution_source === "provider" : !!e.used_model && !e.cache_hit && !e.cached_response;
+    var hasTokens = e.total_tokens != null || e.prompt_tokens != null;
+    var cached = !!e.cache_hit || e.execution_source === "cached";
     var parts = [
-      "Interpreter: " + (m.used_model ? "model" : "rules"),
-      m.provider ? "provider " + m.provider : null,
-      m.model ? "model " + m.model : null,
-      m.selected_tool ? "tool " + m.selected_tool : null,
-      m.result ? "result " + m.result : null,
-      m.latency_ms != null ? "latency " + m.latency_ms + " ms" : null,
-      m.reasoning_effort ? "reasoning " + m.reasoning_effort : null,
-      m.total_tokens != null ? "tokens " + m.total_tokens : null,
-      m.cost_usd != null ? "cost $" + Number(m.cost_usd).toFixed(6) : null,
-      m.fallback_reason ? "fallback: " + m.fallback_reason : null,
-      m.authorization_attempt_blocked ? "model approval attempt ignored" : null,
+      sourceLabel(e) || (e.label || ""),
+      e.provider ? "provider " + e.provider : null,
+      e.model ? "model " + e.model : null,
+      e.reasoning_effort ? "reasoning " + e.reasoning_effort : null,
+      e.selected_tool ? "tool " + e.selected_tool : null,
+      e.latency_ms != null && !cached ? "latency " + e.latency_ms + " ms" : null,
+      hasTokens
+        ? "tokens in " + (e.prompt_tokens == null ? "?" : e.prompt_tokens) +
+          " / out " + (e.completion_tokens == null ? "?" : e.completion_tokens) +
+          " / total " + (e.total_tokens == null ? "?" : e.total_tokens)
+        : null,
+      live || hasTokens || e.cost_known === false ? fmtCost(e.cost_usd, e.cost_known) : null,
+      "cache hit: " + (cached ? "yes" : "no"),
+      e.fallback_reason ? "fallback reason: " + e.fallback_reason : null,
+      e.authorization_attempt_blocked ? "model approval attempt ignored" : null,
     ].filter(Boolean);
-    state.diag[label] = label + " · " + parts.join(" · ");
-    if (result.llm_usage && result.llm_usage.total) {
-      var t = result.llm_usage.total;
-      state.diag["Workflow usage"] =
-        "Workflow usage · " + t.model_used + " model answers · " + t.fallbacks + " rules answers · " +
-        t.total_tokens + " tokens · " + t.latency_ms + " ms model time · $" + Number(t.cost_usd).toFixed(6) +
-        (result.llm_usage.cost_is_complete ? "" : " (some costs unknown)") + " · scheduled runs: 0 model calls";
-    }
+    return (label ? label + " · " : "") + parts.join(" · ");
+  }
+
+  function describeUsage(u) {
+    if (!u || !u.total) return null;
+    var t = u.total;
+    var sp = u.scheduled_processing || {};
+    var scheduled = sp.measured
+      ? "scheduled runs: " + (sp.runs_recorded || 0) + " measured, " + (sp.model_calls || 0) + " model calls" +
+        (sp.blocked_attempts ? " (" + sp.blocked_attempts + " blocked attempts)" : "")
+      : "scheduled runs: not measured yet";
+    return (
+      "Workflow usage · " + t.provider_requests + " provider requests · " + t.model_used + " live answers · " +
+      t.cache_hits + " cached · " + t.rules_answers + " rules · " +
+      (t.provider_failures ? t.provider_failures + " failed · " : "") +
+      "tokens in " + t.prompt_tokens + " / out " + t.completion_tokens + " / total " + t.total_tokens + " · " +
+      fmtCost(t.cost_usd, true) + (u.cost_is_complete ? "" : " + some unknown cost") + " · " + scheduled
+    );
+  }
+
+  function paintDiagnostics() {
+    var box = $("shift-interpreter-meta");
+    if (!box) return;
     clearChildren(box);
-    Object.keys(state.diag).forEach(function (k) {
-      box.appendChild(el("div", { text: state.diag[k] }));
+    var d = state.diag || {};
+    ["Instruction", "Ask Shift"].forEach(function (k) {
+      if (d[k]) box.appendChild(el("div", { text: d[k] }));
     });
+    if (d.usage) box.appendChild(el("div", { className: "mt-1", text: d.usage }));
+    if (d.recent && d.recent.length) {
+      var det = el("details", { className: "mt-1" });
+      det.appendChild(el("summary", { text: "Recent model activity (" + d.recent.length + ")" }));
+      d.recent.forEach(function (e) {
+        det.appendChild(el("div", { text: (e.at ? e.at.replace("T", " ").slice(0, 19) + " · " : "") + describeEvent(e.task, e) }));
+      });
+      box.appendChild(det);
+    }
+  }
+
+  function renderDiagnostics(label, result) {
+    if (!result) return;
+    state.diag = state.diag || {};
+    var m = result.interpreter_meta || {};
+    state.diag[label] = describeEvent(label, m);
+    if (result.llm_usage && result.llm_usage.total) state.diag.usage = describeUsage(result.llm_usage);
+    paintDiagnostics();
+  }
+
+  // Restores persisted accounting after a reload, a reopen or a restart.
+  async function loadUsage() {
+    var wid = state.workflowId;
+    if (!wid) return;
+    try {
+      var u = await api("/api/shift/workflows/" + wid + "/llm-usage");
+      if (state.workflowId !== wid) return;
+      state.diag = state.diag || {};
+      state.diag.usage = describeUsage(u);
+      state.diag.recent = u.recent || [];
+      paintDiagnostics();
+    } catch (err) {
+      /* accounting display is best effort */
+    }
   }
 
   function toolStatusLabel(status) {
@@ -1318,6 +1508,47 @@
     calls.forEach(function (c) {
       box.appendChild(el("div", { text: c.tool + " · " + toolStatusLabel(c.status) }));
     });
+  }
+
+  // The answer, where it came from, and which brief it was computed from.
+  function renderAskAnswer(result) {
+    var ans = $("shift-ask-answer");
+    if (!ans) return;
+    clearChildren(ans);
+    ans.appendChild(document.createTextNode(result.answer || ""));
+    var m = result.interpreter_meta || {};
+    var source = m.execution_source || (m.used_model ? "provider" : "rules");
+    var notes = [];
+    if (result.answered_run_id && result.as_of_date) {
+      var line = "Answered from the " + result.as_of_date + " brief";
+      if (result.is_latest_verified === false) line += " (not the latest verified brief)";
+      var viewing = state.brief && state.brief.run_id;
+      if (viewing && result.answered_run_id !== viewing) line += ". You are now viewing a different brief";
+      notes.push(line);
+    }
+    var tag = null;
+    if (source === "rules" || source === "failed") tag = "Rules fallback";
+    else if (source === "cached") tag = "Cached model response";
+    if (notes.length || tag || result.brief_url) {
+      var foot = el("div", { className: "shift-meta mt-2" });
+      if (result.brief_url) {
+        foot.appendChild(el("a", { href: result.brief_url, text: "Open brief (" + (result.as_of_date || "verified") + ")" }));
+        foot.appendChild(document.createTextNode(notes.length || tag ? " · " : ""));
+      }
+      if (notes.length) foot.appendChild(document.createTextNode(notes.join(" · ") + (tag ? " · " : "")));
+      if (tag) {
+        foot.appendChild(
+          el("span", {
+            className: "shift-tag is-quiet",
+            title: tag === "Rules fallback"
+              ? "The language model was unavailable, so Shift answered with its deterministic rules."
+              : "Reused a recent model interpretation; no new model request was made.",
+            text: tag,
+          })
+        );
+      }
+      ans.appendChild(foot);
+    }
   }
 
   async function askShift(question) {
@@ -1343,24 +1574,14 @@
         body: JSON.stringify(payload),
       });
       if (token !== state.askToken) return;
-      var ans = $("shift-ask-answer");
-      if (ans) {
-        var body = result.answer || "";
-        if (result.brief_url) {
-          clearChildren(ans);
-          ans.appendChild(document.createTextNode(body + "\n\n"));
-          var link = el("a", { href: result.brief_url, text: "Open brief (" + (result.as_of_date || "verified") + ")" });
-          ans.appendChild(link);
-        } else {
-          ans.textContent = body;
-        }
-      }
+      renderAskAnswer(result);
       var tools = $("shift-ask-tools");
       if (tools) {
         clearChildren(tools);
         renderAskTools(tools, result.tool_calls || []);
       }
       renderDiagnostics("Ask Shift", result);
+      loadUsage(); // pick up the persisted event list for this workflow
       var prop = $("shift-ask-proposal");
       if (result.proposal && prop) {
         prop.classList.remove("d-none");
@@ -1534,7 +1755,7 @@
       if (!state.workflowId) return;
       state.viewRunId = null;
       hideNewBriefNotice();
-      refreshLatestBrief().catch(function (err) {
+      refreshLatestBrief(true).catch(function (err) {
         showAlert(err.message, "danger");
       });
     });
@@ -1691,10 +1912,11 @@
 
   refreshDatasets().catch(function () {});
   loadPicker().catch(function () {});
-  reviewInstruction().catch(function () {});
 
   var params = new URLSearchParams(window.location.search);
   var wfId = params.get("workflow_id");
+  // Opening a saved workflow must not trigger a fresh (possibly paid) interpretation of the default text.
+  if (!wfId) reviewInstruction().catch(function () {});
   if (wfId) {
     openWorkflow(wfId, { quiet: true, runId: params.get("run_id") || null }).catch(function (err) {
       showAlert(err.message, "danger");

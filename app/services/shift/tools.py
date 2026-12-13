@@ -34,6 +34,7 @@ from app.services.shift.mapping_proposer import (
     propose_sales_and_inventory_mappings,
     validate_confirmed_mapping,
 )
+from app.services.shift import runs as shift_runs
 from app.services.shift.artifacts import artifact_status
 from app.services.shift.planner import build_stockout_plan, interpret_goal
 from app.services.shift.quality_summary import summarize_quality
@@ -471,6 +472,16 @@ def _demo_source(fixture: str = "A") -> Tuple[Path, Path]:
     raise FileNotFoundError("Shift sample CSVs not found under static/demo/shift or tests/fixtures/shift")
 
 
+def uses_sample_data(workflow: ShiftWorkflow) -> bool:
+    """True while the workflow runs on the bundled demo datasets; false once real data replaces them
+    (new paths, or a delivered batch that did not come from the bundled samples)."""
+    names = [os.path.basename(workflow.sales_path or ""), os.path.basename(workflow.inventory_path or "")]
+    if not any(n.startswith("shift_sample_") for n in names):
+        return False
+    source = str(((workflow.rules or {}).get("delivery") or {}).get("source") or "")
+    return not source or source.startswith("sample_")
+
+
 def load_sample_datasets(user_id: int, fixture: str = "A") -> Dict[str, str]:
     sales_src, inv_src = _demo_source(fixture)
     dest_dir = ensure_user_upload_dir(user_id)
@@ -853,7 +864,7 @@ def _active_run(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
             ShiftRun.user_id == workflow.user_id,
             ShiftRun.status.in_(("pending", "running")),
         )
-        .order_by(ShiftRun.created_at.desc())
+        .order_by(*shift_runs.RUN_ORDER)
         .first()
     )
 
@@ -1057,7 +1068,11 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
         if not run.completed_at:
             run.completed_at = _utcnow()
         # Do not flip a later failure (stale) back to confirmed when re-reading an old brief.
-        if not already:
+        if not already and not shift_runs.may_advance_verified(db, workflow, run):
+            # A newer verified brief already holds the pointer: this older run keeps its own result
+            # (readable by deep link) but never rolls the workflow back.
+            pass
+        elif not already:
             # Persist the exact predecessor before advancing last_verified_run_id so
             # watch evaluation and Ask Shift comparisons do not depend on created_at order.
             previous_verified = workflow.last_verified_run_id
@@ -1115,8 +1130,9 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
     run: Optional[ShiftRun] = None
     if run_id:
         run = get_run_for_user(db, run_id, user_id)
-    elif workflow.last_verified_run_id:
-        run = get_run_for_user(db, workflow.last_verified_run_id, user_id)
+    else:
+        # No run named: the authoritative latest verified brief (never "the newest run").
+        run = shift_runs.latest_verified(db, workflow)
 
     explicit_run = bool(run_id)
     stale = workflow.status == "stale"
@@ -1188,8 +1204,16 @@ def get_brief(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Option
         "previous_verified_run_id"
     )
     is_first_brief = bool(display_run.status == "succeeded" and not prev_verified_id)
+    authoritative = shift_runs.latest_verified(db, workflow)
     return {
         "workflow_id": workflow.workflow_id,
+        # Which run this payload describes, which is the latest verified brief, and which is the latest
+        # execution attempt are three separate facts; clients must not infer one from another.
+        "selected_run_id": display_run.run_id,
+        "latest_verified_run_id": authoritative.run_id if authoritative else None,
+        "latest_run_id": latest.run_id if latest else None,
+        "latest_run_status": latest.status if latest else None,
+        "is_latest_verified": bool(authoritative and display_run.run_id == authoritative.run_id),
         "run_id": display_run.run_id,
         "job_id": display_run.job_id,
         "is_first_brief": is_first_brief,
@@ -1282,12 +1306,8 @@ def get_evidence(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Opt
 
 
 def latest_run_for_workflow(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
-    return (
-        db.query(ShiftRun)
-        .filter(ShiftRun.workflow_id == workflow.workflow_id, ShiftRun.user_id == workflow.user_id)
-        .order_by(ShiftRun.created_at.desc())
-        .first()
-    )
+    """The latest execution attempt (any status). Not the same thing as the latest verified brief."""
+    return shift_runs.latest_attempt(db, workflow)
 
 
 def ui_step_for_workflow(workflow: ShiftWorkflow, latest: Optional[ShiftRun] = None) -> str:
@@ -1322,8 +1342,18 @@ def resume_workflow(db: Session, user_id: int, workflow: ShiftWorkflow) -> Dict[
         db.refresh(workflow)
     brief = None
     evidence = None
-    if workflow.last_verified_run_id or (latest and latest.status in ("succeeded", "failed")):
-        brief = get_brief(db, user_id, workflow, run_id=(latest.run_id if latest else None))
+    verified = shift_runs.latest_verified(db, workflow)
+    if verified is not None:
+        # The workspace opens on the authoritative latest verified brief. The latest *attempt* only
+        # decides the status banner: a failed attempt marks it stale; a pending/running one never
+        # replaces it, and neither does the creation order of runs.
+        failed_attempt = latest if (latest and latest.status == "failed") else None
+        brief = get_brief(db, user_id, workflow, run_id=(failed_attempt.run_id if failed_attempt else None))
+        if brief.get("run_id") != verified.run_id:  # defensive: always land on the verified run
+            brief = get_brief(db, user_id, workflow, run_id=verified.run_id)
+        evidence = get_evidence(db, user_id, workflow, run_id=verified.run_id)
+    elif latest and latest.status in ("succeeded", "failed"):
+        brief = get_brief(db, user_id, workflow, run_id=latest.run_id)
         evidence = get_evidence(db, user_id, workflow, run_id=brief.get("run_id"))
     proposals = None
     quality = None

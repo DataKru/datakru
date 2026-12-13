@@ -139,6 +139,21 @@ def claim_due_workflows(db: Session, *, now: Optional[datetime] = None) -> List[
 
 
 def execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: Dict[str, Any]) -> Dict[str, Any]:
+    """Run one scheduled slot. Deterministic by construction: executed inside ``llm.no_model_calls`` so a
+    model can never be reached from here, and a ledger row records that this run made none."""
+    from app.services.shift import llm, usage as shift_usage
+
+    with llm.no_model_calls("scheduled_processing") as guard:
+        result = _execute_scheduled_workflow(db, workflow, schedule)
+    if (result or {}).get("status") != "skipped_duplicate":
+        try:
+            shift_usage.record_scheduled(db, workflow, guard, str((result or {}).get("status") or "unknown"))
+        except Exception:  # accounting must never affect publication
+            logger.exception("Shift scheduled-run usage record failed for %s", workflow.workflow_id)
+    return result
+
+
+def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: Dict[str, Any]) -> Dict[str, Any]:
     """Pick up inbox files if present, validate, run once for this slot, never double-publish."""
     user_id = workflow.user_id
     slot = schedule.get("claimed_slot_id") or _slot_id(schedule)

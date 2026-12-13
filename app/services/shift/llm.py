@@ -26,6 +26,9 @@ import os
 import re
 import threading
 import time
+import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.parse import urlparse
@@ -348,6 +351,8 @@ def base_meta(cfg: LLMConfig) -> Dict[str, Any]:
         "response_model": None,
         "response_id": None,
         "attempts": 0,
+        "retries": 0,
+        "cost_nanousd": None,
         "structured_mode": cfg.structured_mode,
     }
 
@@ -512,6 +517,7 @@ def reset_state() -> None:
     """Forget breaker state, spend counters and cached clients (tests, config reloads)."""
     with _SPEND_LOCK:
         _SPEND.update(day=None, usd=0.0, requests=0)
+    _SHARED.update(at=0.0, usd=0.0, day=None)
     with _BREAKER_LOCK:
         _BREAKER.clear()
     with _CLIENTS_LOCK:
@@ -591,6 +597,51 @@ def _record_spend(amount: float) -> None:
         _SPEND["requests"] += 1
 
 
+# Optional shared view of today's spend (the persistent usage ledger), so the cap also holds across restarts
+# and replicas. The local counter still covers calls whose ledger row is not written yet; the larger wins.
+_SPEND_LOADER: Optional[Callable[[], Optional[float]]] = None
+_SHARED = {"at": 0.0, "usd": 0.0, "day": None}
+_SHARED_REFRESH_SECONDS = 20.0
+
+
+def set_spend_loader(loader: Optional[Callable[[], Optional[float]]]) -> None:
+    global _SPEND_LOADER
+    _SPEND_LOADER = loader
+    _SHARED.update(at=0.0, usd=0.0, day=None)
+
+
+def _shared_spend() -> float:
+    if _SPEND_LOADER is None or os.getenv("SHIFT_LLM_BUDGET_SHARED", "1").lower() in ("0", "false", "no"):
+        return 0.0
+    now = time.monotonic()
+    if _SHARED["day"] != _today() or now - _SHARED["at"] > _SHARED_REFRESH_SECONDS:
+        try:
+            value = _SPEND_LOADER()
+        except Exception:  # the guard must never depend on the database being reachable
+            value = None
+        _SHARED.update(at=now, day=_today(), usd=float(value) if value is not None else _SHARED["usd"])
+    return float(_SHARED["usd"])
+
+
+def current_spend_usd() -> float:
+    return max(spend_snapshot()["usd"], _shared_spend())
+
+
+# A scheduled / deterministic code path runs inside ``no_model_calls``: any attempt to reach a model is
+# refused here (and counted), which both enforces and *measures* "scheduled processing makes no model calls".
+_NO_MODEL: ContextVar[Optional[Dict[str, Any]]] = ContextVar("shift_no_model", default=None)
+
+
+@contextmanager
+def no_model_calls(scope: str):
+    guard = {"scope": scope, "blocked": 0}
+    token = _NO_MODEL.set(guard)
+    try:
+        yield guard
+    finally:
+        _NO_MODEL.reset(token)
+
+
 def _budget_block(cfg: LLMConfig, system: str, user: str) -> Optional[str]:
     """Refuse a call that could push today's spend past the configured cap (worst case: full output)."""
     if not cfg.daily_budget_usd:
@@ -599,7 +650,7 @@ def _budget_block(cfg: LLMConfig, system: str, user: str) -> Optional[str]:
         return "pricing_unknown"  # a budget cannot be enforced without a price, so no paid call is made
     worst_in = (len(system) + len(user)) / 3.0  # generous tokens estimate
     worst = (worst_in * cfg.price_input_per_m + cfg.max_output_tokens * cfg.price_output_per_m) / 1e6
-    if spend_snapshot()["usd"] + worst > cfg.daily_budget_usd:
+    if current_spend_usd() + worst > cfg.daily_budget_usd:
         return "budget_exhausted"
     return None
 
@@ -653,6 +704,13 @@ def call_json(
     """
     cfg = config or get_config()
     meta = base_meta(cfg)
+    meta["usage_event_id"] = uuid.uuid4().hex  # idempotency key for the usage ledger (one per call_json)
+
+    guard = _NO_MODEL.get()
+    if guard is not None:
+        guard["blocked"] += 1
+        meta["fallback_reason"] = "blocked_scheduled"
+        return LLMOutcome(False, None, meta)
 
     if not cfg.ready:
         meta["fallback_reason"] = {"disabled": "disabled", "no_api_key": "no_api_key"}.get(cfg.status, "invalid_config")
@@ -685,6 +743,7 @@ def call_json(
 
     started = time.monotonic()
     attempts = 0
+    transient_retries = 0
     retries_left = cfg.max_retries
     can_downgrade = mode != "prompt"
     raw: Optional[RawResponse] = None
@@ -720,10 +779,12 @@ def call_json(
                 continue
             if err.reason in ("timeout", "provider_unreachable", "provider_error") and retries_left > 0:
                 retries_left -= 1
+                transient_retries += 1
                 time.sleep(0.4)
                 continue
             break
     meta["attempts"] = attempts
+    meta["retries"] = transient_retries
     meta["latency_ms"] = int((time.monotonic() - started) * 1000)
     if downgraded:
         meta["structured_mode"] = "prompt"
@@ -749,7 +810,9 @@ def call_json(
     meta["response_model"] = raw.response_model
     meta["response_id"] = raw.response_id
     spent = cost_usd(cfg, raw.prompt_tokens, raw.completion_tokens, raw.cached_tokens)
-    meta["cost_usd"] = round(spent, 8) if spent is not None else None
+    # Full precision internally (an exact integer of 1e-9 USD for the ledger); round only for display.
+    meta["cost_usd"] = spent
+    meta["cost_nanousd"] = int(round(spent * 1e9)) if spent is not None else None
     _record_spend(spent or 0.0)
 
     parsed = extract_json_object(raw.content)

@@ -477,7 +477,7 @@ def _shift_output_entries(db: Session, user_id: int):
     runs = (
         db.query(ShiftRun)
         .filter(ShiftRun.user_id == user_id, ShiftRun.status == "succeeded")
-        .order_by(ShiftRun.created_at.desc())
+        .order_by(ShiftRun.id.desc())
         .limit(100)
         .all()
     )

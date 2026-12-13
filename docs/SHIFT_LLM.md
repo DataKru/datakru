@@ -40,12 +40,46 @@ reject any other base URL outright; use `openai_compatible` with its own `SHIFT_
 
 ## Usage, latency and cost per workflow
 
-Every model interaction (interpretation and Ask) records the provider-reported token counts (prompt, completion,
-reasoning, cached), end-to-end and provider latency, and the cost computed from those actual tokens into
-`ShiftWorkflow.rules["llm_usage"]`. `GET /api/shift/workflows/{id}/llm-usage` returns the totals and a per-task
-breakdown; the Run activity diagnostics show them too. Fallbacks and cache hits are counted but carry no tokens or cost.
-The preview call made before activation is attributed to the workflow that consumes it (once).
-The scheduler and worker never call a model: `scheduled_processing_model_calls` is always 0.
+Accounting lives in an append-only ledger, the table `shift_llm_usage` (created by startup `create_all`, or by
+`migrations/create_shift_tables.py`; purely additive). One row per interaction, written when the provider call
+happens, never recomputed:
+
+| `source` | meaning | cost |
+|---|---|---|
+| `provider` | a live provider response (tokens and cost from the provider's own usage figures) | exact |
+| `cached` | a recent interpretation reused (`origin_event_id` points at the paid row) | 0 |
+| `rules` | answered by the deterministic rules (model disabled, rejected output, budget) | 0 |
+| `failed` | a provider request that returned no usable answer | unknown for timeouts, 0 for 4xx rejections |
+| `approval` | the user's explicit watch approval (no model involved) | 0 |
+| `scheduled` | one scheduled execution, run inside `no_model_calls()`: a measured zero (plus blocked attempts) | 0 |
+
+* **Idempotent.** `event_id` is unique; recording the same call twice is a no-op, so a provider response is counted
+  once however often it is read, cached, previewed again or attached.
+* **Attribution.** A preview writes an unattributed row. Activation claims it (and the cached rows that reused it)
+  for the new workflow with a conditional `UPDATE ... WHERE workflow_id IS NULL`, so concurrent or repeated
+  activations cannot double-claim. An abandoned preview keeps its real cost at user level
+  (`GET /api/shift/llm-usage`). Cache expiry or a restart never removes a row.
+* **Precision.** Cost is stored as an exact integer in nano-USD (`cost_nanousd`); `NULL` means unknown and is shown
+  as "cost unknown", never as 0. Rounding happens only for display.
+* **Budget.** The daily guard uses the larger of the process counter and the ledger's spend for today, so previews
+  and restarts count. `SHIFT_LLM_BUDGET_SHARED=0` restricts it to the process counter (tests use this).
+* **Endpoints.** `GET /api/shift/workflows/{id}/llm-usage` (totals, per-task, measured `scheduled_processing`, the
+  recent events) and `GET /api/shift/llm-usage` (everything the user spent, attached or not). Workflows that predate
+  the ledger keep their old `rules["llm_usage"]` counters, which are merged into the totals.
+* **UI.** Run activity labels every answer "Live model response", "Cached model response", "Rules fallback",
+  "Provider failure", "Explicit approval" or "Scheduled run (no model)", with provider, model, reasoning effort,
+  tool, latency, tokens, cost and fallback reason. It is restored from the ledger after a reload.
+
+The scheduler and worker never call a model: `scheduled_processing.model_calls` is measured from the ledger and is 0.
+
+## Which brief is "latest"
+
+Runs are ordered by their auto-increment id (`app/services/shift/runs.py`); `created_at` has one-second resolution
+and run UUIDs carry no order. `ShiftWorkflow.last_verified_run_id` is the single authoritative latest verified
+brief; pending, running, blocked or failed runs never replace it, and a late-finishing older run cannot roll it
+back. The latest attempt is reported separately (`latest_run_id`, `latest_run_status`). Every brief, ask and
+evidence response names `selected_run_id`, `latest_verified_run_id` and `is_latest_verified`, and Ask Shift answers
+against the brief on screen, saying which one it used.
 
 ## Local development credentials
 

@@ -39,6 +39,7 @@ from app.schemas.shift import (
     WorkflowUpdatePaths,
 )
 from app.services.job_service import JobService
+from app.services.shift import runs as shift_runs
 from app.services.shift import tools as shift_tools
 from app.services.shift.agent import (
     activate_continuous_workflow,
@@ -104,6 +105,7 @@ def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
         last_job_id=enrichment["last_job_id"],
         open_url=enrichment["open_url"],
         ui_step=enrichment["ui_step"],
+        uses_sample_data=shift_tools.uses_sample_data(wf),
         created_at=wf.created_at,
         updated_at=wf.updated_at,
         last_verified_brief=last_brief,
@@ -150,7 +152,7 @@ async def agent_activate(
         check_job_create_allowed(db, user.id)
     except FairUseViolation as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
-    interpreted = await run_in_threadpool(interpret_instruction, body.instruction, user_id=user.id)
+    interpreted = await run_in_threadpool(lambda: interpret_instruction(body.instruction, user_id=user.id, task="interpret"))
     try:
         result = activate_continuous_workflow(
             db,
@@ -397,6 +399,10 @@ async def ask_workflow(
             route=route,
         )
     except ValueError as exc:
+        # The provider may already have been paid for this question. Make sure that cost is on the ledger
+        # (idempotent on the call's event id, so nothing is counted twice if ask_shift had recorded it).
+        if route is not None and route.meta:
+            shift_usage.record_event(db, user_id=user.id, workflow_id=wf.workflow_id, task="ask", meta=dict(route.meta))
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -411,7 +417,17 @@ async def get_llm_usage(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
-    return shift_usage.summarize((wf.rules or {}).get("llm_usage"))
+    return shift_usage.workflow_summary(db, wf, with_recent=True)
+
+
+@router.get("/llm-usage")
+async def get_user_llm_usage(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Everything this user's Shift spent on models, including previews that were never activated."""
+    user = _require_user(current_user)
+    return shift_usage.user_summary(db, user.id)
 
 
 @router.get("/workflows/{workflow_id}/watches")
@@ -592,6 +608,7 @@ async def live_status(
         "status": wf.status,
         "last_verified_run_id": wf.last_verified_run_id,
         "verified_as_of_date": verified_as_of,
+        "uses_sample_data": shift_tools.uses_sample_data(wf),
         "latest_run_id": latest.run_id if latest else None,
         "latest_run_status": latest.status if latest else None,
         "schedule": public_schedule(rules.get("schedule")),
@@ -842,11 +859,18 @@ async def list_runs(
     rows = (
         db.query(ShiftRun)
         .filter(ShiftRun.workflow_id == workflow_id, ShiftRun.user_id == user.id)
-        .order_by(ShiftRun.created_at.desc())
+        .order_by(*shift_runs.RUN_ORDER)
         .limit(50)
         .all()
     )
-    return [ShiftRunResponse.model_validate(r) for r in rows]
+    verified = shift_runs.latest_verified(db, wf)
+    out = []
+    for index, r in enumerate(rows):
+        item = ShiftRunResponse.model_validate(r)
+        item.is_latest_verified = bool(verified and r.run_id == verified.run_id)
+        item.is_latest_attempt = index == 0
+        out.append(item)
+    return out
 
 
 @router.get("/workflows/{workflow_id}/runs/{run_id}", response_model=ShiftRunResponse)
@@ -882,7 +906,7 @@ async def get_latest_job(
     run = (
         db.query(ShiftRun)
         .filter(ShiftRun.workflow_id == workflow_id, ShiftRun.user_id == user.id)
-        .order_by(ShiftRun.created_at.desc())
+        .order_by(*shift_runs.RUN_ORDER)
         .first()
     )
     if not run or not run.job_id:

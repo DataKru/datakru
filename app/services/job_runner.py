@@ -538,7 +538,9 @@ def _sync_shift_run_after_job(
         run.error_message = None
         run.verified_at = now
         run.completed_at = now
-        if workflow:
+        from app.services.shift import runs as shift_runs
+
+        if workflow and shift_runs.may_advance_verified(db, workflow, run):
             workflow.last_verified_run_id = run.run_id
             workflow.status = "confirmed"
             if summary.get("as_of_date"):

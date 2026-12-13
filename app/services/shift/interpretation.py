@@ -13,6 +13,7 @@ import os
 import re
 import threading
 import time
+import uuid
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
@@ -197,9 +198,7 @@ def cache_get(text: str, cfg: llm.LLMConfig, user_id: Optional[int]) -> Optional
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit and time.monotonic() - hit[0] < ttl:
-            value = dict(hit[1])
-            hit[1]["pending"] = False  # the first consumer carries the cost of the paid call; later ones are free
-            return value
+            return dict(hit[1])
         _CACHE.pop(key, None)
     return None
 
@@ -210,12 +209,48 @@ def cache_put(text: str, cfg: llm.LLMConfig, user_id: Optional[int], value: Dict
     with _CACHE_LOCK:
         if len(_CACHE) > 200:
             _CACHE.clear()
-        _CACHE[_cache_key(text, cfg, user_id)] = (time.monotonic(), {**value, "pending": True})
+        _CACHE[_cache_key(text, cfg, user_id)] = (time.monotonic(), dict(value))
 
 
 def clear_cache() -> None:
     with _CACHE_LOCK:
         _CACHE.clear()
+    with _INFLIGHT_GUARD:
+        _INFLIGHT.clear()
+
+
+# One paid call per distinct instruction at a time: identical concurrent requests wait for the first and
+# then read its cached answer instead of each paying for a response.
+_INFLIGHT: Dict[str, threading.Lock] = {}
+_INFLIGHT_GUARD = threading.Lock()
+
+
+def _inflight_lock(key: str) -> threading.Lock:
+    with _INFLIGHT_GUARD:
+        return _INFLIGHT.setdefault(key, threading.Lock())
+
+
+def _cached_result(cached: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """A cached model response: no provider request, no tokens, no cost of its own. It points at the paid
+    call it reuses (``usage_origin_event_id``); the ledger attributes that call exactly once."""
+    meta = dict(cached["meta"])
+    origin = meta.get("usage_event_id")
+    meta.update(
+        cache_hit=True,
+        usage_origin_event_id=origin,
+        usage_event_id=uuid.uuid4().hex,
+        attempts=0,
+        retries=0,
+        latency_ms=0,
+        prompt_tokens=None,
+        completion_tokens=None,
+        total_tokens=None,
+        reasoning_tokens=None,
+        cached_tokens=None,
+        cost_usd=0.0,
+        cost_nanousd=0,
+    )
+    return cached["clean"], meta
 
 
 def model_interpretation(
@@ -226,23 +261,19 @@ def model_interpretation(
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """Ask the model. Returns (validated_fields_or_None, diagnostics). Never raises."""
     cfg = config or llm.get_config()
-    cached = cache_get(text, cfg, user_id) if cfg.ready else None
+    if not cfg.ready:
+        return _call_model(text, cfg, user_id)
+    cached = cache_get(text, cfg, user_id)
     if cached:
-        meta = dict(cached["meta"])
-        meta["cache_hit"] = True
-        if not cached.get("pending"):
-            meta.update(
-                latency_ms=0,
-                attempts=0,
-                prompt_tokens=None,
-                completion_tokens=None,
-                total_tokens=None,
-                reasoning_tokens=None,
-                cached_tokens=None,
-                cost_usd=0.0,  # served from cache: nothing was sent or billed
-            )
-        return cached["clean"], meta
+        return _cached_result(cached)
+    with _inflight_lock(_cache_key(text, cfg, user_id)):
+        cached = cache_get(text, cfg, user_id)  # a concurrent identical request may have just finished
+        if cached:
+            return _cached_result(cached)
+        return _call_model(text, cfg, user_id)
 
+
+def _call_model(text: str, cfg: llm.LLMConfig, user_id: Optional[int]) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     outcome = llm.call_json("shift_interpret", SYSTEM_PROMPT, text.strip()[:1200], INTERPRET_SCHEMA, config=cfg)
     meta = outcome.meta
     meta["selected_tool"] = "interpret_instruction"

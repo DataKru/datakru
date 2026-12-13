@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.shift import ShiftRun, ShiftWorkflow
-from app.services.shift import ask_routing, usage as shift_usage
+from app.services.shift import ask_routing, runs as shift_runs, usage as shift_usage
 from app.services.shift import tools as shift_tools
 from app.services.shift.ask_routing import RoutedCall, RouteOutcome
 
@@ -44,7 +44,7 @@ def _runs_succeeded(db: Session, workflow: ShiftWorkflow) -> List[ShiftRun]:
             ShiftRun.user_id == workflow.user_id,
             ShiftRun.status == "succeeded",
         )
-        .order_by(ShiftRun.created_at.desc(), ShiftRun.id.desc())
+        .order_by(*shift_runs.RUN_ORDER)
         .all()
     )
 
@@ -67,11 +67,8 @@ def _verified_run_for_ask(
     run: Optional[ShiftRun] = None
     if run_id:
         run = shift_tools.get_run_for_user(db, run_id, user_id)
-    elif workflow.last_verified_run_id:
-        run = shift_tools.get_run_for_user(db, workflow.last_verified_run_id, user_id)
     else:
-        succeeded = _runs_succeeded(db, workflow)
-        run = succeeded[0] if succeeded else None
+        run = shift_runs.latest_verified(db, workflow)
     if (
         not run
         or run.workflow_id != workflow.workflow_id
@@ -141,7 +138,8 @@ def _annotate_answer(answer: str, *, as_of_date: Optional[str], workflow_id: str
     parts = [answer.rstrip()]
     if as_of_date:
         parts.append(f"Data date: {as_of_date}.")
-    parts.append(f"Brief: {_brief_link(workflow_id, run_id)}")
+    # The brief link is returned separately as ``brief_url`` and rendered as an "Open brief" button;
+    # the answer text itself stays free of internal URLs.
     return " ".join(parts)
 
 
@@ -517,6 +515,17 @@ def _parse_ts(value: Any) -> Optional[datetime]:
         return None
 
 
+_STRICT_WORDING = re.compile(
+    r"\b(strictly|above|over|more than|greater than|higher than|exceeds?|exceeding|beyond|longer than)\b", re.I
+)
+
+
+def asks_for_strictly_more(question: Optional[str]) -> bool:
+    """True when the wording means 'more than N' rather than 'at least N'."""
+    text = str(question or "")
+    return bool(_STRICT_WORDING.search(text)) and not re.search(r"\bat least\b|\bor (more|above)\b|>=|≥", text, re.I)
+
+
 def create_cover_watch(
     db: Session,
     workflow: ShiftWorkflow,
@@ -524,6 +533,7 @@ def create_cover_watch(
     user_id: int,
     product_id: str,
     threshold_days: float = 7,
+    strict_requested: bool = False,
 ) -> Dict[str, Any]:
     """Registered tool: PROPOSE a cover watch. It never saves one.
 
@@ -533,6 +543,15 @@ def create_cover_watch(
     product_id = str(product_id).strip()
     threshold = _valid_threshold(threshold_days)
     summary = f"Notify when {product_id} reaches {threshold:g}+ days of cover."
+    comparison_note = None
+    if strict_requested:
+        # Shift's watch fires at "at least N days" (>=). "Strictly above N" is not a supported condition, so the
+        # difference is stated up front and nothing is saved until the user confirms the supported condition.
+        comparison_note = (
+            f"You asked for \"above {threshold:g} days\". Shift watches for at least {threshold:g} days of cover "
+            f"(\u2265 {threshold:g}), so it also notifies at exactly {threshold:g}.0 days. It cannot test strictly more than "
+            f"{threshold:g}."
+        )
     with _watch_lock(workflow.workflow_id):
         db.refresh(workflow)
         rules = dict(workflow.rules or {})
@@ -587,14 +606,20 @@ def create_cover_watch(
     return {
         "tool": "create_cover_watch",
         "status": "needs_approval",
-        "answer": f"Proposed watch: {summary} Approve to save it. Shift will evaluate after each new verified brief.",
+        "answer": (
+            f"Proposed watch: {summary} "
+            + (f"{comparison_note} Approve only if \u2265 {threshold:g} days is what you want. " if comparison_note else "Approve to save it. ")
+            + "Shift will evaluate after each new verified brief."
+        ),
         "proposal": {
             "proposal_id": proposal["proposal_id"],
             "action": "create_cover_watch",
             "product_id": product_id,
             "condition": "days_remaining_gte",
             "threshold_days": threshold,
-            "summary": summary,
+            "comparison": "at_least",
+            "requested_comparison": "strictly_above" if strict_requested else "at_least",
+            "summary": (summary + " " + comparison_note) if comparison_note else summary,
         },
     }
 
@@ -1072,7 +1097,11 @@ def _unsupported_result() -> Dict[str, Any]:
     }
 
 
-def _stale_note(workflow: ShiftWorkflow, result: Dict[str, Any]) -> str:
+def _stale_note(workflow: ShiftWorkflow, result: Dict[str, Any], latest_verified_id: Optional[str] = None) -> str:
+    ev = result.get("evidence") or {}
+    answered = ev.get("run_id") or ev.get("current_run_id")
+    if answered and latest_verified_id and answered != latest_verified_id:
+        return ""  # an explicitly chosen earlier brief: the "last verified" wording would be wrong
     if workflow.status == "stale" and result.get("as_of_date"):
         return (
             f" Note: the latest data refresh did not complete, so this uses the last verified brief "
@@ -1181,6 +1210,7 @@ def ask_shift(
                     user_id=user_id,
                     product_id=args["product_id"],
                     threshold_days=float(args.get("threshold_days") or 7),
+                    strict_requested=asks_for_strictly_more(question),
                 )
             elif tool == "list_watches":
                 result = list_watches(workflow)
@@ -1209,9 +1239,9 @@ def ask_shift(
                     "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "at_risk": at_risk},
                 }
 
-    note = _stale_note(workflow, result)
+    note = _stale_note(workflow, result, getattr(shift_runs.latest_verified(db, workflow), "run_id", None))
     if note and result.get("answer"):
-        result["answer"] = result["answer"].replace(" Brief: ", note + " Brief: ", 1) if " Brief: " in result["answer"] else result["answer"] + note
+        result["answer"] = result["answer"] + note
 
     meta["selected_tool"] = result.get("tool") or tool
     meta["result"] = result.get("status") or "ok"
@@ -1230,7 +1260,9 @@ def ask_shift(
         }
     ]
     if approve_watch:
-        llm_usage = shift_usage.summarize((workflow.rules or {}).get("llm_usage"))
+        # An approval is the user's own request: recorded as such, with no model involved.
+        shift_usage.record_event(db, user_id=user_id, workflow_id=workflow.workflow_id, task="approval", meta=meta)
+        llm_usage = shift_usage.workflow_summary(db, workflow)
     else:
         llm_usage = shift_usage.record(db, workflow, "ask", meta)
     rules = dict(workflow.rules or {})
@@ -1250,8 +1282,14 @@ def ask_shift(
     db.commit()
 
     watches_view = list_watches(workflow)
+    answered_run_id = (result.get("evidence") or {}).get("run_id") or (result.get("evidence") or {}).get("current_run_id")
+    authoritative = shift_runs.latest_verified(db, workflow)
     return {
         "workflow_id": workflow.workflow_id,
+        # Which brief the answer was computed from, and whether that is the latest verified one.
+        "answered_run_id": answered_run_id,
+        "latest_verified_run_id": authoritative.run_id if authoritative else None,
+        "is_latest_verified": bool(answered_run_id and authoritative and answered_run_id == authoritative.run_id),
         "question": question,
         "answer": result.get("answer"),
         "status": result.get("status"),

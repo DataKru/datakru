@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.mysql import JSON as MySQLJSON
 from sqlalchemy.dialects.sqlite import JSON as SQLiteJSON
 from sqlalchemy.orm import relationship
@@ -53,6 +53,52 @@ class ShiftWorkflow(Base):
         foreign_keys="ShiftRun.workflow_id",
         primaryjoin="ShiftWorkflow.workflow_id==ShiftRun.workflow_id",
     )
+
+
+class ShiftLLMUsage(Base):
+    """Append-only ledger: one row per model interaction, written when the provider call happens.
+
+    ``event_id`` is the idempotency key, so recording the same call twice can never double count it.
+    ``workflow_id`` is NULL until a preview is activated (an abandoned preview keeps its real cost at user
+    level). ``cost_nanousd`` is an exact integer (1e-9 USD); NULL means the price or usage was unknown.
+    No foreign keys: the ledger must survive workflow or user cleanup and never block an answer.
+    """
+
+    __tablename__ = "shift_llm_usage"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(String(64), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, nullable=False, index=True)
+    workflow_id = Column(String(36), nullable=True, index=True)
+    task = Column(String(24), nullable=False)  # preview | interpret | ask | approval | scheduled
+    source = Column(String(16), nullable=False)  # provider | cached | rules | failed | approval | scheduled
+    used_model = Column(Integer, nullable=False, default=0)
+    origin_event_id = Column(String(36), nullable=True)  # the paid call a cached response reuses
+    instruction_hash = Column(String(64), nullable=True)
+
+    provider = Column(String(32), nullable=True)
+    model = Column(String(96), nullable=True)
+    reasoning_effort = Column(String(16), nullable=True)
+    response_id = Column(String(128), nullable=True)
+    response_model = Column(String(96), nullable=True)
+    selected_tool = Column(String(64), nullable=True)
+    fallback_reason = Column(String(64), nullable=True)
+
+    # Scheduled executions are rolled up: one row per workflow per day (event_id ``scheduled:<wf>:<date>``) whose
+    # ``occurrences`` counts the executions, so an every-20-seconds demo schedule cannot flood the ledger.
+    occurrences = Column(Integer, nullable=False, default=1, server_default="1")
+    blocked_attempts = Column(Integer, nullable=False, default=0, server_default="0")  # model calls the guard refused
+    attempts = Column(Integer, nullable=False, default=0)  # provider requests sent (retries included)
+    retries = Column(Integer, nullable=False, default=0)
+    prompt_tokens = Column(Integer, nullable=True)
+    completion_tokens = Column(Integer, nullable=True)
+    reasoning_tokens = Column(Integer, nullable=True)
+    cached_tokens = Column(Integer, nullable=True)
+    total_tokens = Column(Integer, nullable=True)
+    latency_ms = Column(Integer, nullable=True)
+    cost_nanousd = Column(BigInteger, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
 
 class ShiftRun(Base):

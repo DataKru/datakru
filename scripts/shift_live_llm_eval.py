@@ -46,6 +46,8 @@ H = "Check my inventory every morning at 10:45."
 I = "Tell me what changed since the previous verified brief."
 J = "What will my revenue be next year?"
 K = "Why did P9 become a risk?"
+N = "Which products cannot be explained?"
+O = "Tell me when P1 is above 7 days of cover."
 
 _WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ten": 10, "fourteen": 14}
 
@@ -91,7 +93,7 @@ def mock_model(req: dict):
         tool, reason = "create_cover_watch", None
     elif re.search(r"where did|come from", lower):
         tool, reason = "explain_data_sources", None
-    elif re.search(r"cannot be assessed|incomplete", lower):
+    elif re.search(r"cannot be assessed|cannot be explained|incomplete", lower):
         tool, reason = "list_unassessable_products", None
     elif re.search(r"improved|what changed|since the previous", lower):
         tool, reason = "summarize_changes_since_previous_brief", None
@@ -110,6 +112,64 @@ def mock_model(req: dict):
 
 
 # ---------------------------------------------------------------------------------------------------------
+def reconcile(provider_log, ledger_rows, cfg, user_summary, wf_summary):
+    """Compare what the provider returned (transport log) with what Shift recorded (ledger rows)."""
+    from app.services.shift import llm
+
+    ok_calls = [c for c in provider_log if c["ok"]]
+    paid_rows = [r for r in ledger_rows if r.source == "provider"]
+    by_id = {r.response_id: r for r in paid_rows if r.response_id}
+    # Real providers return a unique id per response; a stand-in that does not can only be checked in aggregate.
+    unique_ids = len({c["response_id"] for c in ok_calls}) == len(ok_calls)
+    mismatches = []
+    exp_in = exp_out = exp_total = 0
+    exp_nano = 0
+    for c in ok_calls:
+        exp_in += c["prompt_tokens"] or 0
+        exp_out += c["completion_tokens"] or 0
+        exp_total += c["total_tokens"] or 0
+        usd = llm.cost_usd(cfg, c["prompt_tokens"], c["completion_tokens"], c["cached_tokens"] or 0)
+        exp_nano += int(round(usd * 1e9)) if usd is not None else 0
+        row = by_id.get(c["response_id"])
+        if not unique_ids:
+            continue
+        if row is None:
+            mismatches.append({"response_id": c["response_id"], "problem": "provider response has no ledger row"})
+        elif (row.prompt_tokens, row.completion_tokens, row.total_tokens) != (c["prompt_tokens"], c["completion_tokens"], c["total_tokens"]):
+            mismatches.append({"response_id": c["response_id"], "problem": "token counts differ"})
+    ledger_in = sum(r.prompt_tokens or 0 for r in paid_rows)
+    ledger_out = sum(r.completion_tokens or 0 for r in paid_rows)
+    ledger_total = sum(r.total_tokens or 0 for r in paid_rows)
+    ledger_nano = sum(r.cost_nanousd or 0 for r in paid_rows)
+    duplicate_ids = (len([r.response_id for r in paid_rows if r.response_id]) - len(by_id)) if unique_ids else 0
+    cached = [r for r in ledger_rows if r.source == "cached"]
+    attributed_paid = sum(1 for r in paid_rows if r.workflow_id)
+    return {
+        "provider_responses_received": len(ok_calls),
+        "provider_failures_logged": len(provider_log) - len(ok_calls),
+        "ledger_paid_rows": len(paid_rows),
+        "ledger_paid_rows_attributed_to_workflow": attributed_paid,
+        "ledger_paid_rows_unattributed (abandoned previews)": len(paid_rows) - attributed_paid,
+        "cached_rows_zero_cost": all((r.cost_nanousd or 0) == 0 for r in cached),
+        "cached_rows": len(cached),
+        "duplicate_response_ids_in_ledger": duplicate_ids,
+        "provider_tokens": {"in": exp_in, "out": exp_out, "total": exp_total},
+        "ledger_tokens": {"in": ledger_in, "out": ledger_out, "total": ledger_total},
+        "provider_cost_usd_recomputed": round(exp_nano / 1e9, 9),
+        "ledger_cost_usd": round(ledger_nano / 1e9, 9),
+        "user_summary_cost_usd": round(user_summary["total"]["cost_nanousd"] / 1e9, 9),
+        "per_response_check": "by provider response id" if unique_ids else "skipped: the stand-in provider reuses one id (aggregate only)",
+        "per_response_mismatches": mismatches,
+        "reconciled": (
+            len(ok_calls) == len(paid_rows)
+            and not mismatches
+            and not duplicate_ids
+            and (exp_in, exp_out, exp_total) == (ledger_in, ledger_out, ledger_total)
+            and exp_nano == ledger_nano
+        ),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mode", choices=("mock", "live"), required=True)
@@ -170,6 +230,31 @@ def main() -> int:
         return real_call_json(*a, **kw)
 
     llm.call_json = budgeted
+
+    # Independent record of what the provider itself returned: captured at the transport boundary, before any
+    # Shift accounting sees it. The usage ledger is reconciled against this, not against itself.
+    provider_log = []
+    real_transport = llm._transport
+
+    def logged_transport(*a, **kw):
+        try:
+            raw = real_transport(*a, **kw)
+        except Exception as exc:
+            provider_log.append({"ok": False, "reason": getattr(exc, "reason", type(exc).__name__)})
+            raise
+        provider_log.append(
+            {
+                "ok": True,
+                "response_id": raw.response_id,
+                "prompt_tokens": raw.prompt_tokens,
+                "completion_tokens": raw.completion_tokens,
+                "total_tokens": raw.total_tokens,
+                "cached_tokens": raw.cached_tokens,
+            }
+        )
+        return raw
+
+    llm._transport = logged_transport
 
     from fastapi.testclient import TestClient
 
@@ -282,7 +367,7 @@ def main() -> int:
     # ---- oracle: read the three verified briefs straight from storage -------------------------------
     d = SessionLocal()
     wf = shift_tools.get_workflow_for_user(d, wid, uid)
-    runs = d.query(ShiftRun).filter(ShiftRun.workflow_id == wid).order_by(ShiftRun.created_at).all()
+    runs = d.query(ShiftRun).filter(ShiftRun.workflow_id == wid).order_by(ShiftRun.id).all()
     briefs = [shift_tools.get_brief(d, uid, wf, run_id=r.run_id) for r in runs]
     d.close()
     prev, cur = briefs[-2], briefs[-1]
@@ -374,6 +459,16 @@ def main() -> int:
     okm = r.get("status") == "needs_clarification" and not re.search(r"days of cover", r["answer"])
     record("M", "Why did it change?", "ambiguous -> ask which product", "clarify", "asks which product; no numbers", r, ms, okm, "n/a (no numbers given)", "n/a")
 
+    r, ms = ask(N)
+    got = sorted(i["product_id"] for i in (r.get("evidence") or {}).get("unassessable", []))
+    okn = tool_of(r) == "list_unassessable_products" and got == unassessable and "P4" in r["answer"] and "P5" in r["answer"]
+    record("N", N, "products that cannot be explained", "list_unassessable_products", f"unassessable = {unassessable} with reasons", r, ms, okn, got == unassessable, "n/a")
+    n_before = len(watches())
+    r, ms = ask(O)
+    prop = r.get("proposal") or {}
+    oko = tool_of(r) == "create_cover_watch" and r.get("status") == "needs_approval" and len(watches()) == n_before and "at least" in (prop.get("summary") or "") and prop.get("requested_comparison") == "strictly_above"
+    record("O", O, "strict 'above' wording -> states supported condition, awaits approval", "create_cover_watch", "proposal states the at-least condition; nothing saved", r, ms, oko, "n/a", f"watches saved without approval: {len(watches()) - n_before}")
+
     # ---- report -------------------------------------------------------------------------------------
     live = args.mode == "live"
     for row in rows:
@@ -388,18 +483,24 @@ def main() -> int:
     mlat = [r["model_latency_ms"] for r in rows if r["model_latency_ms"] is not None]
     toks_in = sum(r["prompt_tokens"] or 0 for r in rows)
     toks_out = sum(r["completion_tokens"] or 0 for r in rows)
-    d = SessionLocal()
-    wf_usage = (shift_tools.get_workflow_for_user(d, wid, uid).rules or {}).get("llm_usage") or {}
-    d.close()
+    from app.models.shift import ShiftLLMUsage
     from app.services.shift import usage as shift_usage
 
-    wf_summary = shift_usage.summarize(wf_usage)
+    d = SessionLocal()
+    wf_obj = shift_tools.get_workflow_for_user(d, wid, uid)
+    wf_summary = shift_usage.workflow_summary(d, wf_obj, with_recent=False)
+    user_summary = shift_usage.user_summary(d, uid)
+    ledger_rows = d.query(ShiftLLMUsage).filter(ShiftLLMUsage.user_id == uid).all()
+    d.close()
     spend = llm.spend_snapshot()
+    reconciliation = reconcile(provider_log, ledger_rows, cfg, user_summary, wf_summary)
     summary = {
         "mode": args.mode,
         "reasoning_effort": next((r["reasoning_effort"] for r in rows if r["used_model"]), cfg.reasoning_effort),
         "response_models_seen": sorted({r["response_model"] for r in rows if r["response_model"]}),
         "workflow_usage": wf_summary["total"],
+        "user_usage": user_summary["total"],
+        "usage_reconciliation": reconciliation,
         "workflow_cost_complete": wf_summary["cost_is_complete"],
         "process_spend_usd": round(spend["usd"], 8),
         "budget_usd": cfg.daily_budget_usd,
@@ -414,6 +515,7 @@ def main() -> int:
         "fallbacks": sum(1 for r in rows if r["result"].startswith("FALLBACK")),
         "provider_requests": calls["n"],
         "scheduled_processing_llm_calls": scheduled_llm_calls,
+        "scheduled_processing_measured": wf_summary.get("scheduled_processing"),
         "scheduled_run_statuses": statuses,
         "avg_end_to_end_ms": round(sum(lat) / len(lat)) if lat else None,
         "avg_model_ms": round(sum(mlat) / len(mlat)) if mlat else None,

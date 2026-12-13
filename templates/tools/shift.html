@@ -76,6 +76,13 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
   }
   .shift-meta-row strong { color: var(--dk-fg, #111); font-weight: 600; }
   :root[data-theme="dark"] .shift-meta-row strong { color: inherit; }
+  .shift-tag {
+    display: inline-block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em;
+    padding: 0.05rem 0.4rem; border-radius: 999px; vertical-align: 0.05em;
+    border: 1px solid color-mix(in srgb, #b54708 55%, transparent);
+    background: color-mix(in srgb, #b54708 12%, transparent); color: inherit;
+  }
+  .shift-tag.is-quiet { border-color: var(--dk-ash-soft, #d1d5db); background: transparent; color: var(--dk-fg-muted, #6b7280); font-weight: 500; }
   .shift-change {
     font-size: 0.88rem; margin-bottom: 0.85rem;
     padding: 0.45rem 0.65rem; border-radius: 6px;

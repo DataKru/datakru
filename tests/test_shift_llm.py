@@ -27,6 +27,7 @@ _TEST_DB = REPO_ROOT / "tests" / "_shift_llm.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
 os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"  # tests never read the developer's .openaienv
+os.environ["SHIFT_LLM_BUDGET_SHARED"] = "0"  # unit tests use the per-process spend counter only
 os.environ["SHIFT_LLM_DISABLED"] = "1"  # off by default; tests that need a model patch the environment
 if _TEST_DB.exists():
     _TEST_DB.unlink()
@@ -409,7 +410,8 @@ class InterpretationTests(_Base):
         self.assertFalse(r["supported"])
         self.assertEqual(r["interpreter_meta"]["result"], "unsupported")
         self.assertIn("supports one outcome", r["summary"])
-        self.assertEqual(r["schedule"]["time_source"], "default")  # nothing scheduled for an unsupported request
+        self.assertEqual(r["schedule"]["time_source"], "none")  # nothing is scheduled for an unsupported request
+        self.assertFalse(r["executable"])
 
     def test_vague_request_asks_for_clarification(self):
         self.say(_interp(intent="needs_clarification", reason="too_vague"))
@@ -1059,7 +1061,15 @@ class AskShiftTests(_Base):
             # scheduled processing adds nothing: no tokens, no cost, no requests
             self.deliver_and_run(wid, "D")
             after = self.client.get(f"/api/shift/workflows/{wid}/llm-usage", cookies=self.cookies).json()
-            self.assertEqual(after["total"], usage["total"])
+            skip = ("scheduled_runs", "last_at")
+            self.assertEqual(
+                {k: v for k, v in after["total"].items() if k not in skip},
+                {k: v for k, v in usage["total"].items() if k not in skip},
+            )
+            # ...and is *measured*, not asserted: the run left a ledger record showing zero provider requests
+            self.assertEqual(after["total"]["scheduled_runs"], usage["total"]["scheduled_runs"] + 1)
+            self.assertEqual(after["scheduled_processing"]["model_calls"], 0)
+            self.assertEqual(after["scheduled_processing"]["blocked_attempts"], 0)
             self.assertEqual(len(provider.requests), 2)
         self.assertEqual(self.client.get("/api/shift/workflows/nope/llm-usage", cookies=self.cookies).status_code, 404)
 

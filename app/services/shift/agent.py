@@ -94,6 +94,7 @@ def interpret_instruction(
     *,
     user_id: Optional[int] = None,
     config: Optional[llm.LLMConfig] = None,
+    task: str = "preview",
 ) -> Dict[str, Any]:
     """
     Interpret a natural-language Shift instruction.
@@ -169,6 +170,9 @@ def interpret_instruction(
             plan = interpret_goal(text)
     if corrections:
         meta["corrections"] = corrections
+    # Account for the interaction now, when any provider request has just been made: an abandoned preview
+    # must still show its real cost, and activation later only has to attach this record to the workflow.
+    shift_usage.record_event(None, user_id=user_id, workflow_id=None, task=task, meta=meta, instruction=text)
 
     summary = (
         interpretation.describe_schedule(hour, minute, risk_days, lookback_days)
@@ -179,6 +183,9 @@ def interpret_instruction(
     return {
         "instruction": text,
         "supported": supported,
+        # Only a supported instruction produces a schedule that could run; the clients show the
+        # explanation for anything else and never present the default time as if it were planned.
+        "executable": bool(supported),
         "matched_outcome": plan.matched_outcome if supported else None,
         "summary": summary,
         "clarification": clarification,
@@ -192,7 +199,7 @@ def interpret_instruction(
             "watch_for_late_data": late,
             "proposed_local_time": f"{hour:02d}:{minute:02d}",
             "proposed_timezone": timezone_name,
-            "time_source": time_source,
+            "time_source": time_source if supported else "none",
         },
         "interpreter": "model" if used_model else "rules",
         "interpreter_meta": meta,
@@ -294,7 +301,7 @@ def activate_continuous_workflow(
     setup in a background thread while persisting timeline stages.
     """
     # The API layer interprets off the event loop and passes the result in; direct callers get it here.
-    interpreted = interpreted or interpret_instruction(instruction, user_id=user_id)
+    interpreted = interpreted or interpret_instruction(instruction, user_id=user_id, task="interpret")
     if not interpreted["supported"]:
         raise ValueError(
             interpreted.get("clarification")
@@ -336,7 +343,8 @@ def activate_continuous_workflow(
         lookback_days=lookback_days,
         risk_days=risk_days,
     )
-    shift_usage.record(db, wf, "interpret", interpreted.get("interpreter_meta"))
+    # The paid preview call (if any) and this interpretation become the workflow's; each can be claimed once.
+    shift_usage.attach_interpretation(db, user_id, wf.workflow_id, interpreted.get("interpreter_meta"), instruction)
     _append_tool_call(
         tool_calls,
         tool="create_workflow",

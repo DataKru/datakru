@@ -24,6 +24,7 @@ _TEST_DB = REPO_ROOT / "tests" / "_shift_artifact_persistence.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
 os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"  # tests never read the developer's .openaienv
+os.environ["SHIFT_LLM_BUDGET_SHARED"] = "0"  # unit tests use the per-process spend counter only
 os.environ["SHIFT_LLM_DISABLED"] = "1"
 if _TEST_DB.exists():
     _TEST_DB.unlink()

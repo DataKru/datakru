@@ -140,6 +140,12 @@ class BriefResponse(BaseModel):
     tool_calls: Optional[List[Dict[str, Any]]] = None
     is_first_brief: bool = False
     previous_run_id: Optional[str] = None
+    # Three separate facts: the run shown, the authoritative latest verified brief, the latest attempt.
+    selected_run_id: Optional[str] = None
+    latest_verified_run_id: Optional[str] = None
+    latest_run_id: Optional[str] = None
+    latest_run_status: Optional[str] = None
+    is_latest_verified: bool = False
 
 
 class AgentActivateRequest(BaseModel):
@@ -219,6 +225,9 @@ class ShiftRunResponse(BaseModel):
     verified_at: Optional[datetime] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
+    # Filled in by the run-list endpoint so clients need not infer them from timestamps.
+    is_latest_verified: bool = False
+    is_latest_attempt: bool = False
 
     class Config:
         from_attributes = True
@@ -243,6 +252,7 @@ class ShiftWorkflowResponse(BaseModel):
     last_job_id: Optional[str] = None
     open_url: Optional[str] = None
     ui_step: Optional[str] = None
+    uses_sample_data: bool = False
     created_at: datetime
     updated_at: datetime
     last_verified_brief: Optional[BriefResponse] = None

@@ -22,6 +22,7 @@ _TEST_DB = REPO_ROOT / "tests" / "_shift_integration.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ.setdefault("SHIFT_LLM_DISABLED", "1")  # deterministic rules path; never a paid call from tests
 os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"
+os.environ["SHIFT_LLM_BUDGET_SHARED"] = "0"  # unit tests use the per-process spend counter only
 if _TEST_DB.exists():
     _TEST_DB.unlink()
 

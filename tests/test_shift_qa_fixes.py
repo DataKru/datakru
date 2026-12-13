@@ -16,6 +16,7 @@ _TEST_DB = REPO_ROOT / "tests" / "_shift_qa_fixes.sqlite"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["SHIFT_SCHEDULER_DISABLED"] = "1"
 os.environ["SHIFT_LLM_NO_LOCAL_ENV"] = "1"  # tests never read the developer's .openaienv
+os.environ["SHIFT_LLM_BUDGET_SHARED"] = "0"  # unit tests use the per-process spend counter only
 os.environ["SHIFT_LLM_DISABLED"] = "1"
 if _TEST_DB.exists():
     _TEST_DB.unlink()
@@ -156,11 +157,11 @@ class ShiftQaFixTests(unittest.TestCase):
                 cookies=self.cookies,
             ).json()["schedule"]
 
-        default = interpret("Every morning, tell me which products could run out.")
+        default = interpret("Every morning, check my sales and inventory and tell me which products could run out in the next seven days.")
         self.assertEqual((default["hour"], default["minute"], default["time_source"]), (9, 0, "default"))
-        explicit = interpret("Every day at 8:30 AM tell me which products could run out.")
+        explicit = interpret("Every day at 8:30 AM check my sales and inventory and tell me which products could run out in the next seven days.")
         self.assertEqual((explicit["hour"], explicit["minute"], explicit["time_source"]), (8, 30, "instruction"))
-        midnight = interpret("Every day at midnight tell me which products could run out.")
+        midnight = interpret("Every day at midnight check my sales and inventory and tell me which products could run out in the next seven days.")
         self.assertEqual((midnight["hour"], midnight["minute"]), (0, 0))
 
     # -- pause -----------------------------------------------------------------------------

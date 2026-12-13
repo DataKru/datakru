@@ -39,7 +39,7 @@ TOOL_HELP = {
     "create_cover_watch": "propose a watch that notifies when one product reaches N days of cover (needs product_id, threshold_days)",
     "list_watches": "list saved watches and notifications",
     "summarize_changes_since_previous_brief": "which products improved, worsened or changed risk since the previous verified brief",
-    "list_unassessable_products": "which products cannot be assessed because sales or stock data is missing or zero",
+    "list_unassessable_products": "which products cannot be assessed or explained (no reliable stockout estimate) because sales or stock data is missing or zero",
     "explain_data_sources": "where the numbers came from: files, mapping, window, quality and lineage",
 }
 
@@ -225,7 +225,7 @@ def rules_route(question: str, known_products: List[str]) -> RoutedCall:
         return RoutedCall("list_watches", {}, "rules")
     if re.search(r"where did|come from|sources?\b|evidence|lineage|how .*(calculated|computed|worked out)|which files|what data", lower):
         return RoutedCall("explain_data_sources", {}, "rules")
-    if re.search(r"cannot be assessed|can't be assessed|can not be assessed|not be assessed|unassess|incomplete|missing (sales|data|stock|inventory)|insufficient data|zero sales|no sales", lower):
+    if re.search(r"cannot be assessed|can't be assessed|can not be assessed|not be assessed|unassess|(cannot|can't|can not|couldn't|could not|unable to|not) (be )?(explain|forecast|estimate|calculate|evaluate|assess|rate)|(can't|cannot|can not) you (explain|assess|estimate|forecast)|unexplain|no (reliable )?(stock-?out |cover )?estimate|incomplete|missing (sales|data|stock|inventory)|insufficient data|zero sales|no sales", lower):
         return RoutedCall("list_unassessable_products", {}, "rules")
     if re.search(r"\bwhy\b", lower) and re.search(
         r"risk|chang|becam|become|stockout|run out|running out|cover|drop|fell|low|worse|improv", lower
