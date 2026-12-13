@@ -776,6 +776,281 @@ class Reconciliation(ReliabilityBase):
             db.close()
 
 
+class ContextualSuggestions(ReliabilityBase):
+    user_name = "shift_rel_sugg"
+
+    def _sugg(self, wid, run_id=None):
+        url = f"/api/shift/workflows/{wid}/suggestions" + (f"?run_id={run_id}" if run_id else "")
+        resp = self.client.get(url, cookies=self.cookies)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        return resp.json()
+
+    def _texts(self, body):
+        return [s["text"] for s in body["suggestions"]]
+
+    def _synthetic(self, rows, diff=None, previous=True):
+        import uuid
+
+        from app.models.shift import ShiftRun, ShiftWorkflow
+
+        wid, run_id = str(uuid.uuid4()), str(uuid.uuid4())
+        db = SessionLocal()
+        try:
+            db.add(
+                ShiftWorkflow(
+                    workflow_id=wid, user_id=self.user.id, goal="g", status="confirmed", risk_days=7, rules={}, last_verified_run_id=run_id
+                )
+            )
+            db.flush()
+            db.add(
+                ShiftRun(
+                    run_id=run_id,
+                    workflow_id=wid,
+                    user_id=self.user.id,
+                    status="succeeded",
+                    brief_json={"as_of_date": "2026-03-09", "risk_days": 7, "rows": rows, "diff": diff or {}},
+                    diff_json=diff or {},
+                    evidence={"previous_verified_run_id": "prev" if previous else None},
+                )
+            )
+            db.commit()
+        finally:
+            db.close()
+        return wid
+
+    def _row(self, pid, days, at_risk=False, incomplete=False, status="ok"):
+        return {"product_id": pid, "days_remaining": days, "at_risk": at_risk, "incomplete": incomplete, "sales_status": status, "stock_on_hand": 10, "sales_rate": 1, "explanation": ""}
+
+    def test_suggestions_follow_the_selected_brief_not_a_fixed_script(self):
+        from unittest import mock
+
+        from app.services.shift import llm
+
+        wid = self.activate("A")
+        self.deliver(wid, "D")
+        self.run_due_slot(wid)
+        self.deliver(wid, "E")
+        self.run_due_slot(wid)
+        runs = self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json()
+        by_date = {}
+        for r in runs:
+            brief = self.client.get(f"/api/shift/workflows/{wid}/brief?run_id={r['run_id']}", cookies=self.cookies).json()
+            by_date[brief["as_of_date"]] = (r["run_id"], brief)
+
+        with mock.patch.object(llm, "call_json", side_effect=AssertionError("suggestions must not call a model")):
+            march8 = self._sugg(wid, by_date["2026-03-08"][0])
+            march9 = self._sugg(wid, by_date["2026-03-09"][0])
+            march7 = self._sugg(wid, by_date["2026-03-07"][0])
+            default = self._sugg(wid)
+
+        self.assertEqual(march8["context"], "newly_at_risk")
+        self.assertIn("Why did P2 become a risk?", self._texts(march8))
+        self.assertIn("How many extra units does P2 need for 14 days of cover?", self._texts(march8))
+        self.assertTrue(any(s["kind"] == "watch" and "P2" in s["text"] for s in march8["suggestions"]))
+
+        # P2 recovered in March 9: the "newly at risk" question must be gone.
+        self.assertEqual(march9["context"], "recovered")
+        self.assertNotIn("Why did P2 become a risk?", self._texts(march9))
+        self.assertIn("Why did P2 recover?", self._texts(march9))
+        self.assertEqual(default["run_id"], march9["run_id"], "default follows the latest verified brief")
+
+        # The historical March 7 brief has its own suggestions and never mentions P2's later recovery.
+        self.assertNotEqual(march7["context"], "recovered")
+        self.assertEqual(march7["run_id"], by_date["2026-03-07"][0])
+
+        for body in (march7, march8, march9):
+            known = {r["product_id"] for r in by_date[next(d for d, (rid, _) in by_date.items() if rid == body["run_id"])][1]["rows"]}
+            for item in body["suggestions"]:
+                named = {w.strip("?.,") for w in item["text"].split() if w.strip("?.,") in {"P1", "P2", "P3", "P4", "P5", "P9"}}
+                self.assertTrue(named <= known, f"{item['text']} names a product missing from the brief")
+
+    def test_every_suggestion_is_answerable_by_the_rules_router(self):
+        from app.services.shift import ask_routing
+
+        cases = [
+            ([self._row("P1", 3, True), self._row("P2", 12)], {"newly_at_risk": ["P1"], "cleared_risk": []}),
+            ([self._row("P1", 9), self._row("P2", 12)], {"newly_at_risk": [], "cleared_risk": ["P1"]}),
+            ([self._row("P1", 9), self._row("P2", 12)], {"newly_at_risk": [], "cleared_risk": []}),
+            ([self._row("P1", None, incomplete=True, status="missing"), self._row("P2", 12)], {"newly_at_risk": [], "cleared_risk": []}),
+            ([self._row("P1", 2, True), self._row("P2", None, incomplete=True, status="zero")], {"newly_at_risk": [], "cleared_risk": []}),
+        ]
+        for rows, diff in cases:
+            wid = self._synthetic(rows, diff)
+            body = self._sugg(wid)
+            known = [r["product_id"] for r in rows]
+            self.assertTrue(body["suggestions"], body)
+            self.assertLessEqual(len(body["suggestions"]), 4)
+            for item in body["suggestions"]:
+                call = ask_routing.rules_route(item["text"], known)
+                self.assertNotIn(call.tool, ask_routing.CONTROL_TOOLS, f"'{item['text']}' is not answerable ({body['context']})")
+
+    def test_contexts_for_incomplete_and_healthy_briefs(self):
+        incomplete = self._sugg(self._synthetic([self._row("P1", None, incomplete=True, status="missing"), self._row("P2", 12)]))
+        self.assertEqual(incomplete["context"], "incomplete")
+        self.assertEqual(
+            self._texts(incomplete)[:3],
+            ["Which products cannot be assessed?", "What information is missing?", "How can I fix the source data?"],
+        )
+        healthy = self._sugg(self._synthetic([self._row("P1", 9), self._row("P2", 12)]))
+        self.assertEqual(healthy["context"], "none_at_risk")
+        self.assertEqual(self._texts(healthy), ["What improved?", "Which products are closest to the threshold?", "Show me the evidence."])
+
+    def test_a_product_already_watched_is_not_offered_again(self):
+        wid = self._synthetic([self._row("P1", 3, True), self._row("P2", 12)], {"newly_at_risk": ["P1"], "cleared_risk": []})
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            wf.rules = {"watches": [{"watch_id": "w", "product_id": "P1", "threshold_days": 7.0, "status": "active"}]}
+            db.commit()
+        finally:
+            db.close()
+        self.assertFalse(any(s["kind"] == "watch" for s in self._sugg(wid)["suggestions"]))
+
+    def test_suggestions_for_another_users_run_are_refused(self):
+        wid = self.activate("A")
+        other = _cookies(_user("shift_rel_sugg_other"))
+        self.assertEqual(self.client.get(f"/api/shift/workflows/{wid}/suggestions", cookies=other).status_code, 404)
+
+
+class StatusNamesAndArchive(ReliabilityBase):
+    user_name = "shift_rel_status"
+
+    def _status(self, wid, run_id=None):
+        url = f"/api/shift/workflows/{wid}/status" + (f"?run_id={run_id}" if run_id else "")
+        resp = self.client.get(url, cookies=self.cookies)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        return resp.json()
+
+    def test_status_area_reports_the_four_times_separately(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        body = self._status(wid)
+        summary = body["summary"]
+        self.assertEqual(summary["state"], "active")
+        self.assertEqual(summary["state_label"], "Active")
+        self.assertEqual(summary["latest_verified_data_date"], "2026-03-07")
+        self.assertTrue(summary["last_successful_execution_at"])
+        self.assertTrue(summary["next_check_at"])
+        self.assertTrue(summary["timezone"])
+        self.assertEqual(summary["freshness"]["level"], "stale")  # a March 2026 snapshot is old by any real clock
+        self.assertGreater(summary["freshness"]["age_days"], 3)
+        self.assertEqual(summary["pending_deliveries"], 0)
+        self.assertEqual(summary["active_watches"], 0)
+        self.assertNotEqual(summary["last_successful_execution_at"][:10], summary["latest_verified_data_date"])
+        self.assertTrue(summary["name"])
+
+    def test_stages_come_from_the_recorded_run_and_end_with_watch_evaluation(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        stages = self._status(wid)["execution"]["stages"]
+        self.assertEqual(
+            [s["label"] for s in stages],
+            ["Receive data", "Inspect schema", "Map fields", "Validate quality", "Calculate stockout risk", "Verify results", "Publish brief", "Evaluate watches"],
+        )
+        self.assertTrue(all(s["status"] == "completed" for s in stages), stages)
+
+    def test_missing_delivery_is_a_waiting_state_with_the_last_brief_available(self):
+        wid = self.activate("A")
+        self.run_due_slot(wid)  # nothing delivered: the schedule must wait, not fail
+        summary = self._status(wid)["summary"]
+        self.assertEqual(summary["state"], "waiting_for_data", summary)
+        self.assertEqual(summary["message"], "Waiting for fresh data. Your last verified brief is available.")
+        self.assertIsNotNone(summary["latest_verified_data_date"])
+        self.assertIsNone(summary["attention"])
+
+    def test_pending_delivery_and_paused_states(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        self.deliver(wid, "D")
+        self.assertEqual(self._status(wid)["summary"]["pending_deliveries"], 1)
+        resp = self.client.post(f"/api/shift/workflows/{wid}/schedule", json={"paused": True}, cookies=self.cookies)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        summary = self._status(wid)["summary"]
+        self.assertEqual(summary["state"], "paused")
+        self.assertIsNone(summary["next_check_at"])
+
+    def test_default_names_are_readable_and_can_be_renamed(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        wf = self.client.get(f"/api/shift/workflows/{wid}", cookies=self.cookies).json()
+        self.assertTrue(wf["name"])
+        self.assertNotIn(wid[:8], wf["name"])
+        self.assertEqual(wf["summary"]["name"], wf["name"])
+        renamed = self.client.patch(f"/api/shift/workflows/{wid}", json={"name": "  QA   daily\nrisk "}, cookies=self.cookies)
+        self.assertEqual(renamed.status_code, 200, renamed.text)
+        self.assertEqual(renamed.json()["name"], "QA daily risk")
+        self.assertEqual(self._status(wid)["summary"]["name"], "QA daily risk")
+        for bad in ("   ", "x" * 81):
+            self.assertEqual(self.client.patch(f"/api/shift/workflows/{wid}", json={"name": bad}, cookies=self.cookies).status_code, 400)
+
+    def test_rename_is_scoped_to_the_owner(self):
+        wid = self.activate("A")
+        other = _cookies(_user("shift_rel_status_other"))
+        self.assertEqual(self.client.patch(f"/api/shift/workflows/{wid}", json={"name": "mine"}, cookies=other).status_code, 404)
+        self.assertEqual(self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": True}, cookies=other).status_code, 404)
+
+    def test_archive_hides_pauses_and_keeps_history_and_restore_resumes(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        runs_before = self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json()
+        resp = self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": True}, cookies=self.cookies)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertTrue(body["archived"])
+        self.assertEqual(body["summary"]["state"], "archived")
+        self.assertIsNone(body["summary"]["next_check_at"])
+
+        listed = [w["workflow_id"] for w in self.client.get("/api/shift/workflows", cookies=self.cookies).json()]
+        self.assertNotIn(wid, listed)
+        listed_all = [w["workflow_id"] for w in self.client.get("/api/shift/workflows?include_archived=true", cookies=self.cookies).json()]
+        self.assertIn(wid, listed_all)
+
+        # History survives and stays readable.
+        self.assertEqual(self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json(), runs_before)
+        self.assertEqual(self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).status_code, 200)
+
+        # Nothing can be delivered or run, and the scheduler ignores it.
+        self.assertEqual(self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=D", cookies=self.cookies).status_code, 409)
+        db = SessionLocal()
+        try:
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            rules = dict(wf.rules or {})
+            rules["schedule"] = {**rules["schedule"], "enabled": True, "paused": False, "next_run_at": (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat()}
+            wf.rules = rules
+            db.commit()
+            self.assertEqual([w.workflow_id for w, _ in claim_due_workflows(db) if w.workflow_id == wid], [])
+        finally:
+            db.close()
+
+        restored = self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": False}, cookies=self.cookies).json()
+        self.assertFalse(restored["archived"])
+        self.assertIn(wid, [w["workflow_id"] for w in self.client.get("/api/shift/workflows", cookies=self.cookies).json()])
+        self.assertEqual(self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=D", cookies=self.cookies).status_code, 200)
+
+    def test_restore_does_not_resume_a_schedule_the_user_had_paused(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        self.client.post(f"/api/shift/workflows/{wid}/schedule", json={"paused": True}, cookies=self.cookies)
+        self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": True}, cookies=self.cookies)
+        restored = self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": False}, cookies=self.cookies).json()
+        self.assertEqual(restored["summary"]["state"], "paused")
+
+    def test_a_failed_run_reads_as_needs_attention_with_the_reason(self):
+        wid = self.activate("A")
+        db = SessionLocal()
+        try:
+            from app.models.shift import ShiftRun
+
+            wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
+            run = ShiftRun(run_id="f" * 8 + "-0000-0000-0000-000000000000", workflow_id=wid, user_id=self.user.id, status="failed", error_message="Sales file has no date column.", evidence={})
+            db.add(run)
+            db.commit()
+        finally:
+            db.close()
+        body = self._status(wid)
+        self.assertEqual(body["summary"]["state"], "needs_attention")
+        self.assertIn("no date column", body["summary"]["message"])
+        # The published brief is untouched.
+        self.assertEqual(body["summary"]["latest_verified_data_date"], "2026-03-07")
+        failed = {s["id"]: s for s in body["execution"]["stages"]}
+        self.assertEqual(failed["calculate"]["status"], "failed")
+        self.assertEqual(failed["watches"]["status"], "waiting")
+
+
 class SchemaUpgrade(unittest.TestCase):
     def test_additive_upgrade_adds_missing_columns_and_is_repeatable(self):
         from sqlalchemy import create_engine, inspect, text

@@ -871,7 +871,17 @@ def list_unassessable_products(
         listing = "; ".join(f"{i['product_id']} ({i['reason']})" for i in items)
         answer = (
             f"{len(items)} of {len(rows)} products cannot be assessed in the brief as of {brief.get('as_of_date')}: "
-            f"{listing}. Shift does not guess these; fix or refresh the data to include them."
+            f"{listing}. Shift does not guess these. To fix the source data: "
+            + "; ".join(
+                dict.fromkeys(
+                    {
+                        "missing": "deliver sales rows for these products that cover the lookback window",
+                        "zero": "confirm the recorded zero sales are real, or correct them",
+                    }.get(str(i.get("sales_status")), "provide a valid stock on hand and units sold value")
+                    for i in items
+                )
+            )
+            + ", then deliver the files again."
         )
     else:
         answer = f"All {len(rows)} products in the brief as of {brief.get('as_of_date')} could be assessed."
@@ -1106,6 +1116,17 @@ def ask_shift(
                     f"As-of {brief.get('as_of_date')}: {len(at_risk)} product{'s' if len(at_risk) != 1 else ''} "
                     f"at risk ({', '.join(at_risk) or 'none'})."
                 )
+                risk_days = float(brief.get("risk_days") or workflow.risk_days or 7)
+                near = sorted(
+                    (r for r in brief.get("rows") or [] if not r.get("at_risk") and r.get("days_remaining") is not None),
+                    key=lambda r: r["days_remaining"],
+                )[:3]
+                if near:
+                    answer += (
+                        f" Closest to the {risk_days:g}-day threshold: "
+                        + ", ".join(f"{r['product_id']} ({r['days_remaining']:g} days)" for r in near)
+                        + "."
+                    )
                 result = {
                     "tool": "get_brief_summary",
                     "status": "ok",

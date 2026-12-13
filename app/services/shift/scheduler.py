@@ -89,7 +89,7 @@ def claim_due_workflows(db: Session, *, now: Optional[datetime] = None) -> List[
     claimed: List[Tuple[ShiftWorkflow, Dict[str, Any]]] = []
     rows = (
         db.query(ShiftWorkflow)
-        .filter(ShiftWorkflow.status.in_(("confirmed", "stale", "draft")))
+        .filter(ShiftWorkflow.status.in_(("confirmed", "stale", "draft")), ShiftWorkflow.archived_at.is_(None))
         .order_by(ShiftWorkflow.updated_at.asc())
         .limit(200)
         .all()

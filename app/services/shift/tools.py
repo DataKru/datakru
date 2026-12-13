@@ -1061,6 +1061,7 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
             "triggered_by",
             "batch_id",
             "previous_verified_run_id",
+            "downstream",  # what happened after publication (watch evaluation); a re-sync must not erase it
         )
         for key in preserve_keys:
             if key in existing and key not in job_evidence:

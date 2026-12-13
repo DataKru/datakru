@@ -210,6 +210,14 @@ class WatchPauseRequest(BaseModel):
     paused: bool = True
 
 
+class WorkflowRenameRequest(BaseModel):
+    name: str
+
+
+class WorkflowArchiveRequest(BaseModel):
+    archived: bool = True
+
+
 class NotificationReadRequest(BaseModel):
     notification_ids: Optional[List[str]] = None  # None marks every unread notification read
 
@@ -239,6 +247,9 @@ class ShiftRunResponse(BaseModel):
 
 class ShiftWorkflowResponse(BaseModel):
     workflow_id: str
+    name: Optional[str] = None
+    archived: bool = False
+    summary: Optional[Dict[str, Any]] = None
     goal: str
     status: str
     sales_path: Optional[str] = None
