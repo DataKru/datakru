@@ -34,6 +34,7 @@ from app.services.shift.mapping_proposer import (
     propose_sales_and_inventory_mappings,
     validate_confirmed_mapping,
 )
+from app.services.shift.artifacts import artifact_status
 from app.services.shift.planner import build_stockout_plan, interpret_goal
 from app.services.shift.quality_summary import summarize_quality
 from app.services.shift.stockout_executor import _cross_match_report, _quality_report
@@ -1253,9 +1254,16 @@ def get_evidence(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Opt
     if brief_csv:
         explore_url = f"/tools/eda?file_path={brief_csv}"
 
+    # Saved files can vanish (container replaced without persistent storage). Rebuild them from the
+    # verified brief stored in the database, or say plainly that they are gone.
+    shown_run = get_run_for_user(db, brief.get("run_id"), user_id) if brief.get("run_id") else None
+    artifacts = artifact_status(db, shown_run) if brief_csv else {"status": "unavailable", "recovered": [], "message": ""}
+
     return {
         "workflow_id": workflow.workflow_id,
         "run_id": brief.get("run_id"),
+        "artifact_status": artifacts["status"],
+        "artifact_message": artifacts.get("message") or None,
         "job_id": job_id,
         "sales_path": sales_path,
         "inventory_path": inventory_path,

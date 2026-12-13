@@ -568,24 +568,36 @@
         })
       );
     }
+    var filesGone = ev.artifact_status === "unavailable" && !!ev.brief_csv;
     box.appendChild(
       el("div", {
         className: "shift-meta",
-        text: ev.brief_csv
+        text: filesGone
+          ? "Brief CSV: saved file unavailable for this run."
+          : ev.brief_csv
           ? "Brief CSV: " + ev.brief_csv
           : "Brief CSV: not available for this run (it is created when a run succeeds).",
       })
     );
+    if (ev.artifact_message && ev.artifact_status !== "available") {
+      box.appendChild(
+        el("div", {
+          className: "shift-meta" + (filesGone ? " text-danger" : ""),
+          role: "status",
+          text: ev.artifact_message,
+        })
+      );
+    }
     if (ev.quality_artifact) box.appendChild(el("div", { className: "shift-meta", text: "Quality report: " + ev.quality_artifact }));
     var links = el("div", { className: "mt-2 d-flex flex-wrap gap-2" });
     links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.jobs_url || (brief.job_id ? "/tools/jobs?job_id=" + brief.job_id : "/tools/jobs")), text: "Job" }));
     links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.lineage_url || "/tools/lineage"), text: "Lineage" }));
     var explore = el("a", {
-      className: "btn btn-sm btn-outline-secondary" + (ev.brief_csv ? "" : " disabled"),
+      className: "btn btn-sm btn-outline-secondary" + (ev.brief_csv && !filesGone ? "" : " disabled"),
       href: safeHref(ev.brief_csv ? ev.explore_url || "/tools/eda" : "/tools/eda"),
       text: "Explore brief CSV",
     });
-    if (!ev.brief_csv) explore.setAttribute("aria-disabled", "true");
+    if (!ev.brief_csv || filesGone) explore.setAttribute("aria-disabled", "true");
     links.appendChild(explore);
     box.appendChild(links);
     box.appendChild(

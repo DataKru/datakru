@@ -58,3 +58,48 @@ qa-bot/
 roadmap/
 tests/*.sqlite
 *.duckdb
+
+# ---- Release hygiene: nothing local may ship in the image ----------------------------------------
+# Local databases (app, lineage, tests). Production uses MySQL; SQLite files are developer data.
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-journal
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.duckdb
+tests/_*
+# Local lineage store and ML experiment scratch data (prod keeps these on the persistent volume)
+lineage_data/
+**/lineage_data/
+mlruns/
+mlartifacts/
+**/mlruns/
+tmp/
+# Local runtime data (beta signups, voice cache); gitignored, never part of a release
+data/
+# Local virtual environments (any depth, any name)
+.venv*/
+**/.venv/
+**/venv/
+**/node_modules/
+# Credentials and environment files at any depth
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/.deployment-secrets
+**/secrets.txt
+**/passwords.txt
+**/credentials*
+# Local caches, logs and scratch
+**/__pycache__
+**/*.log
+**/.DS_Store
+.pytest_cache/
+# Internal planning/review notes
+goal/
+reviews/

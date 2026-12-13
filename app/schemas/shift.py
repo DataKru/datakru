@@ -258,6 +258,9 @@ class SampleLoadResponse(BaseModel):
 class EvidenceResponse(BaseModel):
     workflow_id: str
     run_id: Optional[str] = None
+    # available | recovered | unavailable: whether this run's saved files can be opened
+    artifact_status: Optional[str] = None
+    artifact_message: Optional[str] = None
     job_id: Optional[str] = None
     sales_path: Optional[str] = None
     inventory_path: Optional[str] = None

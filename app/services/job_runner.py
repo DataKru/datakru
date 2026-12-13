@@ -7,6 +7,15 @@ import os
 from typing import Any, Dict
 
 from app.database import SessionLocal
+
+# The worker process never imports the web app. Register every ORM model so relationships and
+# foreign keys (jobs/shift -> users -> ...) resolve before the first query.
+import app.models.consulting_inquiry  # noqa: F401
+import app.models.job  # noqa: F401
+import app.models.password_reset  # noqa: F401
+import app.models.shift  # noqa: F401
+import app.models.testing  # noqa: F401
+import app.models.user  # noqa: F401
 from app.services.job_service import JobService
 from app.services.mlflow_config import get_experiments_url, get_tracking_uri, normalize_experiment_name
 from app.services.ml_recipes import get_recipe, list_recipe_names

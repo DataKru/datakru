@@ -390,6 +390,18 @@ function getSelectedAnalysisTypes() {
     return analysisTypes;
 }
 
+// Server errors carry a readable "detail" (for example a saved file that cannot be rebuilt).
+function readEdaResponse(response) {
+    return response.json().catch(() => ({})).then(data => {
+        if (!response.ok) {
+            const err = new Error('EDA request failed: ' + response.status);
+            err.userMessage = (data && typeof data.detail === 'string' && data.detail) || null;
+            throw err;
+        }
+        return data;
+    });
+}
+
 function runEdaAnalysis() {
     const selectedFile = document.getElementById('fileSelect').value;
     const analysisTypes = getSelectedAnalysisTypes();
@@ -423,7 +435,7 @@ function runEdaAnalysis() {
             target_column: targetColumn || null
         })
     })
-    .then(response => response.json())
+    .then(readEdaResponse)
     .then(data => {
         showLoading(false);
         displayResults(data);
@@ -431,7 +443,7 @@ function runEdaAnalysis() {
     .catch(error => {
         showLoading(false);
         console.error('Error running EDA:', error);
-        alert('Error running EDA analysis. Please try again.');
+        alert(error.userMessage || 'Error running EDA analysis. Please try again.');
     });
 }
 
@@ -461,7 +473,7 @@ function runAutoEdaAnalysis() {
             target_column: targetColumn || null
         })
     })
-    .then(response => response.json())
+    .then(readEdaResponse)
     .then(data => {
         showLoading(false);
         displayResults(data);
@@ -469,7 +481,7 @@ function runAutoEdaAnalysis() {
     .catch(error => {
         showLoading(false);
         console.error('Error running Auto EDA:', error);
-        alert('Error running Auto EDA analysis. Please try again.');
+        alert(error.userMessage || 'Error running Auto EDA analysis. Please try again.');
     });
 }
 

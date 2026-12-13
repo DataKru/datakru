@@ -15,7 +15,8 @@ from app.utils.data_mapping import DataMapping
 from app.utils.data_quality import DataQualityChecker
 from app.utils.data_standardization import DataStandardizationChecker
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
-from app.utils.user_paths import ensure_user_output_subdir, relative_to_cwd, resolve_user_upload
+from app.services.shift.artifacts import run_artifact_paths
+from app.utils.user_paths import relative_to_cwd, resolve_user_upload
 
 logger = logging.getLogger(__name__)
 
@@ -235,15 +236,15 @@ def execute_shift_stockout_for_user(
         if previous_brief_rows:
             diff = diff_briefs(previous_brief_rows, brief["rows"])
 
-        out_dir = ensure_user_output_subdir(
+        artifact_paths = run_artifact_paths(
             user_id,
-            "shift",
             workflow_id or "adhoc",
             run_id or (job_id or "run"),
+            create=True,
         )
-        brief_json_path = os.path.join(out_dir, "brief.json")
-        brief_csv_path = os.path.join(out_dir, "brief.csv")
-        quality_path = os.path.join(out_dir, "quality.json")
+        brief_json_path = artifact_paths["brief.json"]
+        brief_csv_path = artifact_paths["brief.csv"]
+        quality_path = artifact_paths["quality.json"]
 
         payload = {
             "workflow_id": workflow_id,

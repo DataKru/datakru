@@ -16,7 +16,11 @@ from app.utils.eda_analysis import (
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
-from app.utils.user_paths import UserPathError, resolve_user_data_file
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.services.shift.artifacts import resolve_user_data_file_or_recover
+from app.utils.user_paths import UserPathError
 
 # Custom JSON encoder to handle pandas and numpy types
 class CustomJSONEncoder(json.JSONEncoder):
@@ -96,7 +100,11 @@ class UploadAnalyzeRequest(BaseModel):
     target_column: Optional[str] = None
 
 @router.post("/run-eda")
-async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get_current_user_from_cookie)):
+async def run_eda_analysis(
+    request: EDARequest,
+    current_user: User = Depends(get_current_user_from_cookie),
+    db: Session = Depends(get_db),
+):
     """
     Run specific EDA analysis types on a file
     """
@@ -105,7 +113,7 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
     
     try:
         try:
-            resolve_user_data_file(current_user.id, request.file_path)
+            resolve_user_data_file_or_recover(db, current_user.id, request.file_path)
         except UserPathError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
@@ -195,6 +203,8 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
         
         return CustomJSONResponse(content=response_data)
     
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in run_eda_analysis: {e}")
         import traceback
@@ -202,7 +212,11 @@ async def run_eda_analysis(request: EDARequest, current_user: User = Depends(get
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/run-auto-eda")
-async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = Depends(get_current_user_from_cookie)):
+async def run_auto_eda_analysis(
+    request: AutoEDARequest,
+    current_user: User = Depends(get_current_user_from_cookie),
+    db: Session = Depends(get_db),
+):
     """
     Run comprehensive Auto EDA analysis
     """
@@ -211,7 +225,7 @@ async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = De
     
     try:
         try:
-            resolve_user_data_file(current_user.id, request.file_path)
+            resolve_user_data_file_or_recover(db, current_user.id, request.file_path)
         except UserPathError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
@@ -302,6 +316,8 @@ async def run_auto_eda_analysis(request: AutoEDARequest, current_user: User = De
         
         return CustomJSONResponse(content=response_data)
     
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in run_auto_eda_analysis: {e}")
         import traceback
@@ -391,6 +407,8 @@ async def upload_and_analyze(
         
         return CustomJSONResponse(content=response_data)
     
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in upload_and_analyze: {e}")
         import traceback
@@ -437,6 +455,8 @@ async def download_eda_results(filename: str, current_user: User = Depends(get_c
             media_type='application/json'
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -460,6 +480,8 @@ async def download_eda_html_report(filename: str, current_user: User = Depends(g
             media_type='text/html'
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -493,6 +515,8 @@ async def download_all_eda_results(current_user: User = Depends(get_current_user
             media_type='application/zip'
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

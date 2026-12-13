@@ -10,10 +10,14 @@ import chardet
 from pydantic import BaseModel
 import traceback
 
+from sqlalchemy.orm import Session
+
+from app.database import get_db
 from app.routers.auth import get_current_user_from_cookie
 from app.models.user import User
 from app.utils.datakru_lineage_tracker import DataKruLineageTracker
-from app.utils.user_paths import UserPathError, resolve_user_data_file, user_output_dir
+from app.services.shift.artifacts import resolve_user_data_file_or_recover
+from app.utils.user_paths import UserPathError, user_output_dir
 import uuid
 
 router = APIRouter()
@@ -333,6 +337,8 @@ async def ingest_from_api(
         
         return JSONResponse(content=stats)
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -386,6 +392,8 @@ async def ingest_from_sql(
         
         return JSONResponse(content=stats)
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -454,13 +462,51 @@ async def preview_data(file_path: str, current_user: User = Depends(get_current_
             "data_types": {col: str(dtype) for col, dtype in df.dtypes.items()}
         })
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+def _shift_output_entries(db: Session, user_id: int):
+    """The user's Shift brief CSVs, listed from the database so they stay listed even if the
+    file has to be rebuilt (Explore rebuilds it from the stored verified brief when opened)."""
+    from app.models.shift import ShiftRun
+
+    entries = []
+    seen = set()
+    runs = (
+        db.query(ShiftRun)
+        .filter(ShiftRun.user_id == user_id, ShiftRun.status == "succeeded")
+        .order_by(ShiftRun.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    for run in runs:
+        evidence = run.evidence if isinstance(run.evidence, dict) else {}
+        rel = evidence.get("brief_csv")
+        if not rel or rel in seen:
+            continue
+        seen.add(rel)
+        abs_csv = os.path.abspath(rel)
+        exists = os.path.isfile(abs_csv)
+        stamp = run.completed_at or run.verified_at or run.created_at
+        entries.append(
+            {
+                "name": f"Shift brief · workflow {run.workflow_id[:8]} · run {run.run_id[:8]} (brief.csv)",
+                "path": rel,
+                "size": os.stat(abs_csv).st_size if exists else 0,
+                "modified": os.stat(abs_csv).st_mtime if exists else (stamp.timestamp() if stamp else 0),
+                "source": "shift_output",
+            }
+        )
+    return entries
+
 
 @router.get("/recent-files")
 async def get_recent_files(
     include_outputs: bool = False,
     current_user: User = Depends(get_current_user_from_cookie),
+    db: Session = Depends(get_db),
 ):
     """
     Get list of recently uploaded files.
@@ -476,27 +522,7 @@ async def get_recent_files(
         user_upload_dir = os.path.join("uploads", f"user_{current_user.id}")
         files = []
         if include_outputs:
-            shift_root = os.path.join(user_output_dir(current_user.id), "shift")
-            if os.path.isdir(shift_root):
-                for dirpath, _dirs, names in os.walk(shift_root):
-                    if "brief.csv" not in names:
-                        continue
-                    abs_csv = os.path.join(dirpath, "brief.csv")
-                    rel = os.path.relpath(abs_csv, os.getcwd()).replace("\\", "/")
-                    parts = os.path.relpath(dirpath, shift_root).split(os.sep)
-                    label = "Shift brief"
-                    if len(parts) >= 2:
-                        label = f"Shift brief · workflow {parts[0][:8]} · run {parts[1][:8]}"
-                    st = os.stat(abs_csv)
-                    files.append(
-                        {
-                            "name": label + " (brief.csv)",
-                            "path": rel,
-                            "size": st.st_size,
-                            "modified": st.st_mtime,
-                            "source": "shift_output",
-                        }
-                    )
+            files.extend(_shift_output_entries(db, current_user.id))
         if not os.path.exists(user_upload_dir):
             return JSONResponse(content={"files": sorted(files, key=lambda x: x["modified"], reverse=True)})
         
@@ -519,12 +545,18 @@ async def get_recent_files(
         print(f"Returning {len(files)} files")
         return JSONResponse(content={"files": files})
     
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in get_recent_files: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/files/preview")
-async def preview_file_data(request: FilePathRequest, current_user: User = Depends(get_current_user_from_cookie)):
+async def preview_file_data(
+    request: FilePathRequest,
+    current_user: User = Depends(get_current_user_from_cookie),
+    db: Session = Depends(get_db),
+):
     """
     Preview data from a file
     """
@@ -536,7 +568,7 @@ async def preview_file_data(request: FilePathRequest, current_user: User = Depen
         
         # Validate that the file belongs to the current user (uploads or generated outputs)
         try:
-            resolve_user_data_file(current_user.id, file_path)
+            resolve_user_data_file_or_recover(db, current_user.id, file_path)
         except UserPathError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
@@ -559,16 +591,24 @@ async def preview_file_data(request: FilePathRequest, current_user: User = Depen
         else:
             raise HTTPException(status_code=400, detail="Unsupported file format")
         
+        # Empty cells (NaN) are not valid JSON; send them as null.
+        preview_rows = df.astype(object).where(df.notna(), None).to_dict('records')
         return JSONResponse(content={
             "success": True,
-            "preview": df.to_dict('records')
+            "preview": preview_rows
         })
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/files/columns")
-async def get_file_columns(request: FilePathRequest, current_user: User = Depends(get_current_user_from_cookie)):
+async def get_file_columns(
+    request: FilePathRequest,
+    current_user: User = Depends(get_current_user_from_cookie),
+    db: Session = Depends(get_db),
+):
     """
     Get column names from a file
     """
@@ -580,7 +620,7 @@ async def get_file_columns(request: FilePathRequest, current_user: User = Depend
         
         # Validate that the file belongs to the current user (uploads or generated outputs)
         try:
-            resolve_user_data_file(current_user.id, file_path)
+            resolve_user_data_file_or_recover(db, current_user.id, file_path)
         except UserPathError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         
@@ -606,5 +646,7 @@ async def get_file_columns(request: FilePathRequest, current_user: User = Depend
             "columns": df.columns.tolist()
         })
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

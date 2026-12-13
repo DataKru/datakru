@@ -35,7 +35,9 @@ patches:
 
 images:
   - name: iamaditya010/datakru-app
-    newTag: v1.0.7
+    # One tag for the app, the worker and the init-storage init containers (kustomize rewrites all three).
+    # Replace with the tag you build for this release before running `kubectl apply -k`.
+    newTag: shift-persist-20261213
   - name: iamaditya010/datakru-voice-service
     newTag: v1.0.0
   - name: iamaditya010/datakru-decap-oauth

@@ -76,5 +76,10 @@ data/
 # Decap CMS admin is source-controlled at /admin
 
 # OAuth proxy (npm install locally only; image uses Dockerfile)
-oauth-proxy/node_modules/tests/*.sqlite
+oauth-proxy/node_modules/
+tests/*.sqlite
 static/reports/
+
+# Local lineage store and scratch QA files
+lineage_data/
+tmp/

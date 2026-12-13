@@ -33,7 +33,17 @@ RUN test -f templates/marketing_home.html && test -f static/brand/tokens.css && 
     grep -q 'marketing_home.html' app/main.py && \
     ! test -f templates/enhanced_index.html
 
-RUN mkdir -p uploads static/reports config output models mlartifacts && \
+# Release guard: fail the build if local databases, environment files or credentials slipped in.
+# Runtime data (uploads, generated output, reports, lineage) lives on the persistent volume.
+RUN set -e; \
+    leaked="$(find /app -xdev \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' \) -print)"; \
+    if [ -n "$leaked" ]; then echo "Local data or credentials found in build context:"; echo "$leaked"; exit 1; fi; \
+    for d in uploads output lineage_data mlruns mlartifacts tmp static/reports venv .venv; do \
+      if [ -e "$d" ]; then echo "Local runtime directory in build context: $d"; exit 1; fi; \
+    done; \
+    test -f static/demo/shift/fixture_a/sales.csv && test -f tests/fixtures/shift/fixture_a/sales.csv
+
+RUN mkdir -p uploads static/reports config output lineage_data models mlartifacts && \
     chown -R appuser:appuser /app
 
 USER appuser
