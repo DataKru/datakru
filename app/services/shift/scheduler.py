@@ -187,16 +187,18 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
         return 300
 
     if blocked:
-        timeline[0]["status"] = "blocked"
-        timeline[0]["detail"] = blocked
-        for step in timeline[1:]:
-            step["status"] = "blocked"
-            step["detail"] = "Waiting for valid inputs"
-        # Missing delivery: bounded transient retries (do not burn a malformed-batch record).
+        # No ready batch is the normal "waiting for fresh data" state, not a failure: nothing was attempted, so no
+        # run, timeline, delivery batch or verified brief is marked failed or stale. Only the check itself is noted.
+        now_iso = datetime.now(timezone.utc).isoformat()
         schedule["retry_count"] = int(schedule.get("retry_count") or 0) + 1
-        schedule["last_error"] = blocked
-        schedule["claim_status"] = "blocked"
+        schedule["claim_status"] = "waiting_for_data"
         schedule["claimed_batch_id"] = None
+        schedule["last_check"] = {
+            "at": now_iso,
+            "slot_id": slot,
+            "result": "no_new_delivery",
+            "message": "Waiting for fresh data. Your last verified brief is available.",
+        }
         max_retries = int(schedule.get("max_retries") or 3)
         if schedule["retry_count"] >= max_retries:
             schedule["next_run_at"] = compute_next_run_at(
@@ -208,35 +210,23 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
             )
             schedule["retry_count"] = 0
             schedule["last_slot_id"] = slot
-            schedule["claim_status"] = "exhausted"
         else:
             schedule["next_run_at"] = (
                 datetime.now(timezone.utc) + timedelta(seconds=_retry_delay_seconds(schedule))
             ).isoformat()
         rules["schedule"] = schedule
-        rules["last_schedule_timeline"] = timeline
-        rules["last_blocked_attempt"] = {
-            "at": datetime.now(timezone.utc).isoformat(),
-            "slot_id": slot,
-            "reason": blocked,
-            "timeline": timeline,
-            "verified_run_id": workflow.last_verified_run_id,
-            "kind": "missing_delivery",
-        }
         delivery = dict(rules.get("delivery") or {})
-        if delivery:
-            delivery["status"] = "blocked"
-            delivery["blocked_reason"] = blocked
-            delivery["message"] = blocked
+        if delivery and delivery.get("status") in ("consumed", "idle", None):
+            delivery["message"] = "Waiting for fresh data. Your last verified brief is available."
             rules["delivery"] = delivery
         workflow.rules = rules
-        workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
         db.commit()
         return {
-            "status": "blocked",
+            "status": "waiting",
             "slot_id": slot,
             "blocked": blocked,
-            "timeline": timeline,
+            "waiting_for_data": True,
+            "timeline": [],
             "verified_run_id": workflow.last_verified_run_id,
         }
 

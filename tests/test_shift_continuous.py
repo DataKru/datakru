@@ -295,8 +295,12 @@ class ShiftContinuousTests(unittest.TestCase):
             self.assertTrue(any(w.workflow_id == wid for w, _ in claimed))
             wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
             result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
-            self.assertEqual(result["status"], "blocked")
+            # No new delivery is the normal waiting state, not a failure (nothing was attempted).
+            self.assertEqual(result["status"], "waiting")
+            self.assertTrue(result["waiting_for_data"])
             self.assertIn("Inbox missing", result["blocked"])
+            self.assertNotEqual(wf.status, "stale")
+            self.assertFalse((wf.rules or {}).get("last_blocked_attempt"))
             brief = shift_tools.get_brief(db, self.user.id, wf)
             self.assertEqual(brief["run_id"], verified)
             self.assertTrue(brief["stale"] or brief["as_of_date"] == "2026-03-07")

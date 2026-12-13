@@ -99,6 +99,15 @@ async def lifespan(app: FastAPI):
         logger.warning("Database create_all on startup failed: %s", exc)
 
     try:
+        from app.services.shift.schema import ensure_shift_schema
+
+        added = await asyncio.to_thread(ensure_shift_schema, engine)
+        if added:
+            logger.info("Shift schema upgraded: %s", ", ".join(added))
+    except Exception as exc:
+        logger.warning("Shift schema upgrade on startup failed: %s", exc)
+
+    try:
         from app.services.shift.scheduler import start_shift_scheduler
 
         start_shift_scheduler()
