@@ -419,11 +419,18 @@ class ShiftContinuousTests(unittest.TestCase):
         self.assertEqual(units.get("extra_units"), 9)
         self.assertIn("5", units["answer"])
 
+        proposed = self.client.post(
+            f"/api/shift/workflows/{wid}/ask",
+            json={"question": "Tell me when P2 gets back to seven days of cover."},
+            cookies=self.cookies,
+        ).json()
+        self.assertEqual(proposed["status"], "needs_approval", proposed)
         watch = self.client.post(
             f"/api/shift/workflows/{wid}/ask",
             json={
                 "question": "Tell me when P2 gets back to seven days of cover.",
                 "approve_watch": True,
+                "proposal_id": proposed["proposal"]["proposal_id"],
                 "watch_product_id": "P2",
                 "watch_threshold_days": 7,
             },
@@ -697,11 +704,17 @@ class ShiftContinuousTests(unittest.TestCase):
             db.commit()
 
             # Approve watch after the five-day brief.
+            proposed = self.client.post(
+                f"/api/shift/workflows/{wid}/ask",
+                json={"question": "Tell me when P2 gets back to seven days of cover.", "run_id": run_ids[1]},
+                cookies=self.cookies,
+            ).json()
             watch = self.client.post(
                 f"/api/shift/workflows/{wid}/ask",
                 json={
                     "question": "Tell me when P2 gets back to seven days of cover.",
                     "approve_watch": True,
+                    "proposal_id": proposed["proposal"]["proposal_id"],
                     "watch_product_id": "P2",
                     "watch_threshold_days": 7,
                     "run_id": run_ids[1],

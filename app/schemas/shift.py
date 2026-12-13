@@ -192,9 +192,12 @@ class AskShiftRequest(BaseModel):
         None,
         description="Verified brief run to answer against (the brief currently shown in the UI).",
     )
+    # Explicit user approval of a watch proposal. Only this authenticated request can save a watch;
+    # nothing a model returns is ever treated as approval.
     approve_watch: bool = False
-    watch_product_id: Optional[str] = None
-    watch_threshold_days: Optional[float] = Field(None, ge=0)
+    proposal_id: Optional[str] = Field(None, max_length=64)
+    watch_product_id: Optional[str] = Field(None, max_length=64)
+    watch_threshold_days: Optional[float] = Field(None, gt=0, le=365)
 
 
 class WatchPauseRequest(BaseModel):

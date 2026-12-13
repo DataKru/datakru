@@ -79,6 +79,35 @@ spec:
               - 172.16.0.0/12
               - 192.168.0.0/16
 ---
+# Shift model calls (OpenAI / Sarvam / any OpenAI-compatible HTTPS endpoint) from the app pod only.
+# default-deny-egress otherwise blocks them and Shift would silently use its rules fallback.
+# Plain NetworkPolicy cannot filter by hostname, so this allows public HTTPS; the application itself
+# refuses to send a key to any host other than the configured provider (see app/services/shift/llm.py).
+# The worker needs no model access and gets none.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-shift-llm-egress
+  labels:
+    app: datakru-app
+spec:
+  podSelector:
+    matchLabels:
+      app: datakru-app
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - port: 443
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+---
 # Disha dynamic TTS / STT via Sarvam HTTPS. Static greeting playback does not
 # need this, but cache misses and microphone transcription do.
 apiVersion: networking.k8s.io/v1

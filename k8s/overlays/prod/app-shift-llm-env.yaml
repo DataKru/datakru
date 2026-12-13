@@ -1,0 +1,38 @@
+# Shift live-model configuration (app pod only; the worker never calls a model).
+#
+# The API key comes from an OPTIONAL secret so the pod starts before it exists. Without a key Shift
+# runs on its deterministic rules engine and says so in Activity ("fallback: no_api_key").
+#
+#   kubectl -n datakru-prod create secret generic shift-llm-secret --from-literal=api-key='<provider key>'
+#
+# Provider / model / endpoint are plain config (not secret). Official providers (openai, sarvam) refuse
+# any endpoint host other than their own, so a key can never be redirected elsewhere. See docs/SHIFT_LLM.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datakru-app
+spec:
+  template:
+    spec:
+      containers:
+        - name: datakru-app
+          env:
+            - name: SHIFT_LLM_PROVIDER
+              value: "openai"
+            - name: SHIFT_LLM_MODEL
+              value: "gpt-4o-mini"
+            # SHIFT_LLM_BASE_URL is only needed for provider "openai_compatible".
+            - name: SHIFT_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: shift-llm-secret
+                  key: api-key
+                  optional: true
+            - name: SHIFT_LLM_TIMEOUT_SECONDS
+              value: "15"
+            - name: SHIFT_LLM_MAX_RETRIES
+              value: "1"
+            - name: SHIFT_LLM_MAX_OUTPUT_TOKENS
+              value: "300"
+            - name: SHIFT_LLM_CACHE_SECONDS
+              value: "600"

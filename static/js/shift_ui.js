@@ -1169,7 +1169,8 @@
     state.interpretedSource = s.time_source || null;
     updateSchedulePreview(state.interpretedSource);
     var box = $("shift-interpret-preview");
-    if (box && result.interpreter) box.textContent += " · interpreter " + result.interpreter;
+    if (box && result.clarification) box.textContent = result.clarification;
+    renderDiagnostics("Instruction", result);
     return result;
   }
 
@@ -1275,6 +1276,30 @@
     }
   }
 
+  // Technical diagnostics live under "Run activity", never in the answer text.
+  function renderDiagnostics(label, result) {
+    var box = $("shift-interpreter-meta");
+    if (!box || !result) return;
+    var m = result.interpreter_meta || {};
+    state.diag = state.diag || {};
+    var parts = [
+      "Interpreter: " + (m.used_model ? "model" : "rules"),
+      m.provider ? "provider " + m.provider : null,
+      m.model ? "model " + m.model : null,
+      m.selected_tool ? "tool " + m.selected_tool : null,
+      m.result ? "result " + m.result : null,
+      m.latency_ms != null ? "latency " + m.latency_ms + " ms" : null,
+      m.total_tokens != null ? "tokens " + m.total_tokens : null,
+      m.fallback_reason ? "fallback: " + m.fallback_reason : null,
+      m.authorization_attempt_blocked ? "model approval attempt ignored" : null,
+    ].filter(Boolean);
+    state.diag[label] = label + " · " + parts.join(" · ");
+    clearChildren(box);
+    Object.keys(state.diag).forEach(function (k) {
+      box.appendChild(el("div", { text: state.diag[k] }));
+    });
+  }
+
   function toolStatusLabel(status) {
     return status === "needs_approval" ? "waiting for your approval" : status;
   }
@@ -1317,27 +1342,8 @@
           ans.appendChild(document.createTextNode(body + "\n\n"));
           var link = el("a", { href: result.brief_url, text: "Open brief (" + (result.as_of_date || "verified") + ")" });
           ans.appendChild(link);
-          ans.appendChild(
-            document.createTextNode(
-              result.interpreter === "rules"
-                ? "\n\n(Interpreter: rules" +
-                    (result.interpreter_meta && result.interpreter_meta.fallback_reason
-                      ? ", " + result.interpreter_meta.fallback_reason
-                      : "") +
-                    ")"
-                : "\n\n(Interpreter: model)"
-            )
-          );
         } else {
-          ans.textContent =
-            body +
-            (result.interpreter === "rules"
-              ? "\n\n(Interpreter: rules" +
-                (result.interpreter_meta && result.interpreter_meta.fallback_reason
-                  ? ", " + result.interpreter_meta.fallback_reason
-                  : "") +
-                ")"
-              : "\n\n(Interpreter: model)");
+          ans.textContent = body;
         }
       }
       var tools = $("shift-ask-tools");
@@ -1345,6 +1351,7 @@
         clearChildren(tools);
         renderAskTools(tools, result.tool_calls || []);
       }
+      renderDiagnostics("Ask Shift", result);
       var prop = $("shift-ask-proposal");
       if (result.proposal && prop) {
         prop.classList.remove("d-none");
@@ -1363,6 +1370,7 @@
               question: q,
               run_id: runId,
               approve_watch: true,
+              proposal_id: result.proposal.proposal_id,
               watch_product_id: result.proposal.product_id,
               watch_threshold_days: result.proposal.threshold_days,
             }),

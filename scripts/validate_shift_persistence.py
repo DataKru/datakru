@@ -242,11 +242,16 @@ def scenario(image: Path, *, mount_output: bool, label: str) -> None:
         original_csv = (c1 / brief_csv).read_bytes()
 
         # A watch and the lineage run to compare after replacement.
+        proposal = api.post(
+            f"/api/shift/workflows/{wid}/ask",
+            {"question": "Tell me when SKU-ALPHA gets back to seven days of cover."},
+        ).json()
         watch = api.post(
             f"/api/shift/workflows/{wid}/ask",
             {
                 "question": "Tell me when SKU-ALPHA gets back to seven days of cover.",
                 "approve_watch": True,
+                "proposal_id": (proposal.get("proposal") or {}).get("proposal_id"),
                 "watch_product_id": "SKU-ALPHA",
                 "watch_threshold_days": 7,
             },

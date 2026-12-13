@@ -243,9 +243,11 @@ class ShiftQaFixTests(unittest.TestCase):
         body = self._activate("qa_watch")
         wid = body["workflow_id"]
         self._deliver_and_run(wid, "D")
+        proposed = self._ask(wid, {"question": "Tell me when P2 gets back to seven days of cover."})
         approve = {
             "question": "Tell me when P2 gets back to seven days of cover.",
             "approve_watch": True,
+            "proposal_id": proposed["proposal"]["proposal_id"],
             "watch_product_id": "P2",
             "watch_threshold_days": 7,
         }
@@ -319,9 +321,11 @@ class ShiftQaFixTests(unittest.TestCase):
         body = self._activate("qa_watch_prop")
         wid = body["workflow_id"]
         self._deliver_and_run(wid, "D")
+        proposed = self._ask(wid, {"question": "Tell me when P2 gets back to seven days of cover."})
         approve = {
             "question": "Tell me when P2 gets back to seven days of cover.",
             "approve_watch": True,
+            "proposal_id": proposed["proposal"]["proposal_id"],
             "watch_product_id": "P2",
             "watch_threshold_days": 7,
         }

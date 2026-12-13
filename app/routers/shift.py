@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from typing import List, Optional
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -45,6 +46,7 @@ from app.services.shift.agent import (
     interpret_instruction,
     set_schedule_paused,
 )
+from app.services.shift import ask_routing, llm
 from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
 from app.services.shift.scheduler import compute_next_run_at, poll_once, public_schedule, schedule_int
@@ -117,13 +119,22 @@ async def plan_goal(
     return interpret_goal(body.goal)
 
 
+@router.get("/llm/status")
+async def llm_status(current_user: User = Depends(get_current_user_from_cookie)):
+    """Whether live model use is configured. No key, key source or full endpoint is ever returned."""
+    _require_user(current_user)
+    cfg = llm.get_config()
+    return {**cfg.public(), "rules_fallback": True}
+
+
 @router.post("/agent/interpret")
 async def agent_interpret(
     body: AgentActivateRequest,
     current_user: User = Depends(get_current_user_from_cookie),
 ):
-    _require_user(current_user)
-    return interpret_instruction(body.instruction)
+    user = _require_user(current_user)
+    # The model call is blocking network I/O: run it in the thread pool, never on the event loop.
+    return await run_in_threadpool(interpret_instruction, body.instruction, user_id=user.id)
 
 
 @router.post("/agent/activate")
@@ -139,10 +150,12 @@ async def agent_activate(
         check_job_create_allowed(db, user.id)
     except FairUseViolation as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    interpreted = await run_in_threadpool(interpret_instruction, body.instruction, user_id=user.id)
     try:
         result = activate_continuous_workflow(
             db,
             user.id,
+            interpreted=interpreted,
             instruction=body.instruction,
             sales_path=body.sales_path,
             inventory_path=body.inventory_path,
@@ -366,6 +379,10 @@ async def ask_workflow(
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
     _require_run_in_workflow(db, user, workflow_id, body.run_id)
+    route = None
+    if not body.approve_watch:
+        # Blocking provider call: thread pool, not the event loop. Approvals never consult a model.
+        route = await run_in_threadpool(ask_routing.model_route, body.question)
     try:
         return ask_shift(
             db,
@@ -376,6 +393,8 @@ async def ask_workflow(
             approve_watch=body.approve_watch,
             watch_product_id=body.watch_product_id,
             watch_threshold_days=body.watch_threshold_days,
+            proposal_id=body.proposal_id,
+            route=route,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

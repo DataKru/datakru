@@ -8,8 +8,9 @@ import math
 import os
 import re
 import threading
+import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 from pathlib import Path
@@ -18,17 +19,17 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.shift import ShiftRun, ShiftWorkflow
+from app.services.shift import ask_routing
 from app.services.shift import tools as shift_tools
+from app.services.shift.ask_routing import RoutedCall, RouteOutcome
 
 logger = logging.getLogger(__name__)
 
-BOUNDED_ASK_TOOLS = (
-    "compare_product_across_briefs",
-    "compute_extra_units_for_cover",
-    "create_cover_watch",
-    "list_watches",
-    "get_brief_summary",
-)
+# Registered tools the router (model or rules) may select. Every one is read-only; ``create_cover_watch``
+# only returns a proposal. Saving a watch is ``approve_cover_watch``, reachable only from the user's own
+# authenticated approval request, never from a model route.
+BOUNDED_ASK_TOOLS = tuple(ask_routing.TOOL_ARGS)
+PROPOSAL_TTL_SECONDS = 24 * 3600
 
 
 def _utcnow() -> str:
@@ -110,6 +111,28 @@ def _watch_lock(workflow_id: str) -> threading.Lock:
         return lock
 
 
+def _incomplete_reason(row: Dict[str, Any]) -> str:
+    status = row.get("sales_status")
+    if status == "missing":
+        return "no sales rows in the window; missing sales are not treated as zero demand"
+    if status == "zero":
+        return "zero units sold were recorded, so a stockout estimate would not be reliable"
+    if row.get("stock_on_hand") is None:
+        return "stock on hand is missing"
+    return "the inputs for this product are incomplete"
+
+
+def _cover_phrase(row: Dict[str, Any]) -> str:
+    """Describe a brief row using only its stored values; never fills in a number."""
+    days = row.get("days_remaining")
+    if days is not None:
+        return (
+            f"{days} days of cover (stock {row.get('stock_on_hand')}, "
+            f"sales rate {row.get('sales_rate')} units/day)"
+        )
+    return f"no cover estimate ({_incomplete_reason(row)})"
+
+
 def _brief_link(workflow_id: str, run_id: str) -> str:
     return f"/tools/shift?workflow_id={workflow_id}&run_id={run_id}"
 
@@ -136,13 +159,10 @@ def compare_product_across_briefs(
         current_brief = shift_tools.get_brief(db, user_id, workflow, run_id=current_run.run_id)
         row = _row_for(current_brief, product_id)
         as_of = current_brief.get("as_of_date")
-        if row and row.get("days_remaining") is not None:
-            now_line = (
-                f"On {as_of}, {product_id} has {row.get('days_remaining')} days of cover "
-                f"(stock {row.get('stock_on_hand')}, selling about {row.get('sales_rate')} units/day)."
-            )
+        if row:
+            now_line = f"On {as_of}, {product_id} has {_cover_phrase(row)}."
         else:
-            now_line = f"On {as_of}, {product_id} is in this brief."
+            now_line = f"On {as_of}, {product_id} is not in this brief."
         answer = (
             "This is your first verified brief, so it sets the baseline and there is nothing earlier to compare yet. "
             f"{now_line} "
@@ -183,13 +203,20 @@ def compare_product_across_briefs(
         }
     newly = product_id.upper() in {p.upper() for p in ((current.get("diff") or {}).get("newly_at_risk") or [])}
     answer = (
-        f"{product_id} moved from {prev.get('days_remaining')} days of cover "
-        f"(stock {prev.get('stock_on_hand')}, sales rate {prev.get('sales_rate')} units/day on {previous.get('as_of_date')}) "
-        f"to {cur.get('days_remaining')} days "
-        f"(stock {cur.get('stock_on_hand')}, sales rate {cur.get('sales_rate')} units/day on {current.get('as_of_date')})."
+        f"{product_id} moved from {_cover_phrase(prev)} on {previous.get('as_of_date')} "
+        f"to {_cover_phrase(cur)} on {current.get('as_of_date')}."
     )
+    threshold = f"{workflow.risk_days}-day threshold"
     if newly:
-        answer += f" Shift marked {product_id} newly at risk because cover fell below the {workflow.risk_days}-day threshold."
+        answer += f" Shift marked {product_id} newly at risk because cover fell below the {threshold}."
+    elif cur.get("days_remaining") is not None and prev.get("days_remaining") is not None:
+        # State the premise accurately: do not let "why did it become a risk" imply a risk that is not there.
+        if cur.get("at_risk") and prev.get("at_risk"):
+            answer += f" {product_id} was already below the {threshold} in the previous brief."
+        elif prev.get("at_risk") and not cur.get("at_risk"):
+            answer += f" {product_id} is no longer at risk: it is back above the {threshold}."
+        elif not cur.get("at_risk"):
+            answer += f" {product_id} is not at risk in either brief (cover stays above the {threshold})."
     answer = _annotate_answer(
         answer,
         as_of_date=current.get("as_of_date"),
@@ -459,91 +486,211 @@ def compute_extra_units_for_cover(
     }
 
 
+def _active_watch(watches: List[Dict[str, Any]], product_id: str, threshold_days: float) -> Optional[Dict[str, Any]]:
+    return next(
+        (
+            w
+            for w in watches
+            if str(w.get("product_id", "")).upper() == product_id.upper()
+            and w.get("condition", "days_remaining_gte") == "days_remaining_gte"
+            and abs(float(w.get("threshold_days") or 0) - float(threshold_days)) < 1e-9
+            and w.get("status") in ("active", "waiting", "paused")
+        ),
+        None,
+    )
+
+
+def _valid_threshold(value: Any) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("threshold_days must be a number")
+    if not (0 < number <= ask_routing.DAYS_RANGE[1]):
+        raise ValueError(f"threshold_days must be greater than 0 and at most {int(ask_routing.DAYS_RANGE[1])}")
+    return number
+
+
+def _parse_ts(value: Any) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+
+
 def create_cover_watch(
     db: Session,
     workflow: ShiftWorkflow,
     *,
+    user_id: int,
     product_id: str,
     threshold_days: float = 7,
-    approved: bool = False,
 ) -> Dict[str, Any]:
-    product_id = product_id.upper()
-    proposal = {
-        "product_id": product_id,
-        "condition": "days_remaining_gte",
-        "threshold_days": float(threshold_days),
-        "summary": f"Notify when {product_id} reaches {threshold_days:g}+ days of cover.",
-    }
-    if not approved:
-        for w in (workflow.rules or {}).get("watches") or []:
-            if (
-                str(w.get("product_id", "")).upper() == product_id
-                and w.get("condition", "days_remaining_gte") == "days_remaining_gte"
-                and abs(float(w.get("threshold_days") or 0) - float(threshold_days)) < 1e-9
-                and w.get("status") in ("active", "waiting", "paused")
-            ):
-                return {
-                    "tool": "create_cover_watch",
-                    "status": "ok",
-                    "already_exists": True,
-                    "answer": f"Already watching {product_id} for ≥ {threshold_days:g} days of cover. Nothing to approve.",
-                    "watch": w,
-                }
-        return {
-            "tool": "create_cover_watch",
-            "status": "needs_approval",
-            "answer": (
-                f"Proposed watch: {proposal['summary']} "
-                "Approve to save it. Shift will evaluate after each new verified brief."
-            ),
-            "proposal": proposal,
-        }
-    # Approving the same proposal twice (double-click, retry, second tab) must not
-    # create a second watch. Serialize per workflow and re-read the stored rules.
+    """Registered tool: PROPOSE a cover watch. It never saves one.
+
+    The proposal is recorded server-side, bound to this user, workflow, action and parameters. Only
+    ``approve_cover_watch`` (the user's own approval request) can turn it into a watch.
+    """
+    product_id = str(product_id).strip()
+    threshold = _valid_threshold(threshold_days)
+    summary = f"Notify when {product_id} reaches {threshold:g}+ days of cover."
     with _watch_lock(workflow.workflow_id):
         db.refresh(workflow)
         rules = dict(workflow.rules or {})
-        watches = list(rules.get("watches") or [])
-        existing = next(
-            (
-                w
-                for w in watches
-                if str(w.get("product_id", "")).upper() == product_id
-                and w.get("condition", "days_remaining_gte") == "days_remaining_gte"
-                and abs(float(w.get("threshold_days") or 0) - float(threshold_days)) < 1e-9
-                and w.get("status") in ("active", "waiting", "paused")
-            ),
-            None,
-        )
+        existing = _active_watch(list(rules.get("watches") or []), product_id, threshold)
         if existing:
             return {
                 "tool": "create_cover_watch",
                 "status": "ok",
                 "already_exists": True,
-                "answer": f"Already watching {product_id} for ≥ {threshold_days:g} days of cover.",
+                "answer": f"Already watching {product_id} for ≥ {threshold:g} days of cover. Nothing to approve.",
                 "watch": existing,
             }
-        watch_id = str(uuid.uuid4())
-        watch = {
-            "watch_id": watch_id,
+        now = datetime.now(timezone.utc)
+        proposals = [
+            p
+            for p in (rules.get("pending_proposals") or [])
+            if isinstance(p, dict)
+            and not (
+                p.get("status") == "pending"
+                and (_parse_ts(p.get("expires_at")) or now) < now
+            )
+        ]
+        proposal = next(
+            (
+                p
+                for p in proposals
+                if p.get("status") == "pending"
+                and p.get("user_id") == user_id
+                and p.get("workflow_id") == workflow.workflow_id
+                and p.get("action") == "create_cover_watch"
+                and str((p.get("params") or {}).get("product_id", "")).upper() == product_id.upper()
+                and abs(float((p.get("params") or {}).get("threshold_days") or 0) - threshold) < 1e-9
+            ),
+            None,
+        )
+        if proposal is None:
+            proposal = {
+                "proposal_id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "workflow_id": workflow.workflow_id,
+                "action": "create_cover_watch",
+                "params": {"product_id": product_id, "threshold_days": threshold},
+                "status": "pending",
+                "created_at": _utcnow(),
+                "expires_at": (now + timedelta(seconds=PROPOSAL_TTL_SECONDS)).isoformat(),
+            }
+            proposals.append(proposal)
+            rules["pending_proposals"] = proposals[-30:]
+            workflow.rules = rules
+            db.commit()
+            db.refresh(workflow)
+    return {
+        "tool": "create_cover_watch",
+        "status": "needs_approval",
+        "answer": f"Proposed watch: {summary} Approve to save it. Shift will evaluate after each new verified brief.",
+        "proposal": {
+            "proposal_id": proposal["proposal_id"],
+            "action": "create_cover_watch",
             "product_id": product_id,
             "condition": "days_remaining_gte",
-            "threshold_days": float(threshold_days),
+            "threshold_days": threshold,
+            "summary": summary,
+        },
+    }
+
+
+def approve_cover_watch(
+    db: Session,
+    workflow: ShiftWorkflow,
+    *,
+    user_id: int,
+    proposal_id: Optional[str] = None,
+    product_id: Optional[str] = None,
+    threshold_days: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Save a watch because the authenticated user approved it. Idempotent.
+
+    Called only from the approval request. Nothing a model returns can reach this function. When a
+    ``proposal_id`` is given it must belong to this user and workflow, be unexpired, and match any
+    parameters sent with the approval; approving the same proposal again returns the same watch.
+    """
+    with _watch_lock(workflow.workflow_id):
+        db.refresh(workflow)
+        rules = dict(workflow.rules or {})
+        proposals = [p for p in (rules.get("pending_proposals") or []) if isinstance(p, dict)]
+        if not proposal_id:
+            raise ValueError("Approval must refer to a proposal Shift made. Ask again to get one.")
+        proposal = next((p for p in proposals if p.get("proposal_id") == proposal_id), None)
+        if (
+            proposal is None
+            or proposal.get("user_id") != user_id
+            or proposal.get("workflow_id") != workflow.workflow_id
+            or proposal.get("action") != "create_cover_watch"
+        ):
+            raise ValueError("This proposal was not found for your workflow. Ask again to get a new one.")
+        params = proposal.get("params") or {}
+        if product_id is not None and str(product_id).upper() != str(params.get("product_id", "")).upper():
+            raise ValueError("This approval does not match the proposal it refers to.")
+        if threshold_days is not None and abs(_valid_threshold(threshold_days) - float(params.get("threshold_days") or 0)) > 1e-9:
+            raise ValueError("This approval does not match the proposal it refers to.")
+        product_id, threshold_days = params.get("product_id"), params.get("threshold_days")
+        if proposal.get("status") == "approved" and proposal.get("watch_id"):
+            done = next((w for w in (rules.get("watches") or []) if w.get("watch_id") == proposal["watch_id"]), None)
+            if done:
+                return {
+                    "tool": "create_cover_watch",
+                    "status": "ok",
+                    "already_exists": True,
+                    "answer": f"Already watching {done.get('product_id')} for ≥ {float(done.get('threshold_days')):g} days of cover.",
+                    "watch": done,
+                }
+        if proposal.get("status") == "pending":
+            expires = _parse_ts(proposal.get("expires_at"))
+            if expires and expires < datetime.now(timezone.utc):
+                raise ValueError("This proposal has expired. Ask again to get a new one.")
+        product_id = str(product_id).strip()
+        threshold = _valid_threshold(threshold_days)
+
+        watches = list(rules.get("watches") or [])
+        existing = _active_watch(watches, product_id, threshold)
+        if existing:
+            if proposal.get("status") == "pending":
+                proposal.update(status="approved", watch_id=existing.get("watch_id"), approved_at=_utcnow())
+                rules["pending_proposals"] = proposals
+                workflow.rules = rules
+                db.commit()
+                db.refresh(workflow)
+            return {
+                "tool": "create_cover_watch",
+                "status": "ok",
+                "already_exists": True,
+                "answer": f"Already watching {product_id.upper()} for ≥ {threshold:g} days of cover.",
+                "watch": existing,
+            }
+        watch = {
+            "watch_id": str(uuid.uuid4()),
+            "product_id": product_id.upper(),
+            "condition": "days_remaining_gte",
+            "threshold_days": threshold,
             "status": "active",
             "created_at": _utcnow(),
             "triggered_at": None,
             "triggered_run_id": None,
             "paused": False,
+            "approved_by_user_id": user_id,
+            "proposal_id": proposal["proposal_id"],
         }
         watches.append(watch)
+        proposal.update(status="approved", watch_id=watch["watch_id"], approved_at=_utcnow())
         rules["watches"] = watches
+        rules["pending_proposals"] = proposals[-30:]
         workflow.rules = rules
         db.commit()
         db.refresh(workflow)
     return {
         "tool": "create_cover_watch",
         "status": "ok",
-        "answer": f"Watch saved for {product_id} ≥ {threshold_days:g} days of cover.",
+        "answer": f"Watch saved for {watch['product_id']} ≥ {threshold:g} days of cover.",
         "watch": watch,
     }
 
@@ -689,72 +836,249 @@ def _evaluate_watches_locked(db: Session, workflow: ShiftWorkflow, run: ShiftRun
     return posted
 
 
-def _rule_route(question: str) -> Tuple[str, Dict[str, Any]]:
-    text = (question or "").strip()
-    lower = text.lower()
-    m_prod = re.search(r"\b(p\d+)\b", lower, re.I)
-    product = (m_prod.group(1) if m_prod else "P2").upper()
-    if re.search(r"extra units|how many.*(units|more).*cover|give .+ \d+ days", lower):
-        m_days = re.search(r"(\d+(?:\.\d+)?)\s*days?", lower)
-        target = float(m_days.group(1)) if m_days else 14.0
-        return "compute_extra_units_for_cover", {"product_id": product, "target_days": target}
-    if re.search(r"tell me when|watch|notify|gets? back|reaches?", lower):
-        m_days = re.search(r"(\d+(?:\.\d+)?)\s*days?", lower)
-        threshold = float(m_days.group(1)) if m_days else 7.0
-        return "create_cover_watch", {"product_id": product, "threshold_days": threshold, "approved": False}
-    if re.search(r"list watch|my watches|active watch", lower):
-        return "list_watches", {}
-    if re.search(r"which products|what.*at risk|products at risk|summary|status", lower) and not re.search(
-        r"\bwhy\b|changed|became", lower
-    ):
-        return "get_brief_summary", {}
-    if re.search(r"why|newly at risk|became|changed", lower):
-        return "compare_product_across_briefs", {"product_id": product}
-    return "compare_product_across_briefs", {"product_id": product}
-
-
-def _model_route(question: str) -> Optional[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
-    if os.getenv("SHIFT_LLM_DISABLED", "").lower() in ("1", "true", "yes"):
-        return None
-    api_key = os.getenv("SHIFT_LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("ATLAS_LLM_API_KEY")
-    if not api_key:
-        return None
-    provider = os.getenv("SHIFT_LLM_PROVIDER") or os.getenv("ATLAS_LLM_PROVIDER") or "openai"
-    model = os.getenv("SHIFT_LLM_MODEL") or os.getenv("ATLAS_LLM_MODEL") or "gpt-4o-mini"
-    base_url = os.getenv("SHIFT_LLM_BASE_URL") or os.getenv("ATLAS_LLM_BASE_URL") or None
+def _verified_products(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Optional[str]) -> List[str]:
+    """Product ids in the brief being asked about ([] when there is no verified brief yet)."""
     try:
-        from openai import OpenAI
+        run = _verified_run_for_ask(db, user_id, workflow, run_id)
+    except ValueError:
+        return []
+    brief = run.brief_json if isinstance(run.brief_json, dict) else {}
+    return [str(r.get("product_id")) for r in (brief.get("rows") or []) if r.get("product_id") is not None]
 
-        client = OpenAI(api_key=api_key, base_url=base_url)
-        prompt = (
-            "Choose one tool from "
-            + ", ".join(BOUNDED_ASK_TOOLS)
-            + " and return JSON "
-            '{"tool":"...","args":{...}} for this Shift question. '
-            "Args may include product_id, target_days, threshold_days, approved(bool).\n"
-            f"Question: {question}"
+
+def _canonical_product(product_id: Any, known: List[str]) -> Optional[str]:
+    wanted = str(product_id or "").strip().lower()
+    return next((p for p in known if p.lower() == wanted), None) if wanted else None
+
+
+def summarize_changes_since_previous_brief(
+    db: Session, user_id: int, workflow: ShiftWorkflow, *, run_id: Optional[str] = None
+) -> Dict[str, Any]:
+    """Compare the shown verified brief with its recorded predecessor. Values come only from the two briefs."""
+    current_run = _verified_run_for_ask(db, user_id, workflow, run_id)
+    previous_run = _previous_verified_run(db, workflow, current_run)
+    current = shift_tools.get_brief(db, user_id, workflow, run_id=current_run.run_id)
+    if not previous_run:
+        return {
+            "tool": "summarize_changes_since_previous_brief",
+            "status": "baseline",
+            "answer": _annotate_answer(
+                "This is your first verified brief, so it sets the baseline and there is nothing earlier to compare "
+                "yet. Changes will appear after the next delivery is processed.",
+                as_of_date=current.get("as_of_date"),
+                workflow_id=workflow.workflow_id,
+                run_id=current_run.run_id,
+            ),
+            "as_of_date": current.get("as_of_date"),
+            "brief_url": _brief_link(workflow.workflow_id, current_run.run_id),
+            "evidence": {"current_run_id": current_run.run_id, "previous_run_id": None, "baseline": True},
+        }
+    previous = shift_tools.get_brief(db, user_id, workflow, run_id=previous_run.run_id)
+    prev_rows = {str(r.get("product_id")): r for r in previous.get("rows") or []}
+    cur_rows = {str(r.get("product_id")): r for r in current.get("rows") or []}
+    improved: List[Dict[str, Any]] = []
+    worsened: List[Dict[str, Any]] = []
+    unchanged: List[str] = []
+    not_comparable: List[str] = []
+    for pid, cur in cur_rows.items():
+        prev = prev_rows.get(pid)
+        if prev is None:
+            continue
+        c, p = cur.get("days_remaining"), prev.get("days_remaining")
+        if c is None or p is None:
+            not_comparable.append(pid)
+        elif float(c) > float(p):
+            improved.append({"product_id": pid, "previous_days": p, "current_days": c})
+        elif float(c) < float(p):
+            worsened.append({"product_id": pid, "previous_days": p, "current_days": c})
+        else:
+            unchanged.append(pid)
+    diff = current.get("diff") or {}
+    newly = list(diff.get("newly_at_risk") or [])
+    cleared = list(diff.get("cleared_risk") or [])
+    added = sorted(set(cur_rows) - set(prev_rows))
+    removed = sorted(set(prev_rows) - set(cur_rows))
+
+    def fmt(items: List[Dict[str, Any]]) -> str:
+        shown = [f"{i['product_id']} ({i['previous_days']} → {i['current_days']} days)" for i in items[:8]]
+        more = f" and {len(items) - 8} more" if len(items) > 8 else ""
+        return ", ".join(shown) + more
+
+    parts = [
+        f"Compared with the previous verified brief (as of {previous.get('as_of_date')}), "
+        f"the brief as of {current.get('as_of_date')} shows:"
+    ]
+    parts.append(f"Improved (more days of cover): {fmt(improved) if improved else 'none'}.")
+    parts.append(f"Worsened (fewer days of cover): {fmt(worsened) if worsened else 'none'}.")
+    parts.append(f"Newly at risk: {', '.join(newly) if newly else 'none'}.")
+    parts.append(f"Cleared risk: {', '.join(cleared) if cleared else 'none'}.")
+    if not_comparable:
+        parts.append(f"Not comparable (no cover estimate in one of the briefs): {', '.join(sorted(not_comparable))}.")
+    if added or removed:
+        parts.append(
+            "New in this brief: " + (", ".join(added) or "none") + "; no longer present: " + (", ".join(removed) or "none") + "."
         )
-        resp = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": "Return only compact JSON."},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0,
+    answer = _annotate_answer(
+        " ".join(parts),
+        as_of_date=current.get("as_of_date"),
+        workflow_id=workflow.workflow_id,
+        run_id=current_run.run_id,
+    )
+    return {
+        "tool": "summarize_changes_since_previous_brief",
+        "status": "ok",
+        "answer": answer,
+        "as_of_date": current.get("as_of_date"),
+        "brief_url": _brief_link(workflow.workflow_id, current_run.run_id),
+        "evidence": {
+            "current_run_id": current_run.run_id,
+            "previous_run_id": previous_run.run_id,
+            "current_as_of_date": current.get("as_of_date"),
+            "previous_as_of_date": previous.get("as_of_date"),
+            "improved": improved,
+            "worsened": worsened,
+            "unchanged": unchanged,
+            "not_comparable": not_comparable,
+            "newly_at_risk": newly,
+            "cleared_risk": cleared,
+            "added": added,
+            "removed": removed,
+        },
+    }
+
+
+def list_unassessable_products(
+    db: Session, user_id: int, workflow: ShiftWorkflow, *, run_id: Optional[str] = None
+) -> Dict[str, Any]:
+    """Products the brief could not assess, with the recorded reason for each."""
+    run = _verified_run_for_ask(db, user_id, workflow, run_id)
+    brief = shift_tools.get_brief(db, user_id, workflow, run_id=run.run_id)
+    rows = brief.get("rows") or []
+    items = [
+        {
+            "product_id": r.get("product_id"),
+            "sales_status": r.get("sales_status"),
+            "reason": _incomplete_reason(r),
+            "stock_on_hand": r.get("stock_on_hand"),
+        }
+        for r in rows
+        if r.get("incomplete") or r.get("days_remaining") is None
+    ]
+    if items:
+        listing = "; ".join(f"{i['product_id']} ({i['reason']})" for i in items)
+        answer = (
+            f"{len(items)} of {len(rows)} products cannot be assessed in the brief as of {brief.get('as_of_date')}: "
+            f"{listing}. Shift does not guess these; fix or refresh the data to include them."
         )
-        raw = (resp.choices[0].message.content or "").strip()
-        raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        parsed = json.loads(raw)
-        tool = parsed.get("tool")
-        args = parsed.get("args") or {}
-        if tool not in BOUNDED_ASK_TOOLS:
-            return None
-        return tool, args, {"provider": provider, "model": model, "used_model": True}
-    except Exception as exc:
-        name = type(exc).__name__
-        reason = "rate_limited" if "RateLimit" in name else "provider_unavailable"
-        logger.info("Ask Shift model route fell back (%s)", reason)
-        return None
+    else:
+        answer = f"All {len(rows)} products in the brief as of {brief.get('as_of_date')} could be assessed."
+    return {
+        "tool": "list_unassessable_products",
+        "status": "ok",
+        "answer": _annotate_answer(
+            answer, as_of_date=brief.get("as_of_date"), workflow_id=workflow.workflow_id, run_id=run.run_id
+        ),
+        "as_of_date": brief.get("as_of_date"),
+        "brief_url": _brief_link(workflow.workflow_id, run.run_id),
+        "evidence": {"run_id": run.run_id, "as_of_date": brief.get("as_of_date"), "unassessable": items, "total": len(rows)},
+    }
+
+
+def explain_data_sources(
+    db: Session, user_id: int, workflow: ShiftWorkflow, *, run_id: Optional[str] = None
+) -> Dict[str, Any]:
+    """Where the numbers came from, taken from the run's recorded evidence."""
+    run = _verified_run_for_ask(db, user_id, workflow, run_id)
+    brief = shift_tools.get_brief(db, user_id, workflow, run_id=run.run_id)
+    ev = shift_tools.get_evidence(db, user_id, workflow, run_id=run.run_id)
+    mapping = ev.get("mapping") or {}
+    window = ev.get("sales_window") or {}
+    sales_name = os.path.basename(ev.get("sales_path") or "") or "the sales file"
+    inv_name = os.path.basename(ev.get("inventory_path") or "") or "the inventory file"
+    parts = [
+        f"These numbers come from {sales_name} (sales) and {inv_name} (inventory), "
+        f"for the brief as of {brief.get('as_of_date')}."
+    ]
+    if window.get("start") and window.get("end"):
+        parts.append(f"Sales were averaged over {window['start']} to {window['end']} ({brief.get('lookback_days')} days).")
+    parts.append(
+        f"Days of cover = stock on hand ÷ average units sold per day; a product is at risk when cover is below "
+        f"{brief.get('risk_days')} days."
+    )
+    if mapping:
+        described = []
+        for dataset in ("sales", "inventory"):
+            cols = [
+                column if column == canonical else f"{column} → {canonical}"
+                for canonical, column in (mapping.get(dataset) or {}).items()
+            ]
+            if cols:
+                described.append(f"{dataset} columns " + ", ".join(cols))
+        if described:
+            parts.append("Mapping used: " + "; ".join(described) + ".")
+    quality = brief.get("quality_summary") or {}
+    headline = quality.get("headline") or quality.get("status")
+    if isinstance(headline, str) and headline:
+        parts.append(f"Data quality: {headline}.")
+    parts.append("Open the evidence panel for the saved files, the quality report and the lineage graph.")
+    return {
+        "tool": "explain_data_sources",
+        "status": "ok",
+        "answer": _annotate_answer(
+            " ".join(parts), as_of_date=brief.get("as_of_date"), workflow_id=workflow.workflow_id, run_id=run.run_id
+        ),
+        "as_of_date": brief.get("as_of_date"),
+        "brief_url": _brief_link(workflow.workflow_id, run.run_id),
+        "evidence": {
+            "run_id": run.run_id,
+            "as_of_date": brief.get("as_of_date"),
+            "sales_file": sales_name,
+            "inventory_file": inv_name,
+            "sales_window": window,
+            "mapping": mapping,
+            "lineage_url": ev.get("lineage_url"),
+            "explore_url": ev.get("explore_url"),
+            "jobs_url": ev.get("jobs_url"),
+        },
+    }
+
+
+CAPABILITIES = (
+    "Which products are at risk",
+    "Why a product changed (for example: Why did P2 become a risk?)",
+    "How many extra units a product needs for N days of cover",
+    "What improved or worsened since the previous verified brief",
+    "Which products cannot be assessed because data is missing",
+    "Where the numbers came from",
+    "Notify you when a product gets back to N days of cover (you approve before it is saved)",
+)
+
+
+def _clarify_result(reason: Optional[str], known: List[str]) -> Dict[str, Any]:
+    if reason == "no_product":
+        hint = f" Products in this brief: {', '.join(known[:12])}{'…' if len(known) > 12 else ''}." if known else ""
+        answer = "Which product do you mean? Please name it in your question." + hint
+    else:
+        answer = "I am not sure what you are asking. Could you rephrase it, naming a product if it is about one?"
+    return {"tool": "clarify", "status": "needs_clarification", "answer": answer, "clarification": True}
+
+
+def _unsupported_result() -> Dict[str, Any]:
+    return {
+        "tool": "unsupported",
+        "status": "unsupported",
+        "answer": "I can't answer that from your verified brief. I can help with: " + "; ".join(CAPABILITIES) + ".",
+        "clarification": False,
+    }
+
+
+def _stale_note(workflow: ShiftWorkflow, result: Dict[str, Any]) -> str:
+    if workflow.status == "stale" and result.get("as_of_date"):
+        return (
+            f" Note: the latest data refresh did not complete, so this uses the last verified brief "
+            f"(as of {result['as_of_date']})."
+        )
+    return ""
 
 
 def ask_shift(
@@ -767,82 +1091,144 @@ def ask_shift(
     approve_watch: bool = False,
     watch_product_id: Optional[str] = None,
     watch_threshold_days: Optional[float] = None,
+    proposal_id: Optional[str] = None,
+    route: Optional[RouteOutcome] = None,
 ) -> Dict[str, Any]:
-    tool_calls: List[Dict[str, Any]] = []
-    meta = {"provider": None, "model": None, "used_model": False, "fallback_reason": None}
-    routed = _model_route(question)
-    if routed:
-        tool, args, meta = routed
-    else:
-        tool, args = _rule_route(question)
-        meta["fallback_reason"] = meta.get("fallback_reason") or "rules"
-        meta["used_model"] = False
+    """Answer a question with one registered tool, or record the user's explicit watch approval.
+
+    ``route`` lets the API layer run the model call off the event loop first. The model only selects a tool;
+    every number in the answer is produced by the tool from stored, verified briefs.
+    """
+    started = time.monotonic()
+    known = _verified_products(db, user_id, workflow, run_id)
+    ignored_args: List[str] = []
 
     if approve_watch:
-        tool = "create_cover_watch"
-        args = {
-            "product_id": watch_product_id or args.get("product_id") or "P2",
-            "threshold_days": watch_threshold_days if watch_threshold_days is not None else args.get("threshold_days", 7),
-            "approved": True,
+        # A user's approval. No model is consulted and nothing a model said can reach this branch.
+        meta: Dict[str, Any] = {
+            "provider": None,
+            "model": None,
+            "used_model": False,
+            "fallback_reason": None,
+            "approval": "user",
+            "selected_tool": "create_cover_watch",
         }
-
-    if tool == "compare_product_across_briefs":
-        result = compare_product_across_briefs(
-            db,
-            user_id,
-            workflow,
-            product_id=str(args.get("product_id") or "P2"),
-            run_id=run_id,
-        )
-    elif tool == "compute_extra_units_for_cover":
-        result = compute_extra_units_for_cover(
-            db,
-            user_id,
-            workflow,
-            product_id=str(args.get("product_id") or "P2"),
-            target_days=float(args.get("target_days") or 14),
-            run_id=run_id,
-        )
-    elif tool == "create_cover_watch":
-        result = create_cover_watch(
-            db,
-            workflow,
-            product_id=str(args.get("product_id") or "P2"),
-            threshold_days=float(args.get("threshold_days") or 7),
-            approved=bool(args.get("approved")),
-        )
-    elif tool == "list_watches":
-        result = list_watches(workflow)
+        tool, args = "create_cover_watch", {"product_id": watch_product_id, "threshold_days": watch_threshold_days}
+        if watch_product_id and known and _canonical_product(watch_product_id, known) is None:
+            result = _clarify_result("no_product", known)
+            result["answer"] = f"{watch_product_id} is not in this verified brief, so no watch was saved."
+        else:
+            result = approve_cover_watch(
+                db,
+                workflow,
+                user_id=user_id,
+                proposal_id=proposal_id,
+                product_id=_canonical_product(watch_product_id, known) or watch_product_id,
+                threshold_days=watch_threshold_days,
+            )
     else:
-        verified = _verified_run_for_ask(db, user_id, workflow, run_id)
-        brief = shift_tools.get_brief(db, user_id, workflow, run_id=verified.run_id)
-        at_risk = [r["product_id"] for r in brief.get("rows") or [] if r.get("at_risk")]
-        answer = f"As-of {brief.get('as_of_date')}: {len(at_risk)} products at risk ({', '.join(at_risk) or 'none'})."
-        answer = _annotate_answer(
-            answer,
-            as_of_date=brief.get("as_of_date"),
-            workflow_id=workflow.workflow_id,
-            run_id=verified.run_id,
-        )
-        result = {
-            "tool": "get_brief_summary",
-            "status": "ok",
-            "answer": answer,
-            "as_of_date": brief.get("as_of_date"),
-            "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
-            "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "at_risk": at_risk},
-        }
+        outcome = route or ask_routing.model_route(question)
+        if outcome.call is not None:
+            call, meta = outcome.call, dict(outcome.meta)
+        else:
+            call = ask_routing.rules_route(question, known)
+            meta = dict(outcome.meta)
+            meta["used_model"] = False
+            meta["fallback_reason"] = meta.get("fallback_reason") or "rules"
+            meta["selected_tool"] = call.tool
+        tool, args = call.tool, dict(call.args)
+        if meta.get("ignored_fields"):
+            ignored_args = list(meta["ignored_fields"])
 
-    tool_calls.append(
+        if tool in ask_routing.PRODUCT_TOOLS:
+            canonical = _canonical_product(args.get("product_id"), known) if known else args.get("product_id")
+            if not args.get("product_id"):
+                tool, result = "clarify", _clarify_result("no_product", known)
+            elif known and canonical is None:
+                tool = "clarify"
+                result = _clarify_result("no_product", known)
+                result["answer"] = (
+                    f"I can't find {args.get('product_id')} in this verified brief. "
+                    f"Products in this brief: {', '.join(known[:12])}{'…' if len(known) > 12 else ''}."
+                )
+                meta["validation"] = "product_not_in_brief"
+            else:
+                args["product_id"] = canonical or args["product_id"]
+                result = None  # dispatched below
+        else:
+            result = None
+
+        if result is None:
+            if tool == "clarify":
+                result = _clarify_result(call.reason, known)
+            elif tool == "unsupported":
+                result = _unsupported_result()
+            elif tool == "compare_product_across_briefs":
+                result = compare_product_across_briefs(db, user_id, workflow, product_id=args["product_id"], run_id=run_id)
+            elif tool == "compute_extra_units_for_cover":
+                result = compute_extra_units_for_cover(
+                    db,
+                    user_id,
+                    workflow,
+                    product_id=args["product_id"],
+                    target_days=float(args.get("target_days") or 14),
+                    run_id=run_id,
+                )
+            elif tool == "create_cover_watch":
+                result = create_cover_watch(
+                    db,
+                    workflow,
+                    user_id=user_id,
+                    product_id=args["product_id"],
+                    threshold_days=float(args.get("threshold_days") or 7),
+                )
+            elif tool == "list_watches":
+                result = list_watches(workflow)
+            elif tool == "summarize_changes_since_previous_brief":
+                result = summarize_changes_since_previous_brief(db, user_id, workflow, run_id=run_id)
+            elif tool == "list_unassessable_products":
+                result = list_unassessable_products(db, user_id, workflow, run_id=run_id)
+            elif tool == "explain_data_sources":
+                result = explain_data_sources(db, user_id, workflow, run_id=run_id)
+            else:
+                verified = _verified_run_for_ask(db, user_id, workflow, run_id)
+                brief = shift_tools.get_brief(db, user_id, workflow, run_id=verified.run_id)
+                at_risk = [r["product_id"] for r in brief.get("rows") or [] if r.get("at_risk")]
+                answer = (
+                    f"As-of {brief.get('as_of_date')}: {len(at_risk)} product{'s' if len(at_risk) != 1 else ''} "
+                    f"at risk ({', '.join(at_risk) or 'none'})."
+                )
+                result = {
+                    "tool": "get_brief_summary",
+                    "status": "ok",
+                    "answer": _annotate_answer(
+                        answer, as_of_date=brief.get("as_of_date"), workflow_id=workflow.workflow_id, run_id=verified.run_id
+                    ),
+                    "as_of_date": brief.get("as_of_date"),
+                    "brief_url": _brief_link(workflow.workflow_id, verified.run_id),
+                    "evidence": {"run_id": brief.get("run_id"), "as_of_date": brief.get("as_of_date"), "at_risk": at_risk},
+                }
+
+    note = _stale_note(workflow, result)
+    if note and result.get("answer"):
+        result["answer"] = result["answer"].replace(" Brief: ", note + " Brief: ", 1) if " Brief: " in result["answer"] else result["answer"] + note
+
+    meta["selected_tool"] = result.get("tool") or tool
+    meta["result"] = result.get("status") or "ok"
+    meta["execution_ms"] = int((time.monotonic() - started) * 1000)
+    if ignored_args:
+        meta["ignored_fields"] = ignored_args
+
+    tool_calls = [
         {
             "at": _utcnow(),
             "tool": result.get("tool") or tool,
             "status": result.get("status") or "ok",
-            "input": args,
+            "input": {k: v for k, v in args.items() if v is not None},
             "result": {k: result.get(k) for k in ("extra_units", "proposal", "watch", "evidence") if k in result},
             "explanation": result.get("answer"),
         }
-    )
+    ]
     rules = dict(workflow.rules or {})
     history = list((rules.get("ask_history") or []))
     history.append(
@@ -859,6 +1245,7 @@ def ask_shift(
     workflow.rules = rules
     db.commit()
 
+    watches_view = list_watches(workflow)
     return {
         "workflow_id": workflow.workflow_id,
         "question": question,
@@ -872,10 +1259,10 @@ def ask_shift(
         "precision": result.get("precision") or (result.get("evidence") or {}).get("precision"),
         "as_of_date": result.get("as_of_date") or (result.get("evidence") or {}).get("as_of_date"),
         "brief_url": result.get("brief_url") or (result.get("evidence") or {}).get("brief_url"),
-        "run_id": (result.get("evidence") or {}).get("run_id")
-        or (result.get("evidence") or {}).get("current_run_id"),
+        "run_id": (result.get("evidence") or {}).get("run_id") or (result.get("evidence") or {}).get("current_run_id"),
+        "needs_clarification": result.get("status") == "needs_clarification",
         "interpreter": "model" if meta.get("used_model") else "rules",
         "interpreter_meta": meta,
-        "watches": list_watches(workflow).get("watches"),
-        "notifications": list_watches(workflow).get("notifications"),
+        "watches": watches_view.get("watches"),
+        "notifications": watches_view.get("notifications"),
     }

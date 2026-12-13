@@ -15,8 +15,9 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models.shift import ShiftWorkflow
 from app.schemas.shift import MappingConfirm
+from app.services.shift import interpretation, llm
 from app.services.shift import tools as shift_tools
-from app.services.shift.planner import interpret_goal, match_stockout_goal
+from app.services.shift.planner import build_stockout_plan, interpret_goal, match_stockout_goal
 
 logger = logging.getLogger(__name__)
 
@@ -88,107 +89,102 @@ def _rule_schedule_from_text(text: str) -> Dict[str, Any]:
     }
 
 
-def interpret_instruction(instruction: str) -> Dict[str, Any]:
+def interpret_instruction(
+    instruction: str,
+    *,
+    user_id: Optional[int] = None,
+    config: Optional[llm.LLMConfig] = None,
+) -> Dict[str, Any]:
     """
     Interpret a natural-language Shift instruction.
 
-    Uses the configured LLM provider/model when available; otherwise a
-    deterministic stockout interpreter. Never exposes credentials or raw
-    provider errors to the client.
+    The configured model (shared provider layer in ``llm.py``) proposes a typed structure that is validated
+    strictly; if it is unavailable, rejected or disabled, the deterministic rules interpreter answers.
+    The model never writes user-facing text and never runs anything. Diagnostics (provider, model, latency,
+    tokens, fallback reason) are returned under ``interpreter_meta`` and contain no credentials.
     """
     text = (instruction or "").strip() or DEFAULT_INSTRUCTION
     plan = interpret_goal(text)
     sched = _rule_schedule_from_text(text)
-    hour = sched["hour"]
-    minute = sched["minute"]
-    risk_days = sched["risk_days"]
-    lookback_days = sched["lookback_days"]
+    hour, minute = sched["hour"], sched["minute"]
+    risk_days, lookback_days = sched["risk_days"], sched["lookback_days"]
     late = sched["watch_for_late_data"]
-    time_source = "instruction" if sched.get("time_found") else "default"
+    explicit_time = bool(sched.get("time_found"))
+    time_source = "instruction" if explicit_time else "default"
+    timezone_name = "Asia/Kolkata"
+    supported = bool(plan.supported and match_stockout_goal(text))
+    clarification: Optional[str] = None
+    corrections: List[str] = []
 
-    api_key = os.getenv("SHIFT_LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("ATLAS_LLM_API_KEY")
-    provider = os.getenv("SHIFT_LLM_PROVIDER") or os.getenv("ATLAS_LLM_PROVIDER") or "openai"
-    model = os.getenv("SHIFT_LLM_MODEL") or os.getenv("ATLAS_LLM_MODEL") or "gpt-4o-mini"
-    base_url = os.getenv("SHIFT_LLM_BASE_URL") or os.getenv("ATLAS_LLM_BASE_URL") or None
-    summary = plan.summary
-    used_model = False
-    fallback_reason = None
-    llm_disabled = os.getenv("SHIFT_LLM_DISABLED", "").lower() in ("1", "true", "yes")
-
-    if llm_disabled:
-        fallback_reason = "disabled"
-    elif api_key:
-        try:
-            from openai import OpenAI
-
-            client = OpenAI(api_key=api_key, base_url=base_url)
-            prompt = (
-                "Extract JSON with keys supported(bool), hour(int 0-23), minute(int), "
-                "risk_days(int), lookback_days(int), watch_for_late_data(bool), summary(str) "
-                f"from this Shift instruction:\n{text}"
-            )
-            resp = client.chat.completions.create(
-                model=model,
-                messages=[
-                    {"role": "system", "content": "Return only compact JSON."},
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0,
-            )
-            raw = (resp.choices[0].message.content or "").strip()
-            raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-            parsed = json.loads(raw)
-            if "hour" in parsed:
-                time_source = "instruction"
-            hour = int(parsed.get("hour", hour))
-            minute = int(parsed.get("minute", minute))
-            risk_days = int(parsed.get("risk_days", risk_days))
-            lookback_days = int(parsed.get("lookback_days", lookback_days))
-            late = bool(parsed.get("watch_for_late_data", late))
-            if parsed.get("summary"):
-                summary = str(parsed["summary"])
-            plan = interpret_goal(text)
-            if parsed.get("supported") is False:
-                plan.supported = False
-            used_model = True
-        except Exception as exc:
-            name = type(exc).__name__
-            if "RateLimit" in name:
-                fallback_reason = "rate_limited"
-            elif "Authentication" in name or "Auth" in name:
-                fallback_reason = "auth_failed"
-            else:
-                fallback_reason = "provider_unavailable"
-            logger.info("Shift LLM interpret fell back to rules (%s)", fallback_reason)
-            used_model = False
+    clean, meta = interpretation.model_interpretation(text, user_id=user_id, config=config)
+    meta.setdefault("selected_tool", "interpret_instruction")
+    used_model = clean is not None
+    if used_model:
+        intent = clean["intent"]
+        supported = intent == "stockout_monitoring"
+        if supported != bool(plan.supported and match_stockout_goal(text)):
+            meta["rules_disagree"] = True
+        if intent == "needs_clarification":
+            clarification = interpretation.CLARIFICATIONS.get(clean.get("reason") or "too_vague") or interpretation.CLARIFICATIONS["too_vague"]
+        if supported:
+            # An explicit clock time in the text is deterministic and wins; the model fills the gaps
+            # ("half past eight", "noon"), but only if the text actually contains a time expression.
+            if clean.get("hour") is not None:
+                if explicit_time:
+                    if (clean["hour"], clean["minute"]) != (hour, minute):
+                        corrections.append("time taken from the instruction text, not the model")
+                elif interpretation._TIME_HINT.search(text):
+                    hour, minute = clean["hour"], clean["minute"]
+                    time_source = "instruction"
+                else:
+                    corrections.append("model proposed a time the instruction does not contain; ignored")
+            if clean.get("risk_days") is not None:
+                risk_days = clean["risk_days"]
+            if clean.get("lookback_days") is not None:
+                lookback_days = clean["lookback_days"]
+            if clean.get("watch_for_late_data") is not None:
+                late = clean["watch_for_late_data"]
+            if clean.get("timezone"):
+                timezone_name = clean["timezone"]
+        plan = (
+            build_stockout_plan(lookback_days=lookback_days, risk_days=risk_days)
+            if supported
+            else interpret_goal("")
+        )
+        meta["result"] = "supported" if supported else ("needs_clarification" if clarification else "unsupported")
     else:
-        fallback_reason = "no_api_key"
+        meta["result"] = "supported" if supported else "unsupported"
+        if not supported:
+            plan = interpret_goal(text)
+    if corrections:
+        meta["corrections"] = corrections
 
-    interpreter = "model" if used_model else "rules"
+    summary = (
+        interpretation.describe_schedule(hour, minute, risk_days, lookback_days)
+        if supported
+        else (clarification or plan.summary)
+    )
+    plan_dict = plan.model_dump() if hasattr(plan, "model_dump") else plan.dict()
     return {
         "instruction": text,
-        "supported": bool(plan.supported and match_stockout_goal(text)),
-        "matched_outcome": plan.matched_outcome,
+        "supported": supported,
+        "matched_outcome": plan.matched_outcome if supported else None,
         "summary": summary,
-        "plan": plan.model_dump() if hasattr(plan, "model_dump") else plan.dict(),
+        "clarification": clarification,
+        "plan": plan_dict,
         "schedule": {
             "hour": hour,
             "minute": minute,
-            "timezone": "Asia/Kolkata",
+            "timezone": timezone_name,
             "risk_days": risk_days,
             "lookback_days": lookback_days,
             "watch_for_late_data": late,
             "proposed_local_time": f"{hour:02d}:{minute:02d}",
-            "proposed_timezone": "Asia/Kolkata",
+            "proposed_timezone": timezone_name,
             "time_source": time_source,
         },
-        "interpreter": interpreter,
-        "interpreter_meta": {
-            "provider": provider if api_key else None,
-            "model": model if api_key else None,
-            "used_model": used_model,
-            "fallback_reason": fallback_reason,
-        },
+        "interpreter": "model" if used_model else "rules",
+        "interpreter_meta": meta,
         "decisions_needed": [],
         "bounded_tools": list(BOUNDED_SETUP_TOOLS),
     }
@@ -278,6 +274,7 @@ def activate_continuous_workflow(
     mapping_overrides: Optional[Dict[str, Dict[str, str]]] = None,
     run_now: bool = True,
     run_async: bool = False,
+    interpreted: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     One activation: interpret → inspect → map → quality → run → save schedule.
@@ -285,9 +282,13 @@ def activate_continuous_workflow(
     When run_async=True, returns promptly with status=activating and finishes
     setup in a background thread while persisting timeline stages.
     """
-    interpreted = interpret_instruction(instruction)
+    # The API layer interprets off the event loop and passes the result in; direct callers get it here.
+    interpreted = interpreted or interpret_instruction(instruction, user_id=user_id)
     if not interpreted["supported"]:
-        raise ValueError("Shift only supports seven-day sales+inventory stockout workflows in this release.")
+        raise ValueError(
+            interpreted.get("clarification")
+            or "Shift only supports seven-day sales+inventory stockout workflows in this release."
+        )
 
     sched = interpreted["schedule"]
     hour = hour if hour is not None else sched["hour"]

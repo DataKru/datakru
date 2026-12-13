@@ -416,9 +416,11 @@ class ShiftArtifactPersistenceTests(unittest.TestCase):
         wid = body["workflow_id"]
         first_run = body["brief"]["run_id"]
         self._deliver_and_run(wid, "D")
+        proposed = self.client.post(f"/api/shift/workflows/{wid}/ask", cookies=self.cookies, json={"question": "Tell me when P2 gets back to seven days of cover."}).json()
         approve = {
             "question": "Tell me when P2 gets back to seven days of cover.",
             "approve_watch": True,
+            "proposal_id": proposed["proposal"]["proposal_id"],
             "watch_product_id": "P2",
             "watch_threshold_days": 7,
         }

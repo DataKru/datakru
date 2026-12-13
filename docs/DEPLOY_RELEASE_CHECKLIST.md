@@ -126,6 +126,19 @@ For the Shift storage release, see the rollback notes in the next section.
 
 ---
 
+## Shift live model (optional, per-release check)
+
+Model use is optional and off until a key exists. Before enabling it in prod see [SHIFT_LLM.md](SHIFT_LLM.md):
+
+- [ ] `shift-llm-secret` (`api-key`) created in `datakru-prod`; never in the image, ConfigMap or repo.
+- [ ] Prod overlay renders `SHIFT_LLM_*` on `datakru-app` only (`kubectl kustomize k8s/overlays/prod | rg SHIFT_LLM`).
+- [ ] `allow-app-shift-llm-egress` is applied (otherwise `default-deny-egress` blocks the provider and Shift silently uses rules).
+- [ ] After rollout: `kubectl -n datakru-prod exec deploy/datakru-app -- python -m app.services.shift.llm --check` shows `ready`, then
+      one `--ping` shows `used_model: true`. A rules fallback is **not** a successful live check.
+- [ ] Rollback = unset/delete the secret and restart: Shift continues on rules.
+
+---
+
 ## Shift storage release (persistent artifacts)
 
 **Why.** Shift writes `brief.csv`, `brief.json` and `quality.json` to
