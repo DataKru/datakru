@@ -327,8 +327,17 @@ def notification_view(row: ShiftNotification) -> Dict[str, Any]:
         "brief_url": ev.get("brief_url") or brief_link(row.workflow_id, row.run_id),
         "evidence": ev,
         "read": row.read_at is not None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "created_at": _utc_iso(row.created_at),
     }
+
+
+def _utc_iso(value) -> Optional[str]:
+    """MySQL hands back naive UTC datetimes; label them so browsers do not read them as local time."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()
 
 
 def list_notifications(db: Session, workflow: ShiftWorkflow, *, limit: int = 50) -> List[Dict[str, Any]]:

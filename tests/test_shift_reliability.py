@@ -1029,6 +1029,27 @@ class StatusNamesAndArchive(ReliabilityBase):
         restored = self.client.post(f"/api/shift/workflows/{wid}/archive", json={"archived": False}, cookies=self.cookies).json()
         self.assertEqual(restored["summary"]["state"], "paused")
 
+    def test_evidence_has_a_plain_language_summary_without_internal_paths(self):
+        wid = self.activate("A", schedule_type="cron_daily")
+        ev = self.client.get(f"/api/shift/workflows/{wid}/evidence", cookies=self.cookies).json()
+        d = ev["display"]
+        self.assertTrue(d["sales_file"].endswith(".csv") and "/" not in d["sales_file"])
+        self.assertTrue(d["inventory_file"].endswith(".csv") and "/" not in d["inventory_file"])
+        self.assertEqual(d["inventory_snapshot_date"], "2026-03-07")
+        self.assertEqual(d["quality_status"], "Passed")
+        self.assertEqual(d["mapping_approval"], "Approved")
+        self.assertIn("Days of cover", d["formula"])
+        self.assertTrue(d["verified_at"])
+        self.assertNotIn("uploads", " ".join(str(v) for v in d.values()))
+
+    def test_notification_times_are_labelled_utc(self):
+        wid = self.activate("A")
+        self.deliver(wid, "D")
+        self.run_due_slot(wid)
+        notes = self.client.get(f"/api/shift/workflows/{wid}/notifications", cookies=self.cookies).json()["notifications"]
+        for n in notes:
+            self.assertRegex(n["created_at"], r"(\+00:00|Z)$")
+
     def test_a_failed_run_reads_as_needs_attention_with_the_reason(self):
         wid = self.activate("A")
         db = SessionLocal()

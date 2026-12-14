@@ -160,6 +160,58 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
     border: 1px solid var(--dk-ash-soft, #e5e7eb); border-radius: 6px;
     padding: 0.55rem 0.7rem; margin-bottom: 0.45rem; font-size: 0.86rem;
   }
+  .shift-status { padding: 0.85rem 1rem; }
+  .shift-status-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .shift-status-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+  .shift-status-name { font-size: 1.1rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+  .shift-status-tools { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .shift-status-message { margin: 0.35rem 0 0.1rem; font-size: 0.92rem; }
+  .shift-state {
+    display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600;
+    padding: 0.12rem 0.55rem; border-radius: 999px; border: 1px solid var(--dk-ash-soft, #d1d5db);
+  }
+  .shift-state::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #9ca3af; }
+  .shift-state[data-state="active"]::before { background: #15803d; }
+  .shift-state[data-state="running"]::before { background: #2563eb; }
+  .shift-state[data-state="waiting_for_data"]::before { background: #b54708; }
+  .shift-state[data-state="needs_attention"]::before { background: #b42318; }
+  .shift-state[data-state="needs_attention"] { color: #b42318; border-color: color-mix(in srgb, #b42318 55%, transparent); }
+  .shift-status-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: 0.6rem 1rem; margin: 0.7rem 0 0.2rem;
+  }
+  .shift-status-grid > div { min-width: 0; }
+  .shift-status-grid dt { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dk-fg-muted, #6b7280); margin: 0; }
+  .shift-status-grid dd { margin: 0.1rem 0 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+  .shift-status-grid dd small { display: block; color: var(--dk-fg-muted, #6b7280); font-size: 0.75rem; }
+  .shift-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0; margin: 0.7rem 0 0; }
+  .shift-stage {
+    display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem;
+    padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--dk-ash-soft, #d1d5db); color: var(--dk-fg-muted, #6b7280);
+  }
+  .shift-stage::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #d1d5db; flex: none; }
+  .shift-stage[data-status="completed"] { color: inherit; }
+  .shift-stage[data-status="completed"]::before { background: #15803d; }
+  .shift-stage[data-status="running"] { color: #2563eb; border-color: #2563eb; }
+  .shift-stage[data-status="running"]::before { background: #2563eb; animation: shift-pulse 1.1s ease-in-out infinite; }
+  .shift-stage[data-status="failed"] { color: #b42318; border-color: #b42318; }
+  .shift-stage[data-status="failed"]::before { background: #b42318; }
+  @keyframes shift-pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .shift-stage[data-status="running"]::before { animation: none; } }
+  .shift-suggestions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+  .shift-suggestions .btn { text-align: left; white-space: normal; }
+  .shift-watch-row { border: 1px solid var(--dk-ash-soft, #e5e7eb); border-radius: 6px; padding: 0.55rem 0.65rem; margin-bottom: 0.5rem; }
+  .shift-watch-row .shift-watch-state { font-size: 0.8rem; color: var(--dk-fg-muted, #6b7280); margin-top: 0.15rem; }
+  .shift-watch-error { font-size: 0.8rem; color: #b42318; margin-top: 0.35rem; }
+  .shift-notif.is-unread { border-left: 3px solid #15803d; }
+  .shift-notif-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+  .shift-details-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 0.9rem; font-size: 0.86rem; margin: 0 0 0.6rem; }
+  .shift-details-list dt { color: var(--dk-fg-muted, #6b7280); font-weight: 500; }
+  .shift-details-list dd { margin: 0; overflow-wrap: anywhere; }
+  @media (max-width: 575.98px) {
+    .shift-details-list { grid-template-columns: 1fr; }
+    .shift-details-list dt { margin-top: 0.3rem; }
+  }
   .shift-live-stage {
     font-size: 0.85rem; margin-bottom: 0.65rem; color: #2563eb; font-weight: 600;
   }
@@ -181,10 +233,31 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
   <select id="shift-workflow-picker" class="form-select form-select-sm"></select>
   <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-new">New</button>
   <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="shift-open-setup">Setup</button>
+  <div class="form-check form-check-inline mb-0 ms-1">
+    <input class="form-check-input" type="checkbox" id="shift-show-archived">
+    <label class="form-check-label shift-meta" for="shift-show-archived">Show archived</label>
+  </div>
 </div>
 
 <!-- Outcome workspace for saved workflows -->
 <section id="shift-view-workspace" class="shift-view">
+  <div id="shift-status" class="shift-panel shift-status mb-3" aria-label="Workflow status" hidden>
+    <div class="shift-status-head">
+      <div class="shift-status-title">
+        <h2 id="shift-status-name" class="shift-status-name"></h2>
+        <span id="shift-status-state" class="shift-state" role="status"></span>
+        <span id="shift-status-sample" class="shift-tag is-quiet d-none">Sample data</span>
+      </div>
+      <div class="shift-status-tools">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-rename">Rename</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-archive">Archive</button>
+      </div>
+    </div>
+    <p id="shift-status-message" class="shift-status-message"></p>
+    <div id="shift-status-actions" class="shift-actions d-none"></div>
+    <dl id="shift-status-grid" class="shift-status-grid"></dl>
+    <ol id="shift-stages" class="shift-stages" aria-label="Latest execution"></ol>
+  </div>
   <div id="shift-blocker" class="shift-blocker d-none"></div>
   <div id="shift-new-brief" class="alert alert-info d-none d-flex flex-wrap align-items-center gap-2" role="status">
     <span id="shift-new-brief-text">A new brief is available.</span>
@@ -254,8 +327,8 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
         <h6 class="mb-2">Schedule</h6>
         <div id="shift-schedule-panel" class="shift-meta mb-2"></div>
         <div class="d-flex flex-wrap gap-2" id="shift-sched-controls">
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-pause">Pause schedule</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-resume-sched">Resume schedule</button>
         </div>
         <div id="shift-enable-box" class="d-none">
           <p class="shift-meta mb-2">Turn this one-time result into continuous checks. Shift will check on this schedule using the next sales and inventory files you deliver.</p>
@@ -293,13 +366,11 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
     <div class="shift-panel">
       <h3 class="h6 mb-2">Ask Shift</h3>
       <div class="shift-ask-box">
-        <textarea id="shift-ask-input" class="form-control" placeholder="Why did P2 become newly at risk?"></textarea>
+        <textarea id="shift-ask-input" class="form-control" placeholder="Ask about this brief…" aria-label="Ask Shift a question about the selected brief"></textarea>
         <div class="d-flex flex-wrap gap-2 mt-2">
           <button type="button" class="btn btn-sm btn-primary" id="shift-ask-send">Ask</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask-why data-ask="Why did P2 become newly at risk?">Why P2?</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="How many extra units would give P2 14 days of cover?">Extra units</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-ask="Tell me when P2 gets back to seven days of cover.">Watch P2</button>
         </div>
+        <div id="shift-ask-suggestions" class="shift-suggestions" aria-label="Suggested questions for the selected brief"></div>
         <div id="shift-ask-answer" class="shift-ask-answer"></div>
         <div id="shift-ask-proposal" class="mt-2 d-none"></div>
         <div id="shift-ask-tools" class="shift-meta mt-2"></div>

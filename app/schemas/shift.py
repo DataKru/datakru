@@ -303,6 +303,7 @@ class EvidenceResponse(BaseModel):
     lineage_sales_url: Optional[str] = None
     lineage_inventory_url: Optional[str] = None
     jobs_url: Optional[str] = None
+    display: Optional[Dict[str, Any]] = None
 
 
 class ResumeResponse(BaseModel):

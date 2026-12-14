@@ -35,6 +35,11 @@
     selectSeq: 0,
     selecting: false,
     latestAttempt: null,
+    summary: null,
+    execution: null,
+    showArchived: false,
+    suggestSeq: 0,
+    watchError: {},
   };
 
   var SAMPLE_FIXTURES = { "2026-03-07": { fixture: "D", label: "Mar 8" }, "2026-03-08": { fixture: "E", label: "Mar 9" } };
@@ -474,30 +479,111 @@
     box.appendChild(action);
   }
 
+  function formatWhen(iso, tz) {
+    if (!iso) return "—";
+    try {
+      return new Date(iso).toLocaleString("en-IN", {
+        timeZone: tz || undefined,
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+    } catch (e) {
+      return iso;
+    }
+  }
+
+  function markNotificationsRead(ids) {
+    if (!state.workflowId) return Promise.resolve();
+    return api("/api/shift/workflows/" + state.workflowId + "/notifications/read", {
+      method: "POST",
+      body: JSON.stringify({ notification_ids: ids || null }),
+    }).then(function (r) {
+      state.notifications = r.notifications || [];
+      renderNotifications(state.notifications);
+    });
+  }
+
   function renderNotifications(notes) {
     var box = $("shift-notifications");
     if (!box) return;
     clearChildren(box);
-    (notes || [])
-      .slice()
-      .reverse()
-      .slice(0, 5)
-      .forEach(function (n) {
-        var card = el("div", { className: "shift-notif" });
-        card.appendChild(el("div", { text: n.message || "Watch notification" }));
-        card.appendChild(
-          el("div", {
-            className: "shift-meta",
-            text:
-              (n.as_of_date ? "As-of " + n.as_of_date + " · " : "") +
-              "prev " +
-              (n.previous == null ? "—" : n.previous) +
-              " → " +
-              (n.current == null ? "—" : n.current) +
-              (n.brief_run_id ? " · brief " + n.brief_run_id.slice(0, 8) : ""),
-          })
-        );
-        box.appendChild(card);
+    state.notifications = notes || [];
+    var list = (notes || []).slice(0, 5);
+    var unread = (notes || []).filter(function (n) { return !n.read; });
+    if (unread.length > 1) {
+      var all = el("button", { type: "button", className: "btn btn-sm btn-link p-0 mb-1", text: "Mark all " + unread.length + " as read" });
+      all.addEventListener("click", function () {
+        markNotificationsRead(null).catch(function (err) { showAlert("Could not mark notifications read: " + err.message + " Try again.", "danger"); });
+      });
+      box.appendChild(all);
+    }
+    list.forEach(function (n) {
+      var card = el("div", { className: "shift-notif" + (n.read ? "" : " is-unread"), role: "status" });
+      card.appendChild(el("div", { className: "fw-semibold", text: n.title || "Watch notification" }));
+      card.appendChild(el("div", { text: n.message || "" }));
+      card.appendChild(
+        el("div", {
+          className: "shift-meta",
+          text:
+            (n.as_of_date ? "Data date " + n.as_of_date + " · " : "") +
+            (n.previous == null ? "" : n.previous + " → " + n.current + " days · ") +
+            formatWhen(n.created_at),
+        })
+      );
+      var actions = el("div", { className: "shift-notif-actions" });
+      var runId = n.brief_run_id || n.run_id;
+      if (runId) {
+        var open = el("button", { type: "button", className: "btn btn-sm btn-outline-primary", text: "Open brief" });
+        open.addEventListener("click", function () {
+          showRun(runId);
+          if (!n.read) markNotificationsRead([n.notification_id]).catch(function () {});
+        });
+        actions.appendChild(open);
+      }
+      if (!n.read) {
+        var mark = el("button", { type: "button", className: "btn btn-sm btn-outline-secondary", text: "Mark read" });
+        mark.addEventListener("click", function () {
+          mark.disabled = true;
+          markNotificationsRead([n.notification_id]).catch(function (err) {
+            mark.disabled = false;
+            showAlert("Could not mark this notification read: " + err.message + " Try again.", "danger");
+          });
+        });
+        actions.appendChild(mark);
+      }
+      card.appendChild(actions);
+      box.appendChild(card);
+    });
+  }
+
+  function toggleWatch(w, row, btn) {
+    var paused = !!(w.paused || w.status === "paused");
+    var original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    delete state.watchError[w.watch_id];
+    api("/api/shift/workflows/" + state.workflowId + "/watches/" + w.watch_id, {
+      method: "POST",
+      body: JSON.stringify({ paused: !paused }),
+    })
+      .then(function () {
+        // Reconcile to what the server persisted, not to what we assume it did.
+        return api("/api/shift/workflows/" + state.workflowId + "/watches");
+      })
+      .then(function (r) {
+        state.liveSig = "";
+        renderWatches(Array.isArray(r) ? r : r.watches || []);
+        loadStatus();
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = original;
+        state.watchError[w.watch_id] =
+          "Could not " + (paused ? "resume" : "pause") + " this watch: " + err.message + " Nothing was changed. Try again.";
+        renderWatches(state.watches);
       });
   }
 
@@ -507,42 +593,60 @@
     clearChildren(box);
     state.watches = watches || [];
     if (!watches || !watches.length) {
-      box.appendChild(el("div", { text: "No watches yet." }));
+      box.appendChild(el("div", { text: "No watches yet. Ask Shift to notify you when a product reaches a level of cover." }));
       return;
     }
     watches.forEach(function (w) {
-      var row = el("div", { className: "d-flex justify-content-between gap-2 align-items-center mb-2" });
-      row.appendChild(
-        el("div", {
-          text:
-            w.product_id +
-            " ≥ " +
-            w.threshold_days +
-            "d · " +
-            (w.status || "active") +
-            (w.paused ? " (paused)" : ""),
-        })
-      );
+      var paused = !!(w.paused || w.status === "paused");
+      var row = el("div", { className: "shift-watch-row" });
+      var top = el("div", { className: "d-flex justify-content-between gap-2 align-items-center flex-wrap" });
+      top.appendChild(el("strong", { text: w.product_id + " back to " + w.threshold_days + "+ days" }));
       var btn = el("button", {
         type: "button",
         className: "btn btn-sm btn-outline-secondary",
-        text: w.paused || w.status === "paused" ? "Resume" : "Pause",
+        text: paused ? "Resume watch" : "Pause watch",
+        "aria-label": (paused ? "Resume the watch on " : "Pause the watch on ") + w.product_id,
       });
-      btn.addEventListener("click", function () {
-        api("/api/shift/workflows/" + state.workflowId + "/watches/" + w.watch_id, {
-          method: "POST",
-          body: JSON.stringify({ paused: !(w.paused || w.status === "paused") }),
-        })
-          .then(function () {
-            return openWorkflow(state.workflowId, { quiet: true });
-          })
-          .catch(function (err) {
-            showAlert(err.message, "danger");
-          });
-      });
-      row.appendChild(btn);
+      btn.addEventListener("click", function () { toggleWatch(w, row, btn); });
+      top.appendChild(btn);
+      row.appendChild(top);
+      row.appendChild(el("div", { className: "shift-watch-state", text: w.state_label || w.status || "active" }));
+      if (w.last_evaluated_at) {
+        row.appendChild(el("div", { className: "shift-meta", text: "Last checked " + formatWhen(w.last_evaluated_at) + " · " + (w.trigger_count || 0) + " notification(s) sent" }));
+      }
+      if (state.watchError[w.watch_id]) {
+        row.appendChild(el("div", { className: "shift-watch-error", role: "alert", text: state.watchError[w.watch_id] }));
+      }
       box.appendChild(row);
     });
+  }
+
+  function csvCell(value) {
+    var text = value == null ? "" : String(value);
+    // Neutralise spreadsheet formulas in exported text.
+    if (/^[=+\-@\t\r]/.test(text) && isNaN(Number(text))) text = "'" + text;
+    return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function downloadBrief(brief) {
+    var cols = ["product_id", "stock_on_hand", "sales_rate", "days_remaining", "at_risk", "incomplete", "explanation"];
+    var lines = [cols.join(",")];
+    (brief.rows || []).forEach(function (row) {
+      lines.push(cols.map(function (c) { return csvCell(row[c]); }).join(","));
+    });
+    var blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = el("a", { href: url, download: "shift-brief-" + (brief.as_of_date || "latest") + ".csv" });
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function detailRow(list, label, value) {
+    if (value == null || value === "") return;
+    list.appendChild(el("dt", { text: label }));
+    list.appendChild(el("dd", { text: value }));
   }
 
   function renderEvidence(brief) {
@@ -550,66 +654,52 @@
     if (!box) return;
     clearChildren(box);
     var ev = brief.evidence || {};
-    box.appendChild(el("div", { className: "shift-meta", text: "Sales: " + (ev.sales_path || "—") }));
-    box.appendChild(el("div", { className: "shift-meta", text: "Inventory: " + (ev.inventory_path || "—") }));
-    box.appendChild(
-      el("div", {
-        className: "shift-meta",
-        text:
-          "Window: " +
-          (brief.lookback_start || "?") +
-          " → " +
-          (brief.lookback_end || brief.as_of_date || "?"),
-      })
-    );
-    if (brief.job_id) box.appendChild(el("div", { className: "shift-meta", text: "Job: " + brief.job_id }));
-    if (ev.triggered_by || ev.batch_id) {
-      box.appendChild(
-        el("div", {
-          className: "shift-meta",
-          text: "Trigger: " + (ev.triggered_by || "—") + (ev.batch_id ? " · batch " + ev.batch_id : ""),
-        })
-      );
-    }
+    var d = ev.display || {};
+    var win = d.sales_window || {};
+    var list = el("dl", { className: "shift-details-list" });
+    detailRow(list, "Data", d.data_source);
+    detailRow(list, "Sales file", d.sales_file);
+    detailRow(list, "Inventory file", d.inventory_file);
+    detailRow(list, "Sales window", win.start || win.end ? (win.start || "?") + " → " + (win.end || brief.as_of_date || "?") : null);
+    detailRow(list, "Inventory snapshot", d.inventory_snapshot_date || brief.as_of_date);
+    detailRow(list, "Formula", d.formula);
+    detailRow(list, "Quality checks", d.quality_status);
+    detailRow(list, "Field mapping", d.mapping_approval);
+    detailRow(list, "Verified", d.verified_at ? formatWhen(d.verified_at) : null);
+    box.appendChild(list);
+
     var filesGone = ev.artifact_status === "unavailable" && !!ev.brief_csv;
-    box.appendChild(
-      el("div", {
-        className: "shift-meta",
-        text: filesGone
-          ? "Brief CSV: saved file unavailable for this run."
-          : ev.brief_csv
-          ? "Brief CSV: " + ev.brief_csv
-          : "Brief CSV: not available for this run (it is created when a run succeeds).",
-      })
-    );
-    if (ev.artifact_message && ev.artifact_status !== "available") {
-      box.appendChild(
-        el("div", {
-          className: "shift-meta" + (filesGone ? " text-danger" : ""),
-          role: "status",
-          text: ev.artifact_message,
-        })
-      );
-    }
-    if (ev.quality_artifact) box.appendChild(el("div", { className: "shift-meta", text: "Quality report: " + ev.quality_artifact }));
-    var links = el("div", { className: "mt-2 d-flex flex-wrap gap-2" });
-    links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.jobs_url || (brief.job_id ? "/tools/jobs?job_id=" + brief.job_id : "/tools/jobs")), text: "Job" }));
-    links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.lineage_url || "/tools/lineage"), text: "Lineage" }));
+    var links = el("div", { className: "d-flex flex-wrap gap-2" });
+    links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.lineage_url || "/tools/lineage"), text: "View lineage" }));
     var explore = el("a", {
       className: "btn btn-sm btn-outline-secondary" + (ev.brief_csv && !filesGone ? "" : " disabled"),
       href: safeHref(ev.brief_csv ? ev.explore_url || "/tools/eda" : "/tools/eda"),
-      text: "Explore brief CSV",
+      text: "Explore data",
     });
     if (!ev.brief_csv || filesGone) explore.setAttribute("aria-disabled", "true");
     links.appendChild(explore);
+    links.appendChild(el("a", { className: "btn btn-sm btn-outline-secondary", href: safeHref(ev.jobs_url || (brief.job_id ? "/tools/jobs?job_id=" + brief.job_id : "/tools/jobs")), text: "View job" }));
+    var dl = el("button", { type: "button", className: "btn btn-sm btn-outline-secondary", text: "Download brief" });
+    dl.addEventListener("click", function () { downloadBrief(brief); });
+    links.appendChild(dl);
     box.appendChild(links);
-    box.appendChild(
-      el("div", {
-        className: "shift-meta mt-1",
-        text:
-          "Explore opens the brief CSV for this run. Lineage shows a graph only when the lineage service has recorded this run; otherwise it says so.",
-      })
-    );
+    if (ev.artifact_message && ev.artifact_status !== "available") {
+      box.appendChild(el("div", { className: "shift-meta mt-2" + (filesGone ? " text-danger" : ""), role: "status", text: ev.artifact_message }));
+    }
+
+    // Everything an engineer might want, out of the way by default.
+    var tech = el("details", { className: "shift-disclosure mt-3" });
+    tech.appendChild(el("summary", { text: "Technical details" }));
+    var tl = el("dl", { className: "shift-details-list mt-2" });
+    detailRow(tl, "Sales path", ev.sales_path);
+    detailRow(tl, "Inventory path", ev.inventory_path);
+    detailRow(tl, "Brief CSV", filesGone ? "Saved file unavailable for this run." : ev.brief_csv || "Created when a run succeeds.");
+    detailRow(tl, "Quality report", ev.quality_artifact);
+    detailRow(tl, "Job", brief.job_id);
+    detailRow(tl, "Run", brief.run_id);
+    detailRow(tl, "Trigger", (ev.triggered_by || "") + (ev.batch_id ? " · batch " + ev.batch_id : ""));
+    tech.appendChild(tl);
+    box.appendChild(tech);
   }
 
   function renderTimeline(timeline, forceOpen) {
@@ -712,7 +802,6 @@
     } else {
       meta.appendChild(el("span", { html: "Schedule <strong>none (one-time)</strong>" }));
     }
-    if (brief.job_id) meta.appendChild(el("span", { html: "Job <strong>" + escapeHtml(brief.job_id.slice(0, 8)) + "</strong>" }));
   }
 
   function escapeHtml(value) {
@@ -740,16 +829,129 @@
       : "Load next-day sample (" + next.label + ")";
   }
 
-  function updateAskSuggestions(brief) {
-    var first = !!(brief && brief.is_first_brief);
-    var why = document.querySelector("[data-ask-why]");
-    var input = $("shift-ask-input");
-    if (why) {
-      var q = first ? "Which products are at risk?" : "Why did P2 become newly at risk?";
-      why.textContent = first ? "At-risk products" : "Why P2?";
-      why.setAttribute("data-ask", q);
+  function statusItem(label, value, note) {
+    var item = el("div");
+    item.appendChild(el("dt", { text: label }));
+    var dd = el("dd", { text: value == null || value === "" ? "—" : value });
+    if (note) dd.appendChild(el("small", { text: note }));
+    item.appendChild(dd);
+    return item;
+  }
+
+  function renderStages(execution) {
+    var list = $("shift-stages");
+    if (!list) return;
+    clearChildren(list);
+    var stages = (execution && execution.stages) || [];
+    stages.forEach(function (st) {
+      var label = { completed: "done", running: "in progress", failed: "failed", waiting: "waiting" }[st.status] || st.status;
+      var item = el("li", {
+        className: "shift-stage",
+        title: st.detail || "",
+        "aria-label": st.label + ": " + label + (st.detail ? " — " + st.detail : ""),
+      });
+      item.setAttribute("data-status", st.status);
+      item.appendChild(document.createTextNode(st.label));
+      list.appendChild(item);
+    });
+    list.classList.toggle("d-none", !stages.length);
+  }
+
+  function renderStatus(summary, execution) {
+    var panel = $("shift-status");
+    if (!panel || !summary) return;
+    state.summary = summary;
+    if (execution) state.execution = execution;
+    panel.hidden = false;
+    text($("shift-status-name"), summary.name);
+    var badge = $("shift-status-state");
+    if (badge) {
+      text(badge, summary.state_label);
+      badge.setAttribute("data-state", summary.state);
     }
-    if (input) input.placeholder = first ? "Which products are at risk?" : "Why did P2 become newly at risk?";
+    var sample = $("shift-status-sample");
+    if (sample) sample.classList.toggle("d-none", !summary.uses_sample_data);
+    text($("shift-status-message"), summary.message || "");
+    var arch = $("shift-archive");
+    if (arch) text(arch, summary.archived ? "Restore" : "Archive");
+
+    var actions = $("shift-status-actions");
+    if (actions) {
+      clearChildren(actions);
+      var showDeliver = summary.state === "waiting_for_data" || summary.state === "needs_attention";
+      actions.classList.toggle("d-none", !showDeliver);
+      if (showDeliver) {
+        var deliver = el("button", { type: "button", className: "btn btn-sm btn-primary", text: "Deliver data" });
+        deliver.addEventListener("click", openDeliverDrawer);
+        actions.appendChild(deliver);
+      }
+    }
+
+    var grid = $("shift-status-grid");
+    if (grid) {
+      clearChildren(grid);
+      var tz = summary.timezone;
+      var fresh = summary.freshness || {};
+      grid.appendChild(statusItem("Last successful execution", summary.last_successful_execution_at ? formatWhen(summary.last_successful_execution_at, tz) : "None yet", "When Shift last verified a brief"));
+      grid.appendChild(statusItem("Latest verified data", summary.latest_verified_data_date, fresh.label));
+      var viewing = state.brief && state.brief.as_of_date;
+      if (viewing && summary.latest_verified_data_date && viewing !== summary.latest_verified_data_date) {
+        grid.appendChild(statusItem("Brief on screen", viewing, "Earlier brief, not the latest"));
+      }
+      grid.appendChild(
+        statusItem(
+          "Next check",
+          summary.next_check_at ? formatWhen(summary.next_check_at, tz) : summary.state === "paused" || summary.state === "archived" ? "Not scheduled" : "—",
+          (summary.schedule_label || "") + (tz ? " · " + tz : "")
+        )
+      );
+      grid.appendChild(statusItem("Pending deliveries", String(summary.pending_deliveries), summary.pending_deliveries ? "Used at the next check" : "Nothing waiting"));
+      grid.appendChild(
+        statusItem("Active watches", String(summary.active_watches), summary.paused_watches ? summary.paused_watches + " paused" : null)
+      );
+    }
+    renderStages(execution || state.execution);
+  }
+
+  function loadStatus() {
+    if (!state.workflowId) return Promise.resolve();
+    var workflowId = state.workflowId;
+    var q = state.viewRunId ? "?run_id=" + encodeURIComponent(state.viewRunId) : "";
+    return api("/api/shift/workflows/" + workflowId + "/status" + q)
+      .then(function (r) {
+        if (workflowId !== state.workflowId) return;
+        renderStatus(r.summary, r.execution);
+      })
+      .catch(function () {});
+  }
+
+  function renderSuggestions(items) {
+    var box = $("shift-ask-suggestions");
+    if (!box) return;
+    clearChildren(box);
+    (items || []).forEach(function (item) {
+      var btn = el("button", { type: "button", className: "btn btn-sm btn-outline-secondary", text: item.text });
+      btn.addEventListener("click", function () {
+        if ($("shift-ask-input")) $("shift-ask-input").value = item.text;
+        askShift(item.text);
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  // Suggestions come from the brief on screen: they change when the user opens a different brief.
+  function updateAskSuggestions(brief) {
+    if (!state.workflowId || !brief || !brief.run_id) return;
+    var workflowId = state.workflowId;
+    var seq = ++state.suggestSeq;
+    api("/api/shift/workflows/" + workflowId + "/suggestions?run_id=" + encodeURIComponent(brief.run_id))
+      .then(function (r) {
+        if (seq !== state.suggestSeq || workflowId !== state.workflowId) return;
+        renderSuggestions(r.suggestions);
+      })
+      .catch(function () {
+        if (seq === state.suggestSeq) renderSuggestions([]);
+      });
   }
 
   function renderWorkspace(brief, extras) {
@@ -774,6 +976,7 @@
     renderWatches(extras.watches || state.watches);
     updateSampleButton();
     updateAskSuggestions(brief);
+    loadStatus();
   }
 
   async function loadRunHistory(selectedRunId) {
@@ -809,23 +1012,58 @@
   }
 
   async function loadPicker(selectedId) {
-    var rows = await api("/api/shift/workflows");
+    var rows = await api("/api/shift/workflows" + (state.showArchived ? "?include_archived=true" : ""));
     var select = $("shift-workflow-picker");
     if (!select) return rows;
     clearChildren(select);
     select.appendChild(el("option", { value: "", text: "Choose a workflow…" }));
     rows.forEach(function (wf) {
-      var opt = el("option", {
-        value: wf.workflow_id,
-        text:
-          (wf.goal || "Stockout").slice(0, 48) +
-          " · " +
-          ((wf.last_verified_brief && wf.last_verified_brief.as_of_date) || wf.as_of_date || wf.status),
-      });
+      var sm = wf.summary || {};
+      var date = sm.latest_verified_data_date || (wf.last_verified_brief && wf.last_verified_brief.as_of_date) || wf.as_of_date;
+      var parts = [wf.name || (wf.goal || "Stockout").slice(0, 48)];
+      parts.push(wf.uses_sample_data ? "sample data" : "your data");
+      if (date) parts.push("verified " + date);
+      if (sm.state && ["paused", "archived", "needs_attention"].indexOf(sm.state) >= 0) parts.push(sm.state_label.toLowerCase());
+      var opt = el("option", { value: wf.workflow_id, text: parts.join(" · ") });
       if (selectedId && wf.workflow_id === selectedId) opt.selected = true;
       select.appendChild(opt);
     });
     return rows;
+  }
+
+  function renameWorkflow() {
+    if (!state.workflowId || !state.summary) return;
+    var next = window.prompt("Name this workflow", state.summary.name || "");
+    if (next == null) return;
+    api("/api/shift/workflows/" + state.workflowId, { method: "PATCH", body: JSON.stringify({ name: next }) })
+      .then(function () {
+        showAlert("Renamed.", "success");
+        return Promise.all([loadStatus(), loadPicker(state.workflowId)]);
+      })
+      .catch(function (err) {
+        showAlert("Could not rename the workflow: " + err.message, "danger");
+      });
+  }
+
+  function archiveWorkflow() {
+    if (!state.workflowId || !state.summary) return;
+    var restoring = !!state.summary.archived;
+    if (
+      !restoring &&
+      !window.confirm(
+        "Archive this workflow?\n\nIts schedule stops and it is hidden from your list. Briefs, evidence and history are kept, and you can restore it any time."
+      )
+    )
+      return;
+    api("/api/shift/workflows/" + state.workflowId + "/archive", { method: "POST", body: JSON.stringify({ archived: !restoring }) })
+      .then(function () {
+        showAlert(restoring ? "Workflow restored." : "Workflow archived. Turn on “Show archived” to find it again.", "success");
+        state.liveSig = "";
+        return Promise.all([loadStatus(), loadPicker(state.workflowId)]);
+      })
+      .catch(function (err) {
+        showAlert("Could not " + (restoring ? "restore" : "archive") + " the workflow: " + err.message, "danger");
+      });
   }
 
   function shortId(id) {
@@ -1051,7 +1289,7 @@
       state.usesSample = !!live.uses_sample_data;
       if (state.brief) renderMeta(state.brief, live.schedule || null);
     }
-    var sig = JSON.stringify([live.schedule, live.delivery, live.blocked_attempt, live.watches, live.notifications, live.latest_run_status]);
+    var sig = JSON.stringify([live.schedule, live.delivery, live.blocked_attempt, live.watches, live.notifications, live.latest_run_status, live.summary, live.execution]);
     if (sig !== state.liveSig) {
       state.liveSig = sig;
       state.notifications = live.notifications || [];
@@ -1063,6 +1301,8 @@
       renderWatches(state.watches);
       if (state.brief) renderMeta(state.brief, live.schedule || null);
       updateSampleButton();
+      // The execution strip describes the newest execution; while reviewing history it stays on that brief's run.
+      if (live.summary) renderStatus(live.summary, state.viewRunId ? state.execution : live.execution);
     }
     var latest = live.last_verified_run_id;
     if (!latest || latest === state.latestVerifiedId) return;
@@ -1745,6 +1985,13 @@
         showAlert(err.message, "danger");
       });
     });
+  $("shift-rename") && $("shift-rename").addEventListener("click", renameWorkflow);
+  $("shift-archive") && $("shift-archive").addEventListener("click", archiveWorkflow);
+  $("shift-show-archived") &&
+    $("shift-show-archived").addEventListener("change", function (e) {
+      state.showArchived = !!e.target.checked;
+      loadPicker(state.workflowId).catch(function () {});
+    });
   $("shift-run-select") &&
     $("shift-run-select").addEventListener("change", function (e) {
       if (!state.workflowId || !e.target.value) return;
@@ -1795,12 +2042,6 @@
   $("shift-deliver") && $("shift-deliver").addEventListener("click", function () { deliverPair().catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-deliver-sample") && $("shift-deliver-sample").addEventListener("click", function () { deliverSample().catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-ask-send") && $("shift-ask-send").addEventListener("click", function () { askShift(); });
-  document.querySelectorAll("[data-ask]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      if ($("shift-ask-input")) $("shift-ask-input").value = btn.getAttribute("data-ask");
-      askShift(btn.getAttribute("data-ask"));
-    });
-  });
   $("shift-confirm-map") &&
     $("shift-confirm-map").addEventListener("click", function () {
       if (!state.workflowId) return;
