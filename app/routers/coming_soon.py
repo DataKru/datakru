@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app.utils.site_flags import shift_public
 from app.utils.templates import templates  # Use shared templates with GA4 support
 
 router = APIRouter()
@@ -58,16 +59,25 @@ async def docs_page(request: Request):
     return templates.TemplateResponse("pages/docs.html", {"request": request})
 
 
+@router.get("/shift")
+async def shift_landing_page(request: Request):
+    """Public Shift landing page. Served only once Shift is launched (SHIFT_PUBLIC_ACCESS)."""
+    if not shift_public():
+        return _html_404(request)
+    return templates.TemplateResponse(
+        "pages/shift_landing.html",
+        {"request": request, "shift_public": True},
+    )
+
+
 @router.get("/docs/shift")
 async def shift_guide_page(request: Request):
     """Public guide for Shift: getting started, delivery requirements, watches, limits."""
-    import os
-
     return templates.TemplateResponse(
         "pages/shift_guide.html",
         {
             "request": request,
-            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+            "shift_public": shift_public(),
         },
     )
 

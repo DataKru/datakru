@@ -1,15 +1,20 @@
 {# Public, local-only sample run — verified demo fixtures (P2 20 → 5 → 8.75, threshold 7). #}
+{# Sample dates and check time live in the three variables below so the copy, the chart label and the script agree. #}
+{% set d1 = "Dec 13" %}{% set d2 = "Dec 14" %}{% set d3 = "Dec 15" %}
+{% set check_time = "8:30 AM IST" %}
 {# Markup defaults to the finished story (no-JS safe); the inline script below starts it at the "at risk" step. #}
 {% set max_days = 21 %}
 {% set risk_days = 7 %}
 {% set threshold_pct = (risk_days / max_days * 100) %}
 {% set thr = '%.4f'|format(threshold_pct) ~ '%' %}
-<figure class="dk-sample-run" id="sample-run" data-state="done" data-sample-run aria-labelledby="sample-run-title" style="--dk-threshold: {{ thr }};">
+<figure class="dk-sample-run" id="sample-run" data-state="done" data-sample-run aria-labelledby="sample-run-title" style="--dk-threshold: {{ thr }};"
+        data-label-initial="P2 days of stock left: {{ d1 }} 20 days, healthy. {{ d2 }} 5 days, at risk, below the 7 day threshold. {{ d3 }} is waiting for the next delivery."
+        data-label-done="P2 days of stock left: {{ d1 }} 20 days, healthy. {{ d2 }} 5 days, at risk, below the 7 day threshold. {{ d3 }} 8.75 days, recovered, above the threshold.">
   <script>document.getElementById("sample-run").setAttribute("data-state", "initial");</script>
   <div class="dk-sample-run-chrome">
     <div class="dk-sample-run-brand">
       <figcaption id="sample-run-title" class="dk-sample-run-title">DataKru Shift</figcaption>
-      {% if not shift_public %}<span class="dk-sample-run-launch">Launching soon</span>{% endif %}
+      <span class="dk-sample-run-launch">{{ "New" if shift_public else "Launching soon" }}</span>
     </div>
     <span class="dk-sample-run-badge">Sample data</span>
   </div>
@@ -27,7 +32,7 @@
       <span class="dk-sample-flow-icon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2" stroke="currentColor" stroke-width="1.2"/></svg>
       </span>
-      <span class="dk-sample-flow-body">9:00 AM check</span>
+      <span class="dk-sample-flow-body">{{ check_time }} check</span>
     </li>
     <li class="dk-sample-flow-step" aria-hidden="true"><span class="dk-sample-flow-arrow"></span></li>
     <li class="dk-sample-flow-step">
@@ -39,7 +44,7 @@
   </ol>
 
   <div class="dk-sample-chart" data-chart role="img"
-       aria-label="P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 8.75 days, recovered.">
+       aria-label="P2 days of stock left: {{ d1 }} 20 days, healthy. {{ d2 }} 5 days, at risk, below the 7 day threshold. {{ d3 }} 8.75 days, recovered.">
     <div class="dk-sample-chart-head">
       <div class="dk-sample-chart-product">P2 · Days of stock left</div>
       <span class="dk-sample-risk">Dashed line = 7-day threshold</span>
@@ -52,9 +57,9 @@
     </div>
 
     <div class="dk-sample-bars">
-      <div class="dk-sample-row" data-row="mar7">
+      <div class="dk-sample-row" data-row="d1">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Mar 7</span>
+          <span class="dk-sample-row-label">{{ d1 }}</span>
           <span class="dk-sample-row-state is-clear">Healthy</span>
         </div>
         <div class="dk-sample-track">
@@ -64,9 +69,9 @@
         <div class="dk-sample-value">20d</div>
       </div>
 
-      <div class="dk-sample-row" data-row="mar8">
+      <div class="dk-sample-row" data-row="d2">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Mar 8</span>
+          <span class="dk-sample-row-label">{{ d2 }}</span>
           <span class="dk-sample-row-state is-risk">At risk</span>
         </div>
         <div class="dk-sample-track">
@@ -76,9 +81,9 @@
         <div class="dk-sample-value risk">5d</div>
       </div>
 
-      <div class="dk-sample-row dk-sample-row--next" data-row="mar9">
+      <div class="dk-sample-row dk-sample-row--next" data-row="d3">
         <div class="dk-sample-row-meta">
-          <span class="dk-sample-row-label">Mar 9</span>
+          <span class="dk-sample-row-label">{{ d3 }}</span>
           <span class="dk-sample-row-state is-ok" data-show="done">Recovered</span>
           <span class="dk-sample-row-state is-wait" data-show="initial">Next delivery</span>
         </div>
