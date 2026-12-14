@@ -89,7 +89,7 @@ def claim_due_workflows(db: Session, *, now: Optional[datetime] = None) -> List[
     claimed: List[Tuple[ShiftWorkflow, Dict[str, Any]]] = []
     rows = (
         db.query(ShiftWorkflow)
-        .filter(ShiftWorkflow.status.in_(("confirmed", "stale", "draft")))
+        .filter(ShiftWorkflow.status.in_(("confirmed", "stale", "draft")), ShiftWorkflow.archived_at.is_(None))
         .order_by(ShiftWorkflow.updated_at.asc())
         .limit(200)
         .all()
@@ -187,16 +187,18 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
         return 300
 
     if blocked:
-        timeline[0]["status"] = "blocked"
-        timeline[0]["detail"] = blocked
-        for step in timeline[1:]:
-            step["status"] = "blocked"
-            step["detail"] = "Waiting for valid inputs"
-        # Missing delivery: bounded transient retries (do not burn a malformed-batch record).
+        # No ready batch is the normal "waiting for fresh data" state, not a failure: nothing was attempted, so no
+        # run, timeline, delivery batch or verified brief is marked failed or stale. Only the check itself is noted.
+        now_iso = datetime.now(timezone.utc).isoformat()
         schedule["retry_count"] = int(schedule.get("retry_count") or 0) + 1
-        schedule["last_error"] = blocked
-        schedule["claim_status"] = "blocked"
+        schedule["claim_status"] = "waiting_for_data"
         schedule["claimed_batch_id"] = None
+        schedule["last_check"] = {
+            "at": now_iso,
+            "slot_id": slot,
+            "result": "no_new_delivery",
+            "message": "Waiting for fresh data. Your last verified brief is available.",
+        }
         max_retries = int(schedule.get("max_retries") or 3)
         if schedule["retry_count"] >= max_retries:
             schedule["next_run_at"] = compute_next_run_at(
@@ -208,35 +210,23 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
             )
             schedule["retry_count"] = 0
             schedule["last_slot_id"] = slot
-            schedule["claim_status"] = "exhausted"
         else:
             schedule["next_run_at"] = (
                 datetime.now(timezone.utc) + timedelta(seconds=_retry_delay_seconds(schedule))
             ).isoformat()
         rules["schedule"] = schedule
-        rules["last_schedule_timeline"] = timeline
-        rules["last_blocked_attempt"] = {
-            "at": datetime.now(timezone.utc).isoformat(),
-            "slot_id": slot,
-            "reason": blocked,
-            "timeline": timeline,
-            "verified_run_id": workflow.last_verified_run_id,
-            "kind": "missing_delivery",
-        }
         delivery = dict(rules.get("delivery") or {})
-        if delivery:
-            delivery["status"] = "blocked"
-            delivery["blocked_reason"] = blocked
-            delivery["message"] = blocked
+        if delivery and delivery.get("status") in ("consumed", "idle", None):
+            delivery["message"] = "Waiting for fresh data. Your last verified brief is available."
             rules["delivery"] = delivery
         workflow.rules = rules
-        workflow.status = "stale" if workflow.last_verified_run_id else workflow.status
         db.commit()
         return {
-            "status": "blocked",
+            "status": "waiting",
             "slot_id": slot,
             "blocked": blocked,
-            "timeline": timeline,
+            "waiting_for_data": True,
+            "timeline": [],
             "verified_run_id": workflow.last_verified_run_id,
         }
 
@@ -305,28 +295,29 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
             "verified_run_id": workflow.last_verified_run_id,
         }
 
-    try:
-        run, _job = shift_tools.build_and_run_stockout(
-            db,
-            user_id,
-            workflow,
-            sales_path=sales_path,
-            inventory_path=inventory_path,
-            run_async=False,
-            triggered_by="shift_scheduler",
-        )
-    except ValueError as exc:
-        return _record_malformed(str(exc))
+    def _in_progress(run) -> Dict[str, Any]:
+        """The job has not reached a terminal state yet. That is not a failure: keep the claim short and re-check."""
+        nonlocal schedule, rules
+        db.refresh(workflow)
+        rules = dict(workflow.rules or {})
+        schedule = dict(rules.get("schedule") or schedule)
+        schedule["claim_status"] = "running"
+        schedule["claimed_slot_id"] = slot
+        schedule["claimed_until"] = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+        rules["schedule"] = schedule
+        workflow.rules = rules
+        db.commit()
+        return {"status": "in_progress", "slot_id": slot, "batch_id": batch_id, "run_id": run.run_id, "job_id": run.job_id}
 
-    db.refresh(run)
-    db.refresh(workflow)
-    rules = dict(workflow.rules or {})
-    schedule = dict(rules.get("schedule") or schedule)
-    delivery = dict(rules.get("delivery") or {})
-    if run.status == "succeeded":
-        for i, detail in enumerate(
-            ("Quality passed", "Risk calculated", "Brief verified", "Published")
-        ):
+    def _publish(run) -> Dict[str, Any]:
+        """Record a verified, published run. Idempotent: safe to repeat for the same slot."""
+        nonlocal schedule, rules, delivery
+        db.refresh(run)
+        db.refresh(workflow)
+        rules = dict(workflow.rules or {})
+        schedule = dict(rules.get("schedule") or schedule)
+        delivery = dict(rules.get("delivery") or {})
+        for i, detail in enumerate(("Quality passed", "Risk calculated", "Brief verified", "Published")):
             timeline[i + 2]["status"] = "completed"
             timeline[i + 2]["detail"] = detail
         schedule["retry_count"] = 0
@@ -363,12 +354,8 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
         rules["last_schedule_timeline"] = timeline
         workflow.rules = rules
         db.commit()
-        try:
-            from app.services.shift.ask import evaluate_watches_after_brief
-
-            evaluate_watches_after_brief(db, workflow, run)
-        except Exception:
-            logger.exception("Watch evaluation failed for %s", workflow.workflow_id)
+        # Watches and notifications run after the brief is safely published and are reported separately.
+        downstream = publication.finalize_verified(db, workflow, run)
         db.refresh(workflow)
         return {
             "status": run.status,
@@ -380,10 +367,42 @@ def _execute_scheduled_workflow(db: Session, workflow: ShiftWorkflow, schedule: 
             "sales_path": sales_path,
             "inventory_path": inventory_path,
             "triggered_by": "shift_scheduler",
+            "downstream": downstream,
         }
 
-    # Failed job on a claimed batch → treat as malformed once (wait for replacement).
-    return _record_malformed(run.error_message or "Run failed", run_id=run.run_id)
+    from app.services.shift import publication
+
+    # A run left active by an earlier attempt of this slot is settled first instead of tripping the
+    # "run already in progress" guard and being recorded as a bad batch.
+    run = None
+    active = shift_tools.active_run_for(db, workflow)
+    if active is not None:
+        run = publication.settle_run(db, active.run_id, user_id)
+        if run is not None and run.status not in publication.TERMINAL:
+            return _in_progress(run)
+    if run is None:
+        try:
+            run, _job = shift_tools.build_and_run_stockout(
+                db,
+                user_id,
+                workflow,
+                sales_path=sales_path,
+                inventory_path=inventory_path,
+                run_async=False,
+                triggered_by="shift_scheduler",
+            )
+        except ValueError as exc:
+            return _record_malformed(str(exc))
+        # The job ran in another session: read its outcome from the database, not from this snapshot.
+        run = publication.settle_run(db, run.run_id, user_id) or run
+
+    db.refresh(workflow)
+    if run.status == "succeeded":
+        return _publish(run)
+    if run.status == "failed":
+        # A genuine failure of the calculation: keep the failure visible and wait for a replacement batch.
+        return _record_malformed(run.error_message or "Run failed", run_id=run.run_id)
+    return _in_progress(run)
 
 
 def poll_once() -> Dict[str, Any]:

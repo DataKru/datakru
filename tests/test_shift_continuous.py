@@ -30,6 +30,14 @@ from app.services.auth import create_access_token, get_password_hash  # noqa: E4
 from app.services.shift.scheduler import claim_due_workflows, execute_scheduled_workflow, poll_once  # noqa: E402
 from app.services.shift import tools as shift_tools  # noqa: E402
 
+
+def _notifications(db, wf):
+    """Persisted in-app notifications for a workflow (table-backed)."""
+    from app.services.shift import watches as _watches
+
+    return _watches.list_notifications(db, wf)
+
+
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "shift"
 GOAL = (
     "Every morning at 9, use my sales and inventory data to tell me which products "
@@ -287,8 +295,12 @@ class ShiftContinuousTests(unittest.TestCase):
             self.assertTrue(any(w.workflow_id == wid for w, _ in claimed))
             wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
             result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
-            self.assertEqual(result["status"], "blocked")
+            # No new delivery is the normal waiting state, not a failure (nothing was attempted).
+            self.assertEqual(result["status"], "waiting")
+            self.assertTrue(result["waiting_for_data"])
             self.assertIn("Inbox missing", result["blocked"])
+            self.assertNotEqual(wf.status, "stale")
+            self.assertFalse((wf.rules or {}).get("last_blocked_attempt"))
             brief = shift_tools.get_brief(db, self.user.id, wf)
             self.assertEqual(brief["run_id"], verified)
             self.assertTrue(brief["stale"] or brief["as_of_date"] == "2026-03-07")
@@ -459,7 +471,7 @@ class ShiftContinuousTests(unittest.TestCase):
             wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
             result = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
             self.assertEqual(result["status"], "succeeded", result)
-            notes = (wf.rules or {}).get("notifications") or []
+            notes = _notifications(db, wf)
             self.assertTrue(notes, "expected one watch notification")
             self.assertEqual(notes[-1]["product_id"], "P2")
             # Replay same run evaluation should not duplicate
@@ -468,7 +480,7 @@ class ShiftContinuousTests(unittest.TestCase):
             run = shift_tools.get_run_for_user(db, result["run_id"], self.user.id)
             evaluate_watches_after_brief(db, wf, run)
             db.refresh(wf)
-            notes2 = (wf.rules or {}).get("notifications") or []
+            notes2 = _notifications(db, wf)
             self.assertEqual(len(notes2), len(notes))
         finally:
             db.close()
@@ -740,7 +752,7 @@ class ShiftContinuousTests(unittest.TestCase):
             again = evaluate_watches_after_brief(db, wf, run3)
             self.assertEqual(again, [])
             db.refresh(wf)
-            all_notes = (wf.rules or {}).get("notifications") or []
+            all_notes = _notifications(db, wf)
             self.assertEqual(len(all_notes), 1)
         finally:
             db.close()

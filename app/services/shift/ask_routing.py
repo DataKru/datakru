@@ -223,12 +223,14 @@ def rules_route(question: str, known_products: List[str]) -> RoutedCall:
         return with_product("create_cover_watch", threshold_days=_days_in(lower) or 7.0)
     if re.search(r"list watch|my watches|active watch|what.*watching", lower):
         return RoutedCall("list_watches", {}, "rules")
+    if re.search(r"how (can|do|should) i fix|fix (the |my )?(source |input )?data|what (information|data|details?)( is| are|'s)? missing|which (information|data) is missing|closest to (the )?(risk |stockout )?threshold|nearest to (the )?threshold|near (the )?threshold", lower):
+        return RoutedCall("get_brief_summary" if re.search(r"closest|nearest|near", lower) else "list_unassessable_products", {}, "rules")
     if re.search(r"where did|come from|sources?\b|evidence|lineage|how .*(calculated|computed|worked out)|which files|what data", lower):
         return RoutedCall("explain_data_sources", {}, "rules")
     if re.search(r"cannot be assessed|can't be assessed|can not be assessed|not be assessed|unassess|(cannot|can't|can not|couldn't|could not|unable to|not) (be )?(explain|forecast|estimate|calculate|evaluate|assess|rate)|(can't|cannot|can not) you (explain|assess|estimate|forecast)|unexplain|no (reliable )?(stock-?out |cover )?estimate|incomplete|missing (sales|data|stock|inventory)|insufficient data|zero sales|no sales", lower):
         return RoutedCall("list_unassessable_products", {}, "rules")
     if re.search(r"\bwhy\b", lower) and re.search(
-        r"risk|chang|becam|become|stockout|run out|running out|cover|drop|fell|low|worse|improv", lower
+        r"risk|chang|becam|become|stockout|run out|running out|cover|drop|fell|low|worse|improv|recover", lower
     ):
         return with_product("compare_product_across_briefs")
     if re.search(r"improved|worsened|got worse|gotten worse|better than|compared (with|to)|since (the )?(previous|last|yesterday)|what changed|what has changed|changed since|newly at risk|cleared|recovered", lower):

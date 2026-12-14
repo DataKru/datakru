@@ -58,6 +58,20 @@ async def docs_page(request: Request):
     return templates.TemplateResponse("pages/docs.html", {"request": request})
 
 
+@router.get("/docs/shift")
+async def shift_guide_page(request: Request):
+    """Public guide for Shift: getting started, delivery requirements, watches, limits."""
+    import os
+
+    return templates.TemplateResponse(
+        "pages/shift_guide.html",
+        {
+            "request": request,
+            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+        },
+    )
+
+
 @router.get("/guides")
 async def guides_page(request: Request):
     return _html_404(request, heading="Guides page not ready")

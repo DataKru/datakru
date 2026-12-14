@@ -343,6 +343,10 @@ def activate_continuous_workflow(
         lookback_days=lookback_days,
         risk_days=risk_days,
     )
+    from app.services.shift.status import suggested_name
+
+    wf.name = suggested_name(instruction, {"hour": hour, "schedule_type": schedule_type})
+    db.commit()
     # The paid preview call (if any) and this interpretation become the workflow's; each can be claimed once.
     shift_usage.attach_interpretation(db, user_id, wf.workflow_id, interpreted.get("interpreter_meta"), instruction)
     _append_tool_call(
@@ -693,12 +697,10 @@ def _activate_remainder(
             db.commit()
             brief["timeline"] = list(timeline)
             brief["tool_calls"] = list(tool_calls)
-            try:
-                from app.services.shift.ask import evaluate_watches_after_brief
+            from app.services.shift import publication
 
-                evaluate_watches_after_brief(db, wf, run)
-            except Exception:
-                logger.exception("Watch evaluation failed after activation for %s", wf.workflow_id)
+            # Idempotent and never raises: records the watch outcome on the run like every other publish path.
+            publication.finalize_verified(db, wf, run)
 
     activation = _build_activation(
         timezone_name=timezone_name,

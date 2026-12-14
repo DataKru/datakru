@@ -24,6 +24,7 @@ STATIC_SITEMAP_ENTRIES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("/tools", "monthly", "0.75", ("templates/pages/tools.html",)),
     ("/atlas", "weekly", "0.7", ("templates/pages/atlas.html",)),
     ("/docs", "monthly", "0.7", ("templates/pages/docs.html",)),
+    ("/docs/shift", "monthly", "0.6", ("templates/pages/shift_guide.html",)),
     ("/about", "monthly", "0.65", ("templates/pages/about.html",)),
     ("/pricing", "monthly", "0.65", ("templates/pages/pricing.html",)),
     ("/changelog", "weekly", "0.6", ("changelog", "templates/pages/changelog.html")),

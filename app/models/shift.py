@@ -22,6 +22,10 @@ class ShiftWorkflow(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     goal = Column(Text, nullable=False)
+    # Human-readable title ("Morning stockout monitor"). NULL means "derive one from the goal"; users can rename.
+    name = Column(String(120), nullable=True)
+    # Soft archive: hidden from the default list, schedule paused, nothing deleted.
+    archived_at = Column(DateTime(timezone=True), nullable=True)
     status = Column(String(32), nullable=False, default="draft", index=True)
     # draft | confirmed | stale
 
@@ -131,3 +135,66 @@ class ShiftRun(Base):
         foreign_keys=[workflow_id],
         primaryjoin="ShiftRun.workflow_id==ShiftWorkflow.workflow_id",
     )
+
+
+class ShiftNotification(Base):
+    """In-app notification produced by a verified brief (e.g. "P2 has recovered").
+
+    ``event_key`` is the idempotency key: the same event (watch x producing brief) can be inserted twice by a
+    retry, a duplicate delivery or two workers, and only the first insert lands. Rows are never rewritten
+    except for ``read_at``; the evidence that justified the notification is stored with it.
+    """
+
+    __tablename__ = "shift_notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    notification_id = Column(String(36), unique=True, index=True, nullable=False)
+    event_key = Column(String(255), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, nullable=False, index=True)
+    workflow_id = Column(String(36), nullable=False, index=True)
+    watch_id = Column(String(36), nullable=True, index=True)
+    run_id = Column(String(36), nullable=False, index=True)  # the exact verified brief that produced it
+    kind = Column(String(32), nullable=False, default="recovery")
+    title = Column(String(255), nullable=False)
+    message = Column(Text, nullable=False)
+    evidence = Column(ShiftJSON, nullable=True)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+# --- JSON columns: an assignment must always be written ------------------------------------------------------
+# SQLAlchemy compares the assigned JSON value with the loaded one and skips the UPDATE when they are equal.
+# Code that edits a nested dict in place (``watch["paused"] = True``) and then re-assigns the container
+# therefore changes the in-memory object but writes nothing - the change looks saved until the next reload.
+# Treat every assignment to these columns as a real change.
+from sqlalchemy import event, inspect as _sa_inspect  # noqa: E402
+from sqlalchemy.orm import Session as _Session  # noqa: E402
+from sqlalchemy.orm.attributes import flag_modified  # noqa: E402
+
+_ALWAYS_PERSIST = {
+    ShiftWorkflow: ("rules", "mapping", "plan"),
+    ShiftRun: ("evidence", "brief_json", "diff_json", "quality_summary"),
+}
+
+
+def _install_assignment_tracking() -> None:
+    for model, attrs in _ALWAYS_PERSIST.items():
+        for attr in attrs:
+
+            def _on_set(target, value, oldvalue, initiator, _attr=attr):
+                _sa_inspect(target).info.setdefault("assigned_json", set()).add(_attr)
+
+            event.listen(getattr(model, attr), "set", _on_set)
+
+    @event.listens_for(_Session, "before_flush")
+    def _persist_assigned_json(session, flush_context, instances):  # noqa: ARG001
+        for obj in list(session.dirty):
+            if not isinstance(obj, tuple(_ALWAYS_PERSIST)):
+                continue
+            state = _sa_inspect(obj)
+            for attr in state.info.pop("assigned_json", ()):
+                if attr in state.dict:
+                    flag_modified(obj, attr)
+
+
+_install_assignment_tracking()

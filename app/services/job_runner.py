@@ -531,7 +531,7 @@ def _sync_shift_run_after_job(
             evidence["previous_verified_run_id"] = workflow.last_verified_run_id
         # Preserve Shift timeline/tool metadata if the job summary omitted them.
         existing = dict(run.evidence or {})
-        for key in ("timeline", "tool_calls", "schedule_slot_id", "triggered_by", "batch_id", "previous_verified_run_id"):
+        for key in ("timeline", "tool_calls", "schedule_slot_id", "triggered_by", "batch_id", "previous_verified_run_id", "downstream"):
             if key in existing and existing.get(key) is not None and key not in evidence:
                 evidence[key] = existing[key]
         run.evidence = evidence
@@ -552,3 +552,9 @@ def _sync_shift_run_after_job(
         if workflow:
             workflow.status = "stale"
     db.commit()
+    if succeeded and summary and workflow is not None:
+        # Whatever started the job (agent, scheduler, refresh, API), a newly verified brief is followed by the
+        # same idempotent downstream work. Failures there are recorded on the run and never undo it.
+        from app.services.shift import publication
+
+        publication.finalize_verified(db, workflow, run)

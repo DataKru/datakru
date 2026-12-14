@@ -99,6 +99,15 @@ async def lifespan(app: FastAPI):
         logger.warning("Database create_all on startup failed: %s", exc)
 
     try:
+        from app.services.shift.schema import ensure_shift_schema
+
+        added = await asyncio.to_thread(ensure_shift_schema, engine)
+        if added:
+            logger.info("Shift schema upgraded: %s", ", ".join(added))
+    except Exception as exc:
+        logger.warning("Shift schema upgrade on startup failed: %s", exc)
+
+    try:
         from app.services.shift.scheduler import start_shift_scheduler
 
         start_shift_scheduler()
@@ -301,7 +310,13 @@ config_loader.create_default_configs()
 @app.get("/tools")
 async def tools_page(request: Request):
     """Public Tools index — six tools (not a redirect to /platform)."""
-    return templates.TemplateResponse("pages/tools.html", {"request": request})
+    return templates.TemplateResponse(
+        "pages/tools.html",
+        {
+            "request": request,
+            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+        },
+    )
 
 
 @app.get("/platform")

@@ -23,6 +23,7 @@ from app.schemas.shift import (
     DeliveryStatusResponse,
     EvidenceResponse,
     MappingConfirm,
+    NotificationReadRequest,
     PlanResponse,
     ProposeMappingsResponse,
     QualityCheckResponse,
@@ -35,6 +36,8 @@ from app.schemas.shift import (
     ShiftRunResponse,
     ShiftWorkflowResponse,
     WatchPauseRequest,
+    WorkflowArchiveRequest,
+    WorkflowRenameRequest,
     WorkflowCreate,
     WorkflowUpdatePaths,
 )
@@ -47,9 +50,10 @@ from app.services.shift.agent import (
     interpret_instruction,
     set_schedule_paused,
 )
-from app.services.shift import ask_routing, llm, usage as shift_usage
+from app.services.shift import ask_routing, llm, status as status_mod, usage as shift_usage, watches as watches_mod
 from app.services.shift.ask import ask_shift, list_watches, set_watch_paused
 from app.services.shift.planner import interpret_goal
+from app.services.shift.suggestions import build_suggestions
 from app.services.shift.scheduler import compute_next_run_at, poll_once, public_schedule, schedule_int
 from app.utils.user_paths import UserPathError
 
@@ -75,6 +79,11 @@ def _require_run_in_workflow(db: Session, user: User, workflow_id: str, run_id: 
         raise HTTPException(status_code=404, detail="That brief could not be found for this workflow.")
 
 
+def _require_not_archived(wf: ShiftWorkflow) -> None:
+    if wf.archived_at is not None:
+        raise HTTPException(status_code=409, detail="This workflow is archived. Restore it before delivering data or running it.")
+
+
 def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
     last_brief = None
     if wf.last_verified_run_id:
@@ -88,6 +97,9 @@ def _workflow_response(db: Session, wf: ShiftWorkflow) -> ShiftWorkflowResponse:
         rules_out["schedule"] = public_schedule(rules_out["schedule"])
     return ShiftWorkflowResponse(
         workflow_id=wf.workflow_id,
+        name=status_mod.display_name(wf),
+        archived=wf.archived_at is not None,
+        summary=status_mod.summarize(db, wf),
         goal=wf.goal,
         status=wf.status,
         sales_path=wf.sales_path,
@@ -208,6 +220,7 @@ async def update_schedule(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_not_archived(wf)
     rules = dict(wf.rules or {})
     schedule = dict(rules.get("schedule") or {})
     if not schedule.get("schedule_type"):
@@ -312,6 +325,7 @@ async def deliver_new_data(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_not_archived(wf)
     tmp_dir = tempfile.mkdtemp(prefix="shift_deliver_")
     try:
         sales_path = os.path.join(tmp_dir, "sales.csv")
@@ -347,6 +361,7 @@ async def deliver_next_day_sample(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_not_archived(wf)
     try:
         delivery = shift_tools.deliver_fixture_to_inbox(db, user.id, wf, fixture=fixture.upper())
         return DeliveryStatusResponse(**delivery)
@@ -440,7 +455,54 @@ async def get_watches(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
-    return list_watches(wf)
+    return list_watches(wf, db)
+
+
+@router.get("/workflows/{workflow_id}/suggestions")
+async def get_suggestions(
+    workflow_id: str,
+    run_id: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Ask Shift suggestions for the selected brief. Deterministic: no model call, no invented products."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_run_in_workflow(db, user, workflow_id, run_id)
+    return build_suggestions(db, user.id, wf, run_id=run_id)
+
+
+@router.get("/workflows/{workflow_id}/notifications")
+async def get_notifications(
+    workflow_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Persisted in-app notifications for this workflow (survive reloads and other browsers)."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    notes = watches_mod.list_notifications(db, wf)
+    return {"notifications": notes, "unread": sum(1 for n in notes if not n["read"])}
+
+
+@router.post("/workflows/{workflow_id}/notifications/read")
+async def read_notifications(
+    workflow_id: str,
+    body: NotificationReadRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    marked = watches_mod.mark_read(db, wf, body.notification_ids)
+    notes = watches_mod.list_notifications(db, wf)
+    return {"marked": marked, "notifications": notes, "unread": sum(1 for n in notes if not n["read"])}
 
 
 @router.post("/workflows/{workflow_id}/watches/{watch_id}")
@@ -554,18 +616,72 @@ async def create_workflow(
 
 @router.get("/workflows", response_model=List[ShiftWorkflowResponse])
 async def list_workflows(
+    include_archived: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_cookie),
 ):
     user = _require_user(current_user)
-    rows = (
-        db.query(ShiftWorkflow)
-        .filter(ShiftWorkflow.user_id == user.id)
-        .order_by(ShiftWorkflow.updated_at.desc())
-        .limit(50)
-        .all()
-    )
+    query = db.query(ShiftWorkflow).filter(ShiftWorkflow.user_id == user.id)
+    if not include_archived:
+        query = query.filter(ShiftWorkflow.archived_at.is_(None))
+    rows = query.order_by(ShiftWorkflow.updated_at.desc()).limit(50).all()
     return [_workflow_response(db, wf) for wf in rows]
+
+
+@router.patch("/workflows/{workflow_id}", response_model=ShiftWorkflowResponse)
+async def rename_workflow(
+    workflow_id: str,
+    body: WorkflowRenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    try:
+        wf.name = status_mod.clean_name(body.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.commit()
+    db.refresh(wf)
+    return _workflow_response(db, wf)
+
+
+@router.post("/workflows/{workflow_id}/archive", response_model=ShiftWorkflowResponse)
+async def archive_workflow(
+    workflow_id: str,
+    body: WorkflowArchiveRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Archive hides a workflow and stops its schedule; history, briefs and evidence stay. Restore reverses it.
+
+    There is deliberately no permanent delete here."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    status_mod.set_archived(db, wf, body.archived)
+    db.refresh(wf)
+    return _workflow_response(db, wf)
+
+
+@router.get("/workflows/{workflow_id}/status")
+async def workflow_status(
+    workflow_id: str,
+    run_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_cookie),
+):
+    """Status area and execution stages for the workflow, or for one selected execution."""
+    user = _require_user(current_user)
+    wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_run_in_workflow(db, user, workflow_id, run_id)
+    run = shift_tools.get_run_for_user(db, run_id, user.id) if run_id else None
+    return {"summary": status_mod.summarize(db, wf), "execution": status_mod.execution_stages(db, wf, run)}
 
 
 @router.get("/workflows/{workflow_id}", response_model=ShiftWorkflowResponse)
@@ -614,8 +730,11 @@ async def live_status(
         "schedule": public_schedule(rules.get("schedule")),
         "delivery": shift_tools.get_delivery_status(wf),
         "blocked_attempt": rules.get("last_blocked_attempt"),
-        "watches": list(rules.get("watches") or []),
-        "notifications": list(rules.get("notifications") or []),
+        "watches": [watches_mod.watch_view(w) for w in (rules.get("watches") or [])],
+        "notifications": watches_mod.list_notifications(db, wf),
+        "unread_notifications": sum(1 for n in watches_mod.list_notifications(db, wf) if not n["read"]),
+        "summary": status_mod.summarize(db, wf),
+        "execution": status_mod.execution_stages(db, wf),
     }
 
 
@@ -655,8 +774,8 @@ async def resume_workflow(
         tool_calls=(payload.get("brief") or {}).get("tool_calls") or agent.get("tool_calls"),
         interpreter=(agent.get("interpreted") or {}).get("interpreter_meta")
         or {"used_model": False, "mode": agent.get("interpreted", {}).get("interpreter") if isinstance(agent.get("interpreted"), dict) else None},
-        watches=list(rules.get("watches") or []),
-        notifications=list(rules.get("notifications") or []),
+        watches=[watches_mod.watch_view(w) for w in (rules.get("watches") or [])],
+        notifications=watches_mod.list_notifications(db, wf_obj),
     )
 
 
@@ -756,6 +875,7 @@ async def run_workflow(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_not_archived(wf)
     from app.utils.fair_use import FairUseViolation, check_job_create_allowed
 
     try:
@@ -790,6 +910,7 @@ async def rerun_workflow(
     wf = shift_tools.get_workflow_for_user(db, workflow_id, user.id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
+    _require_not_archived(wf)
     from app.utils.fair_use import FairUseViolation, check_job_create_allowed
 
     try:

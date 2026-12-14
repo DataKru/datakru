@@ -869,6 +869,11 @@ def _active_run(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
     )
 
 
+def active_run_for(db: Session, workflow: ShiftWorkflow) -> Optional[ShiftRun]:
+    """A pending/running run of this workflow, read fresh from the database."""
+    return _active_run(db, workflow)
+
+
 def build_and_run_stockout(
     db: Session,
     user_id: int,
@@ -1011,6 +1016,9 @@ def build_and_run_stockout(
         return run, job
 
     run_job_by_id(job.job_id)
+    # The job ran in its own session. Under snapshot isolation (MySQL REPEATABLE READ) this session would keep
+    # seeing the job as pending until its transaction ends, so end it before reading the outcome.
+    db.commit()
     db.expire_all()
     job = job_service.get_job_for_user(job.job_id, user_id)
     run = get_run_for_user(db, run.run_id, user_id) or run
@@ -1053,6 +1061,7 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
             "triggered_by",
             "batch_id",
             "previous_verified_run_id",
+            "downstream",  # what happened after publication (watch evaluation); a re-sync must not erase it
         )
         for key in preserve_keys:
             if key in existing and key not in job_evidence:
@@ -1094,6 +1103,11 @@ def sync_run_from_job(db: Session, run: ShiftRun, workflow: ShiftWorkflow) -> Sh
             workflow.rules = rules
         db.commit()
         db.refresh(run)
+        if not already:
+            # This sync is what made the run verified (the job-completion hook did not): do the downstream work.
+            from app.services.shift import publication
+
+            publication.finalize_verified(db, workflow, run)
         return run
     if job.status == "failed":
         if run.status != "failed":
@@ -1302,6 +1316,31 @@ def get_evidence(db: Session, user_id: int, workflow: ShiftWorkflow, run_id: Opt
         "lineage_sales_url": f"/tools/lineage?file_name={sales_name}" if sales_name else "/tools/lineage",
         "lineage_inventory_url": f"/tools/lineage?file_name={inv_name}" if inv_name else "/tools/lineage",
         "jobs_url": f"/tools/jobs?job_id={job_id}" if job_id else "/tools/jobs",
+        "display": _evidence_display(brief, workflow, shown_run, sales_name, inv_name, sales_window),
+    }
+
+
+def _evidence_display(brief, workflow, run, sales_name, inv_name, sales_window) -> Dict[str, Any]:
+    """The plain-language evidence summary: no internal paths, no ids."""
+    verified = bool(run is not None and run.status == "succeeded")
+    lookback = brief.get("lookback_days") or workflow.lookback_days or 7
+    risk = brief.get("risk_days") or workflow.risk_days or 7
+    verified_at = getattr(run, "verified_at", None) if run is not None else None
+    if verified_at is not None and getattr(verified_at, "tzinfo", None) is None:
+        verified_at = verified_at.replace(tzinfo=timezone.utc)
+    return {
+        "sales_file": sales_name or None,
+        "inventory_file": inv_name or None,
+        "sales_window": sales_window,
+        "inventory_snapshot_date": brief.get("as_of_date"),
+        "formula": (
+            f"Days of cover = stock on hand ÷ average daily sales over the last {lookback} days. "
+            f"A product is at risk when cover is below {risk} days."
+        ),
+        "quality_status": "Passed" if verified else "Not verified",
+        "mapping_approval": "Approved" if workflow.mapping else "Not recorded",
+        "verified_at": verified_at.isoformat() if verified_at else None,
+        "data_source": "Sample data" if uses_sample_data(workflow) else "Your data",
     }
 
 

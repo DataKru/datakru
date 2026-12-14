@@ -31,7 +31,8 @@ if not DATABASE_URL:
     DATABASE_URL = "sqlite:///./dataengineering_app.db"
     print("📝 Using SQLite database (default)")
 else:
-    print(f"📝 Using configured database: {DATABASE_URL.split('@')[0]}@***")
+    # Never print the credentials part of the URL (user:password@) - only the driver.
+    print(f"📝 Using configured database: {DATABASE_URL.split('://')[0]}://***")
 
 # Create engine with appropriate settings
 if DATABASE_URL.startswith("sqlite"):
