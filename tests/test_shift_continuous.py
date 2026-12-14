@@ -220,7 +220,7 @@ class ShiftContinuousTests(unittest.TestCase):
             self.assertEqual(result["status"], "succeeded", result)
             self.assertEqual(result.get("triggered_by"), "shift_scheduler")
             brief2 = shift_tools.get_brief(db, self.user.id, wf)
-            self.assertEqual(brief2["as_of_date"], "2026-03-08")
+            self.assertEqual(brief2["as_of_date"], "2026-12-14")
             self.assertEqual(brief2["diff"]["newly_at_risk"], ["P2"])
             self.assertEqual(brief2["diff"]["cleared_risk"], ["P1"])
         finally:
@@ -303,7 +303,7 @@ class ShiftContinuousTests(unittest.TestCase):
             self.assertFalse((wf.rules or {}).get("last_blocked_attempt"))
             brief = shift_tools.get_brief(db, self.user.id, wf)
             self.assertEqual(brief["run_id"], verified)
-            self.assertTrue(brief["stale"] or brief["as_of_date"] == "2026-03-07")
+            self.assertTrue(brief["stale"] or brief["as_of_date"] == "2026-12-13")
 
             # Deliver day-2 fixtures into inbox and recover
             inbox = Path(shift_tools.ensure_workflow_inbox(self.user.id, wid)["inbox_abs"])
@@ -323,7 +323,7 @@ class ShiftContinuousTests(unittest.TestCase):
             result2 = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
             self.assertEqual(result2["status"], "succeeded", result2)
             brief2 = shift_tools.get_brief(db, self.user.id, wf)
-            self.assertEqual(brief2["as_of_date"], "2026-03-08")
+            self.assertEqual(brief2["as_of_date"], "2026-12-14")
             self.assertEqual(brief2["diff"]["newly_at_risk"], ["P2"])
             self.assertEqual(brief2["diff"]["cleared_risk"], ["P1"])
 
@@ -565,7 +565,7 @@ class ShiftContinuousTests(unittest.TestCase):
             ok = execute_scheduled_workflow(db, wf, (wf.rules or {})["schedule"])
             self.assertEqual(ok["status"], "succeeded", ok)
             brief = shift_tools.get_brief(db, self.user.id, wf)
-            self.assertEqual(brief["as_of_date"], "2026-03-08")
+            self.assertEqual(brief["as_of_date"], "2026-12-14")
         finally:
             db.close()
 
@@ -618,8 +618,8 @@ class ShiftContinuousTests(unittest.TestCase):
             cookies=self.cookies,
         ).json()
         self.assertEqual(units8.get("extra_units"), 9, units8)
-        self.assertEqual(units8.get("as_of_date"), "2026-03-08")
-        self.assertIn("2026-03-08", units8["answer"])
+        self.assertEqual(units8.get("as_of_date"), "2026-12-14")
+        self.assertIn("2026-12-14", units8["answer"])
         self.assertIn(run_mar8, units8.get("brief_url") or "")
 
         self.client.post(f"/api/shift/workflows/{wid}/deliver-sample?fixture=E", cookies=self.cookies)
@@ -635,10 +635,10 @@ class ShiftContinuousTests(unittest.TestCase):
             cookies=self.cookies,
         ).json()
         self.assertEqual(units9.get("extra_units"), 6, units9)
-        self.assertEqual(units9.get("as_of_date"), "2026-03-09")
-        self.assertIn("2026-03-09", units9["answer"])
+        self.assertEqual(units9.get("as_of_date"), "2026-12-15")
+        self.assertIn("2026-12-15", units9["answer"])
 
-        # Selecting the older brief still answers against March 8.
+        # Selecting the older brief still answers against Dec 14.
         units8_again = self.client.post(
             f"/api/shift/workflows/{wid}/ask",
             json={
@@ -648,7 +648,7 @@ class ShiftContinuousTests(unittest.TestCase):
             cookies=self.cookies,
         ).json()
         self.assertEqual(units8_again.get("extra_units"), 9, units8_again)
-        self.assertEqual(units8_again.get("as_of_date"), "2026-03-08")
+        self.assertEqual(units8_again.get("as_of_date"), "2026-12-14")
 
     def test_watch_same_second_predecessor_fires_once(self):
         """P2 20 → 5 → 8.75 with identical created_at; watch after 5d fires once on 8.75."""
@@ -658,7 +658,7 @@ class ShiftContinuousTests(unittest.TestCase):
         from app.services.shift.ask import evaluate_watches_after_brief
 
         sales, inv = _copy(self.user.id, "A", "watch_same")
-        stamped = datetime(2026, 3, 9, 12, 0, 0, tzinfo=timezone.utc)
+        stamped = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
         wid = str(uuid.uuid4())
         run_ids = [str(uuid.uuid4()) for _ in range(3)]
         covers = [20.0, 5.0, 8.75]
@@ -675,7 +675,7 @@ class ShiftContinuousTests(unittest.TestCase):
                 inventory_path=inv,
                 lookback_days=7,
                 risk_days=7,
-                as_of_date="2026-03-09",
+                as_of_date="2026-12-15",
                 rules={"watches": [], "notifications": []},
             )
             db.add(wf)

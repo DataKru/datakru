@@ -44,7 +44,7 @@
     statusOpenSet: false,
   };
 
-  var SAMPLE_FIXTURES = { "2026-03-07": { fixture: "D", label: "Mar 8" }, "2026-03-08": { fixture: "E", label: "Mar 9" } };
+  var SAMPLE_FIXTURES = { "2026-12-13": { fixture: "D", label: "Dec 14" }, "2026-12-14": { fixture: "E", label: "Dec 15" } };
 
   function clearAskPanel() {
     state.askToken += 1;

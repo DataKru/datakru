@@ -1,9 +1,9 @@
 """Deterministic brief selection: the authoritative latest verified brief vs. the latest execution attempt.
 
 Regression for the QA defect where two runs created in the same second made the workspace (and Ask Shift)
-show 7 March while the picker, the database pointer and the default brief endpoint said 8 March.
+show 13 Dec while the picker, the database pointer and the default brief endpoint said 14 Dec.
 
-Fixtures: A = 7 March (P2 20 days), D = 8 March (P2 5 days, 9 extra units for 14 days), E = 9 March (P2 8.75).
+Fixtures: A = 13 Dec (P2 20 days), D = 14 Dec (P2 5 days, 9 extra units for 14 days), E = 15 Dec (P2 8.75).
 """
 
 from __future__ import annotations
@@ -44,8 +44,8 @@ from app.services.shift.scheduler import claim_due_workflows, execute_scheduled_
 
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "shift"
 GOAL = "Every morning at 8:30, check my sales and inventory and tell me which products could run out in the next seven days."
-MAR7, MAR8, MAR9 = "2026-03-07", "2026-03-08", "2026-03-09"
-SAME_INSTANT = datetime(2026, 3, 10, 9, 0, 0)
+MAR7, MAR8, MAR9 = "2026-12-13", "2026-12-14", "2026-12-15"
+SAME_INSTANT = datetime(2026, 12, 16, 9, 0, 0)
 
 
 def _user(name: str) -> User:
@@ -238,7 +238,7 @@ class RunSelectionTests(unittest.TestCase):
         out = self.ask(wid, "Which products could run out?")
         self.assertEqual(out["answered_run_id"], self.verified_pointer(wid))
         self.assertTrue(out["is_latest_verified"])
-        self.assertIn("2026-03-09", out["answer"])
+        self.assertIn("2026-12-15", out["answer"])
 
     # ---- C. verified run followed by a failed run -----------------------------------------------
     def test_C_success_then_failed_run_keeps_the_verified_brief(self):
@@ -322,21 +322,21 @@ class RunSelectionTests(unittest.TestCase):
     # ---- F. new scheduled delivery while reviewing history ----------------------------------------
     def test_F_new_delivery_while_reviewing_history_keeps_the_selection(self):
         wid = self.flow("runsel_f", ("D",))
-        march7, march8 = self.run_id_for(wid, MAR7), self.run_id_for(wid, MAR8)
-        viewing = self.brief(wid, march7)
+        dec13, dec14 = self.run_id_for(wid, MAR7), self.run_id_for(wid, MAR8)
+        viewing = self.brief(wid, dec13)
         self.assertEqual(viewing["as_of_date"], MAR7)
         self.deliver_and_run(wid, "E")  # a new brief arrives while the old one is open
-        march9 = self.verified_pointer(wid)
-        self.assertNotIn(march9, (march7, march8))
-        again = self.brief(wid, march7)
-        self.assertEqual((again["run_id"], again["as_of_date"]), (march7, MAR7))
-        self.assertEqual(again["latest_verified_run_id"], march9)
+        dec15 = self.verified_pointer(wid)
+        self.assertNotIn(dec15, (dec13, dec14))
+        again = self.brief(wid, dec13)
+        self.assertEqual((again["run_id"], again["as_of_date"]), (dec13, MAR7))
+        self.assertEqual(again["latest_verified_run_id"], dec15)
         live = self.get(f"/api/shift/workflows/{wid}/live")
-        self.assertEqual((live["last_verified_run_id"], live["verified_as_of_date"]), (march9, MAR9))
-        self.assertEqual(self.resume(wid)["brief"]["run_id"], march9)
+        self.assertEqual((live["last_verified_run_id"], live["verified_as_of_date"]), (dec15, MAR9))
+        self.assertEqual(self.resume(wid)["brief"]["run_id"], dec15)
         # Ask against the pinned brief answers from it and says so
-        out = self.ask(wid, "How many extra units would give P2 14 days of cover?", run_id=march8)
-        self.assertEqual(out["answered_run_id"], march8)
+        out = self.ask(wid, "How many extra units would give P2 14 days of cover?", run_id=dec14)
+        self.assertEqual(out["answered_run_id"], dec14)
         self.assertFalse(out["is_latest_verified"])
 
     # ---- G. back / forward navigation ---------------------------------------------------------------
@@ -359,7 +359,7 @@ class RunSelectionTests(unittest.TestCase):
         by_date = {d: rid for (_i, rid, st, d) in self.runs(wid) if st == "succeeded"}
         out = self.ask(wid, "How many extra units would give P2 14 days of cover?", run_id=by_date[MAR8])
         self.assertEqual((out["answered_run_id"], out["extra_units"], out["as_of_date"]), (by_date[MAR8], 9, MAR8))
-        self.assertIn("2026-03-08", out["answer"])
+        self.assertIn("2026-12-14", out["answer"])
         out = self.ask(wid, "Which products could run out?", run_id=by_date[MAR7])
         self.assertEqual((out["answered_run_id"], out["as_of_date"]), (by_date[MAR7], MAR7))
         out = self.ask(wid, "Why did P2 become a risk?", run_id=by_date[MAR9])
@@ -393,23 +393,23 @@ class RunSelectionTests(unittest.TestCase):
         db = SessionLocal()
         try:
             wf = db.query(ShiftWorkflow).filter(ShiftWorkflow.workflow_id == wid).first()
-            march8 = db.query(ShiftRun).filter(ShiftRun.run_id == by_date[MAR8]).first()
-            march9 = db.query(ShiftRun).filter(ShiftRun.run_id == by_date[MAR9]).first()
-            self.assertEqual(wf.last_verified_run_id, march9.run_id)
-            self.assertFalse(shift_runs.may_advance_verified(db, wf, march8))
-            self.assertTrue(shift_runs.may_advance_verified(db, wf, march9))
-            # pretend 8 March is only now reporting completion: forget its stored result and re-sync it
-            march8.status = "running"
-            march8.brief_json = None
+            dec14 = db.query(ShiftRun).filter(ShiftRun.run_id == by_date[MAR8]).first()
+            dec15 = db.query(ShiftRun).filter(ShiftRun.run_id == by_date[MAR9]).first()
+            self.assertEqual(wf.last_verified_run_id, dec15.run_id)
+            self.assertFalse(shift_runs.may_advance_verified(db, wf, dec14))
+            self.assertTrue(shift_runs.may_advance_verified(db, wf, dec15))
+            # pretend 14 Dec is only now reporting completion: forget its stored result and re-sync it
+            dec14.status = "running"
+            dec14.brief_json = None
             db.commit()
-            shift_tools.sync_run_from_job(db, march8, wf)
-            db.refresh(march8)
+            shift_tools.sync_run_from_job(db, dec14, wf)
+            db.refresh(dec14)
             db.refresh(wf)
-            self.assertEqual(march8.status, "succeeded")  # it keeps its own result for deep links
-            self.assertEqual(wf.last_verified_run_id, march9.run_id)  # but never becomes "latest"
+            self.assertEqual(dec14.status, "succeeded")  # it keeps its own result for deep links
+            self.assertEqual(wf.last_verified_run_id, dec15.run_id)  # but never becomes "latest"
             # no pointer yet / dangling pointer: any verified run may take it
-            self.assertTrue(shift_runs.may_advance_verified(db, ShiftWorkflow(workflow_id=wid, last_verified_run_id=None), march8))
-            self.assertTrue(shift_runs.may_advance_verified(db, ShiftWorkflow(workflow_id=wid, last_verified_run_id="gone"), march8))
+            self.assertTrue(shift_runs.may_advance_verified(db, ShiftWorkflow(workflow_id=wid, last_verified_run_id=None), dec14))
+            self.assertTrue(shift_runs.may_advance_verified(db, ShiftWorkflow(workflow_id=wid, last_verified_run_id="gone"), dec14))
         finally:
             db.close()
         self.assertEqual(self.resume(wid)["brief"]["run_id"], by_date[MAR9])

@@ -1,5 +1,5 @@
 {
-  "as_of_date": "2026-03-07",
+  "as_of_date": "2026-12-13",
   "lookback_days": 7,
   "risk_days": 7,
   "at_risk_product_ids": ["P1", "P3"],

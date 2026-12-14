@@ -88,7 +88,7 @@ class ShiftMetricsTests(unittest.TestCase):
             self.inventory,
             lookback_days=7,
             risk_days=7,
-            as_of_date="2026-03-07",
+            as_of_date="2026-12-13",
         )
         by_id = {r["product_id"]: r for r in brief["rows"]}
         self.assertEqual(
@@ -105,7 +105,7 @@ class ShiftMetricsTests(unittest.TestCase):
 
     def test_missing_sales_not_zero(self):
         brief = compute_stockout_brief(
-            self.sales, self.inventory, lookback_days=7, risk_days=7, as_of_date="2026-03-07"
+            self.sales, self.inventory, lookback_days=7, risk_days=7, as_of_date="2026-12-13"
         )
         p4 = next(r for r in brief["rows"] if r["product_id"] == "P4")
         p5 = next(r for r in brief["rows"] if r["product_id"] == "P5")
@@ -118,10 +118,10 @@ class ShiftMetricsTests(unittest.TestCase):
 
     def test_diff_on_updated_inventory(self):
         first = compute_stockout_brief(
-            self.sales, self.inventory, lookback_days=7, risk_days=7, as_of_date="2026-03-07"
+            self.sales, self.inventory, lookback_days=7, risk_days=7, as_of_date="2026-12-13"
         )
         second = compute_stockout_brief(
-            self.sales, self.inventory_d, lookback_days=7, risk_days=7, as_of_date="2026-03-08"
+            self.sales, self.inventory_d, lookback_days=7, risk_days=7, as_of_date="2026-12-14"
         )
         diff = diff_briefs(first["rows"], second["rows"])
         self.assertEqual(diff["newly_at_risk"], self.golden["fixture_d_diff"]["newly_at_risk"])
@@ -132,14 +132,14 @@ class ShiftMetricsTests(unittest.TestCase):
         """Regression: a Dec-7 brief must not pull Dec-8 stock from a mixed file."""
         mixed = pd.concat(
             [
-                self.inventory.assign(inventory_as_of="2026-03-07"),
-                self.inventory_d.assign(inventory_as_of="2026-03-08"),
+                self.inventory.assign(inventory_as_of="2026-12-13"),
+                self.inventory_d.assign(inventory_as_of="2026-12-14"),
             ],
             ignore_index=True,
         )
-        # P2 is 20 on Mar 7 and 5 on Mar 8 — wrong snapshot flips cover from 20 → ~2.9 days.
+        # P2 is 20 on Dec 13 and 5 on Dec 14 — wrong snapshot flips cover from 20 → ~2.9 days.
         brief_day7 = compute_stockout_brief(
-            self.sales, mixed, lookback_days=7, risk_days=7, as_of_date="2026-03-07"
+            self.sales, mixed, lookback_days=7, risk_days=7, as_of_date="2026-12-13"
         )
         by_id = {r["product_id"]: r for r in brief_day7["rows"]}
         self.assertEqual(by_id["P2"]["stock_on_hand"], 20.0)
@@ -149,7 +149,7 @@ class ShiftMetricsTests(unittest.TestCase):
         self.assertEqual(by_id["P1"]["days_remaining"], 5.0)
 
         brief_day8 = compute_stockout_brief(
-            self.sales, mixed, lookback_days=7, risk_days=7, as_of_date="2026-03-08"
+            self.sales, mixed, lookback_days=7, risk_days=7, as_of_date="2026-12-14"
         )
         by_id8 = {r["product_id"]: r for r in brief_day8["rows"]}
         self.assertEqual(by_id8["P2"]["stock_on_hand"], 5.0)
@@ -161,9 +161,9 @@ class ShiftMetricsTests(unittest.TestCase):
                 self.inventory_d,
                 lookback_days=7,
                 risk_days=7,
-                as_of_date="2026-03-07",
+                as_of_date="2026-12-13",
             )
-        self.assertIn("No inventory snapshot rows for as-of 2026-03-07", str(ctx.exception))
+        self.assertIn("No inventory snapshot rows for as-of 2026-12-13", str(ctx.exception))
 
 
 class ShiftRestockMathTests(unittest.TestCase):

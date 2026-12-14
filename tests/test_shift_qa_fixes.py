@@ -213,18 +213,18 @@ class ShiftQaFixTests(unittest.TestCase):
         body = self._activate("qa_live")
         wid = body["workflow_id"]
         first = self.client.get(f"/api/shift/workflows/{wid}/live", cookies=self.cookies).json()
-        self.assertEqual(first["verified_as_of_date"], "2026-03-07")
+        self.assertEqual(first["verified_as_of_date"], "2026-12-13")
 
         self._deliver_and_run(wid, "D")
         second = self.client.get(f"/api/shift/workflows/{wid}/live", cookies=self.cookies).json()
-        self.assertEqual(second["verified_as_of_date"], "2026-03-08")
+        self.assertEqual(second["verified_as_of_date"], "2026-12-14")
         self.assertNotEqual(second["last_verified_run_id"], first["last_verified_run_id"])
         self.assertEqual(second["delivery"]["status"], "consumed")
         self.assertFalse(second.get("blocked_attempt"))
 
         self._deliver_and_run(wid, "E")
         third = self.client.get(f"/api/shift/workflows/{wid}/live", cookies=self.cookies).json()
-        self.assertEqual(third["verified_as_of_date"], "2026-03-09")
+        self.assertEqual(third["verified_as_of_date"], "2026-12-15")
         self.assertNotEqual(third["last_verified_run_id"], second["last_verified_run_id"])
 
     def test_old_schedule_error_does_not_block_a_new_batch(self):
@@ -291,9 +291,9 @@ class ShiftQaFixTests(unittest.TestCase):
 
         old = self.client.get(f"/api/shift/workflows/{wid}/brief?run_id={first_run}", cookies=self.cookies)
         self.assertEqual(old.status_code, 200, old.text)
-        self.assertEqual(old.json()["as_of_date"], "2026-03-07")
+        self.assertEqual(old.json()["as_of_date"], "2026-12-13")
         latest = self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).json()
-        self.assertEqual(latest["as_of_date"], "2026-03-08")
+        self.assertEqual(latest["as_of_date"], "2026-12-14")
         self.assertEqual(latest["previous_run_id"], first_run)
         self.assertFalse(latest["is_first_brief"])
         ev = self.client.get(f"/api/shift/workflows/{wid}/evidence?run_id={first_run}", cookies=self.cookies)

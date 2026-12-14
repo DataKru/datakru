@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import pandas as pd
 
-SAMPLE_AS_OF_DATE = "2026-03-07"
+SAMPLE_AS_OF_DATE = "2026-12-13"
 
 _DATE_HINTS = (
     "inventory_as_of",

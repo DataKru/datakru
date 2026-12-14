@@ -280,7 +280,7 @@ class SampleLoadResponse(BaseModel):
     sales_path: str
     inventory_path: str
     fixture: str = "A"
-    as_of_date: str = "2026-03-07"
+    as_of_date: str = "2026-12-13"
 
 
 class EvidenceResponse(BaseModel):

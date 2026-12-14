@@ -575,7 +575,7 @@ class ModelDefaultsAndCostTests(_Base):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# 5. Ask Shift against real verified briefs (fixtures A, D, E = 7, 8, 9 March)
+# 5. Ask Shift against real verified briefs (fixtures A, D, E = 7, 8, 15 Dec)
 # ---------------------------------------------------------------------------------------------------------
 class AskShiftTests(_Base):
     @classmethod
@@ -667,10 +667,10 @@ class AskShiftTests(_Base):
         self.assertTrue(m["used_model"])
         self.assertEqual((m["provider"], m["model"], m["selected_tool"], m["total_tokens"]), ("openai_compatible", "synthetic-model", "compare_product_across_briefs", 210))
         self.assertEqual(m["result"], "ok")
-        # numbers come from the stored 8 and 9 March briefs
+        # numbers come from the stored 8 and 15 Dec briefs
         self.assertIn("5.0 days of cover", out["answer"])
         self.assertIn("8.75 days of cover", out["answer"])
-        self.assertIn("2026-03-08", out["answer"])
+        self.assertIn("2026-12-14", out["answer"])
         self.assertIn("no longer at risk", out["answer"])  # does not endorse a risk that is gone
         self.assertEqual(len(provider.requests), 1)
         self.assertNotIn(KEY, json.dumps(out))
@@ -679,7 +679,7 @@ class AskShiftTests(_Base):
         provider = self.model(lambda req: json_reply(_route("get_brief_summary")))
         self.ask("Which products could run out?")
         sent = json.dumps(provider.requests[0]["body"])
-        for fragment in ("units_sold", "stock_quantity", "2026-03", "inventory_as_of", "sale_date"):
+        for fragment in ("units_sold", "stock_quantity", "2026-12", "inventory_as_of", "sale_date"):
             self.assertNotIn(fragment, sent)
         self.assertLess(len(sent), 3500)
 
@@ -910,8 +910,8 @@ class AskShiftTests(_Base):
         self.assertEqual((ev["improved"][0]["previous_days"], ev["improved"][0]["current_days"]), (5.0, 8.75))
         self.assertEqual([i["product_id"] for i in ev["worsened"]], ["P1"])
         self.assertEqual(sorted(ev["not_comparable"]), ["P4", "P5"])
-        self.assertIn("2026-03-08", out["answer"])
-        self.assertIn("2026-03-09", out["answer"])
+        self.assertIn("2026-12-14", out["answer"])
+        self.assertIn("2026-12-15", out["answer"])
 
     def test_what_changed_matches_the_recorded_diff(self):
         out = self.ask("Tell me what changed since the previous verified brief.")
@@ -939,7 +939,7 @@ class AskShiftTests(_Base):
         self.assertEqual(out["tool_calls"][0]["tool"], "explain_data_sources")
         self.assertIn("sales.csv", out["answer"])
         self.assertIn("inventory.csv", out["answer"])
-        self.assertIn("2026-03-03 to 2026-03-09", out["answer"])
+        self.assertIn("2026-12-09 to 2026-12-15", out["answer"])
         self.assertIn("stock on hand", out["answer"])
         self.assertTrue(out["evidence"]["run_id"])
 
