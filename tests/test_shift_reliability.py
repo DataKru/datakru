@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -329,7 +330,7 @@ class ScheduledRunOutcomes(ReliabilityBase):
             self.deliver(wid, "E")
             db = SessionLocal()
             try:
-                # Simulate the crash window on the March 8 run: job succeeded, run row not yet synced.
+                # Simulate the crash window on the Dec 14 run: job succeeded, run row not yet synced.
                 run = shift_tools.get_run_for_user(db, first["run_id"], self.user.id)
                 run.status, run.brief_json, run.verified_at = "running", None, None
                 db.commit()
@@ -350,8 +351,8 @@ class ScheduledRunOutcomes(ReliabilityBase):
             verified_before = self._db_state(wid)[2]
             bad_sales = REPO_ROOT / "uploads" / f"user_{self.user.id}" / "rel_bad_sales.csv"
             bad_inv = REPO_ROOT / "uploads" / f"user_{self.user.id}" / "rel_bad_inventory.csv"
-            bad_sales.write_text("product_id,when\nP1,2026-03-08\n")
-            bad_inv.write_text("product_id,stock_quantity,inventory_as_of\nP1,5,2026-03-08\n")
+            bad_sales.write_text("product_id,when\nP1,2026-12-14\n")
+            bad_inv.write_text("product_id,stock_quantity,inventory_as_of\nP1,5,2026-12-14\n")
             db = SessionLocal()
             try:
                 wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
@@ -596,7 +597,7 @@ class WatchSemantics(ReliabilityBase):
         try:
             wf = shift_tools.get_workflow_for_user(db, wid, self.user.id)
             run = db.query(ShiftRun).filter(ShiftRun.run_id == older_id).first()
-            run.brief_json = {"as_of_date": "2026-03-01", "rows": [{"product_id": "P2", "days_remaining": 30.0, "incomplete": False, "sales_status": "ok"}]}
+            run.brief_json = {"as_of_date": "2026-12-07", "rows": [{"product_id": "P2", "days_remaining": 30.0, "incomplete": False, "sales_status": "ok"}]}
             db.commit()
             out = publication.finalize_verified(db, wf, run)
         finally:
@@ -632,7 +633,7 @@ class WatchSemantics(ReliabilityBase):
 
 
 class RecoveryWatchScenario(ReliabilityBase):
-    """The production QA scenario end to end: March 7 (20d) -> March 8 (5d) -> approve watch -> March 9 (8.75d)."""
+    """The production QA scenario end to end: Dec 13 (20d) -> Dec 14 (5d) -> approve watch -> Dec 15 (8.75d)."""
 
     def _ask(self, wid, body):
         resp = self.client.post(f"/api/shift/workflows/{wid}/ask", json=body, cookies=self.cookies)
@@ -642,15 +643,15 @@ class RecoveryWatchScenario(ReliabilityBase):
     def test_recovery_watch_fires_after_the_scheduled_march_9_brief(self):
         with repeatable_read():
             wid = self.activate("A")
-            march7 = self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).json()
-            p2 = next(r for r in march7["rows"] if r["product_id"] == "P2")
+            dec13 = self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).json()
+            p2 = next(r for r in dec13["rows"] if r["product_id"] == "P2")
             self.assertEqual(p2["days_remaining"], 20.0)
 
             self.deliver(wid, "D")
             r8 = self.run_due_slot(wid)
             self.assertEqual(r8["status"], "succeeded", r8)
-            march8 = self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).json()
-            self.assertEqual(next(r for r in march8["rows"] if r["product_id"] == "P2")["days_remaining"], 5.0)
+            dec14 = self.client.get(f"/api/shift/workflows/{wid}/brief", cookies=self.cookies).json()
+            self.assertEqual(next(r for r in dec14["rows"] if r["product_id"] == "P2")["days_remaining"], 5.0)
 
             proposal = self._ask(wid, {"question": "Tell me when P2 gets back above 7 days."})
             self.assertEqual(proposal["status"], "needs_approval", proposal)
@@ -808,7 +809,7 @@ class ContextualSuggestions(ReliabilityBase):
                     workflow_id=wid,
                     user_id=self.user.id,
                     status="succeeded",
-                    brief_json={"as_of_date": "2026-03-09", "risk_days": 7, "rows": rows, "diff": diff or {}},
+                    brief_json={"as_of_date": "2026-12-15", "risk_days": 7, "rows": rows, "diff": diff or {}},
                     diff_json=diff or {},
                     evidence={"previous_verified_run_id": "prev" if previous else None},
                 )
@@ -838,27 +839,27 @@ class ContextualSuggestions(ReliabilityBase):
             by_date[brief["as_of_date"]] = (r["run_id"], brief)
 
         with mock.patch.object(llm, "call_json", side_effect=AssertionError("suggestions must not call a model")):
-            march8 = self._sugg(wid, by_date["2026-03-08"][0])
-            march9 = self._sugg(wid, by_date["2026-03-09"][0])
-            march7 = self._sugg(wid, by_date["2026-03-07"][0])
+            dec14 = self._sugg(wid, by_date["2026-12-14"][0])
+            dec15 = self._sugg(wid, by_date["2026-12-15"][0])
+            dec13 = self._sugg(wid, by_date["2026-12-13"][0])
             default = self._sugg(wid)
 
-        self.assertEqual(march8["context"], "newly_at_risk")
-        self.assertIn("Why did P2 become a risk?", self._texts(march8))
-        self.assertIn("How many extra units does P2 need for 14 days of cover?", self._texts(march8))
-        self.assertTrue(any(s["kind"] == "watch" and "P2" in s["text"] for s in march8["suggestions"]))
+        self.assertEqual(dec14["context"], "newly_at_risk")
+        self.assertIn("Why did P2 become a risk?", self._texts(dec14))
+        self.assertIn("How many extra units does P2 need for 14 days of cover?", self._texts(dec14))
+        self.assertTrue(any(s["kind"] == "watch" and "P2" in s["text"] for s in dec14["suggestions"]))
 
-        # P2 recovered in March 9: the "newly at risk" question must be gone.
-        self.assertEqual(march9["context"], "recovered")
-        self.assertNotIn("Why did P2 become a risk?", self._texts(march9))
-        self.assertIn("Why did P2 recover?", self._texts(march9))
-        self.assertEqual(default["run_id"], march9["run_id"], "default follows the latest verified brief")
+        # P2 recovered in Dec 15: the "newly at risk" question must be gone.
+        self.assertEqual(dec15["context"], "recovered")
+        self.assertNotIn("Why did P2 become a risk?", self._texts(dec15))
+        self.assertIn("Why did P2 recover?", self._texts(dec15))
+        self.assertEqual(default["run_id"], dec15["run_id"], "default follows the latest verified brief")
 
-        # The historical March 7 brief has its own suggestions and never mentions P2's later recovery.
-        self.assertNotEqual(march7["context"], "recovered")
-        self.assertEqual(march7["run_id"], by_date["2026-03-07"][0])
+        # The historical Dec 13 brief has its own suggestions and never mentions P2's later recovery.
+        self.assertNotEqual(dec13["context"], "recovered")
+        self.assertEqual(dec13["run_id"], by_date["2026-12-13"][0])
 
-        for body in (march7, march8, march9):
+        for body in (dec13, dec14, dec15):
             known = {r["product_id"] for r in by_date[next(d for d, (rid, _) in by_date.items() if rid == body["run_id"])][1]["rows"]}
             for item in body["suggestions"]:
                 named = {w.strip("?.,") for w in item["text"].split() if w.strip("?.,") in {"P1", "P2", "P3", "P4", "P5", "P9"}}
@@ -874,15 +875,15 @@ class ContextualSuggestions(ReliabilityBase):
         by_date = {r["brief_json"]["as_of_date"]: r["run_id"] for r in runs if r.get("brief_json")}
         question = "How many extra units does P2 need for 14 days of cover?"
         got = {}
-        for date in ("2026-03-08", "2026-03-09"):
+        for date in ("2026-12-14", "2026-12-15"):
             resp = self.client.post(
                 f"/api/shift/workflows/{wid}/ask", json={"question": question, "run_id": by_date[date]}, cookies=self.cookies
             )
             self.assertEqual(resp.status_code, 200, resp.text)
             got[date] = resp.json()
-        self.assertIn("9", got["2026-03-08"]["answer"])
-        self.assertIn("6", got["2026-03-09"]["answer"])
-        self.assertEqual(got["2026-03-09"]["as_of_date"], "2026-03-09")
+        self.assertIn("9", got["2026-12-14"]["answer"])
+        self.assertIn("6", got["2026-12-15"]["answer"])
+        self.assertEqual(got["2026-12-15"]["as_of_date"], "2026-12-15")
 
     def test_every_suggestion_is_answerable_by_the_rules_router(self):
         from app.services.shift import ask_routing
@@ -943,15 +944,22 @@ class StatusNamesAndArchive(ReliabilityBase):
 
     def test_status_area_reports_the_four_times_separately(self):
         wid = self.activate("A", schedule_type="cron_daily")
-        body = self._status(wid)
+        # Pin "today" to six weeks after the fixture snapshot so the assertion never depends on the real clock.
+        class _Later(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2027, 1, 31, 9, 0, 0, tzinfo=tz)
+
+        with mock.patch("app.services.shift.status.datetime", _Later):
+            body = self._status(wid)
         summary = body["summary"]
         self.assertEqual(summary["state"], "active")
         self.assertEqual(summary["state_label"], "Active")
-        self.assertEqual(summary["latest_verified_data_date"], "2026-03-07")
+        self.assertEqual(summary["latest_verified_data_date"], "2026-12-13")
         self.assertTrue(summary["last_successful_execution_at"])
         self.assertTrue(summary["next_check_at"])
         self.assertTrue(summary["timezone"])
-        self.assertEqual(summary["freshness"]["level"], "stale")  # a March 2026 snapshot is old by any real clock
+        self.assertEqual(summary["freshness"]["level"], "stale")  # the December 13 snapshot is 49 days old on the pinned date
         self.assertGreater(summary["freshness"]["age_days"], 3)
         self.assertEqual(summary["pending_deliveries"], 0)
         self.assertEqual(summary["active_watches"], 0)
@@ -1055,7 +1063,7 @@ class StatusNamesAndArchive(ReliabilityBase):
         d = ev["display"]
         self.assertTrue(d["sales_file"].endswith(".csv") and "/" not in d["sales_file"])
         self.assertTrue(d["inventory_file"].endswith(".csv") and "/" not in d["inventory_file"])
-        self.assertEqual(d["inventory_snapshot_date"], "2026-03-07")
+        self.assertEqual(d["inventory_snapshot_date"], "2026-12-13")
         self.assertEqual(d["quality_status"], "Passed")
         self.assertEqual(d["mapping_approval"], "Approved")
         self.assertIn("Days of cover", d["formula"])
@@ -1086,7 +1094,7 @@ class StatusNamesAndArchive(ReliabilityBase):
         self.assertEqual(body["summary"]["state"], "needs_attention")
         self.assertIn("no date column", body["summary"]["message"])
         # The published brief is untouched.
-        self.assertEqual(body["summary"]["latest_verified_data_date"], "2026-03-07")
+        self.assertEqual(body["summary"]["latest_verified_data_date"], "2026-12-13")
         failed = {s["id"]: s for s in body["execution"]["stages"]}
         self.assertEqual(failed["calculate"]["status"], "failed")
         self.assertEqual(failed["watches"]["status"], "waiting")

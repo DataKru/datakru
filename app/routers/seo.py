@@ -90,6 +90,17 @@ async def sitemap_xml():
         lines.append(f"    <priority>{priority}</priority>")
         lines.append("  </url>")
 
+    from app.utils.site_flags import shift_public
+
+    if shift_public():
+        # Launch page: fixed lastmod (the launch date), not a file mtime.
+        lines.append("  <url>")
+        lines.append(f"    <loc>{_escape_xml(base + '/shift')}</loc>")
+        lines.append("    <lastmod>2026-12-15</lastmod>")
+        lines.append("    <changefreq>weekly</changefreq>")
+        lines.append("    <priority>0.9</priority>")
+        lines.append("  </url>")
+
     from app.routers.changelog import load_changelog_entries
 
     for entry in load_changelog_entries():

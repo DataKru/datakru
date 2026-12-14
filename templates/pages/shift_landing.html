@@ -1,0 +1,165 @@
+{# Public landing page for Shift. Only served when SHIFT_PUBLIC_ACCESS is on (see app/utils/site_flags.py). #}
+{# Launch video: paste the hosted file URL into launch_video_src (and a poster, optional). Empty = the slot stays hidden. #}
+{% set launch_video_src = "" %}
+{% set launch_video_poster = "" %}
+{% set seo_title = "DataKru Shift: Daily Stockout Checks for Your Sales and Inventory" %}
+{% set seo_description = "Shift checks your sales and inventory files every morning, flags products that could run out in the next 7 days, and alerts you when they recover. Free in beta." %}
+{% set seo_canonical_path = "/shift" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>{{ seo_title }}</title>
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+  <link rel="stylesheet" href="/static/css/dk_shift_preview.css?v={{ static_v('css/dk_shift_preview.css') }}">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DataKru Shift",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "url": "https://datakru.com/shift",
+    "description": "{{ seo_description }}",
+    "image": "https://datakru.com/web-assets/og-image.png",
+    "publisher": { "@type": "Organization", "name": "DataKru", "url": "https://datakru.com" },
+    "offers": {
+      "@type": "Offer",
+      "price": 0,
+      "priceCurrency": "USD",
+      "description": "Free beta with fair-use limits"
+    }
+  }
+  </script>
+  <style>
+    .dk-shift-page { max-width: var(--dk-content-max); }
+    .dk-shift-hero {
+      display: grid; grid-template-columns: minmax(0, 4.5fr) minmax(0, 6.5fr);
+      gap: var(--dk-space-8) var(--dk-space-10); align-items: center;
+      padding-bottom: var(--dk-space-12);
+    }
+    .dk-shift-hero-copy, .dk-shift-hero-visual { min-width: 0; }
+    .dk-shift-eyebrow {
+      display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-xs);
+      color: var(--dk-fg-muted); border: 0.5px solid var(--dk-border-strong); padding: 6px 12px;
+      border-radius: var(--dk-radius-pill); margin-bottom: var(--dk-space-6);
+    }
+    .dk-page-main .dk-shift-title {
+      font-family: var(--dk-font-display); font-size: clamp(2.2rem, 4.6vw, 3.4rem); font-weight: 500;
+      letter-spacing: var(--dk-tracking-display); line-height: 1.05; margin: 0 0 var(--dk-space-5);
+      color: var(--dk-fg); max-width: 13ch;
+    }
+    .dk-page-main .dk-shift-sub { font-size: var(--dk-text-lg); color: var(--dk-fg-muted); line-height: 1.55; max-width: 30rem; margin: 0 0 var(--dk-space-8); }
+    .dk-shift-actions { display: flex; gap: var(--dk-space-3); flex-wrap: wrap; align-items: center; }
+    .dk-shift-btn {
+      display: inline-flex; align-items: center; gap: var(--dk-space-2); padding: 13px 22px;
+      border-radius: var(--dk-radius-md); font-size: var(--dk-text-sm); font-weight: 500; text-decoration: none;
+      transition: opacity var(--dk-duration-fast) var(--dk-ease); border: 0.5px solid transparent; cursor: pointer;
+    }
+    .dk-shift-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
+    .dk-shift-btn-primary:hover { opacity: 0.9; }
+    .dk-shift-btn-secondary { border-color: var(--dk-border-strong); color: var(--dk-fg); background: transparent; }
+    .dk-shift-btn-secondary:hover { background: var(--dk-ash-soft); }
+    :root[data-theme="dark"] .dk-shift-btn-primary { background: var(--dk-bone); color: var(--dk-ink); }
+    :root[data-theme="light"] .dk-shift-btn-primary { background: var(--dk-ink); color: var(--dk-bone); }
+    @media (prefers-color-scheme: dark) { .dk-shift-btn-primary { background: var(--dk-bone); color: var(--dk-ink); } }
+
+    .dk-shift-section { padding: var(--dk-space-12) 0; border-top: 0.5px solid var(--dk-ash-soft); }
+    .dk-page-main .dk-shift-section h2 { margin-top: var(--dk-space-3); }
+    .dk-shift-overline { font-family: var(--dk-font-mono); font-size: var(--dk-text-nano); letter-spacing: var(--dk-tracking-overline); text-transform: uppercase; color: var(--dk-fg-subtle); }
+    .dk-shift-steps { list-style: none; margin: var(--dk-space-8) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dk-space-8); }
+    .dk-shift-step { display: grid; grid-template-columns: auto 1fr; gap: var(--dk-space-4); align-items: start; margin: 0; }
+    .dk-shift-step-num { font-family: var(--dk-font-mono); font-size: var(--dk-text-xs); letter-spacing: var(--dk-tracking-overline); color: var(--dk-fg-subtle); padding-top: 3px; }
+    .dk-shift-step-title { font-family: var(--dk-font-display); font-size: var(--dk-text-h4); font-weight: 500; letter-spacing: var(--dk-tracking-heading); color: var(--dk-fg); line-height: 1.3; margin: 0; }
+    .dk-shift-video { margin: 0; }
+    .dk-shift-video video { width: 100%; border: 0.5px solid var(--dk-ash-soft); border-radius: var(--dk-radius-lg); background: var(--dk-bg-elevated); }
+    .dk-shift-note { font-size: var(--dk-text-sm); }
+
+    @media (max-width: 860px) {
+      .dk-shift-hero { grid-template-columns: 1fr; }
+      .dk-shift-steps { grid-template-columns: 1fr; gap: var(--dk-space-6); }
+    }
+    @media (max-width: 575.98px) {
+      .dk-page-main.dk-shift-page { padding-left: var(--dk-space-4); padding-right: var(--dk-space-4); padding-top: var(--dk-space-10); }
+      .dk-shift-actions .dk-shift-btn { flex: 1 1 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main dk-shift-page">
+    <section class="dk-shift-hero" aria-labelledby="shift-heading">
+      <div class="dk-shift-hero-copy">
+        <div class="dk-shift-eyebrow">
+          <span>Free beta — fair-use limits apply</span>
+        </div>
+        <h1 id="shift-heading" class="dk-shift-title">Know what could sell out first.</h1>
+        <p class="dk-shift-sub">Every morning, Shift checks your sales and inventory files and publishes a brief of products with less than 7 days of stock. Ask how many units you need, see where each answer came from, and get an alert when stock recovers.</p>
+        <div class="dk-shift-actions">
+          <a href="/auth/register?next=/tools/shift" class="dk-shift-btn dk-shift-btn-primary" data-shift-cta="primary">Try Shift free</a>
+          <a href="/auth/login?next=/tools/shift" class="dk-shift-btn dk-shift-btn-secondary" data-shift-cta="secondary">Sign in</a>
+        </div>
+      </div>
+      <div class="dk-shift-hero-visual">
+        {% include "partials/shift_sample_run.html" %}
+      </div>
+    </section>
+
+    <section class="dk-shift-section" aria-labelledby="how-heading">
+      <div class="dk-shift-overline">Three steps</div>
+      <h2 id="how-heading">How it works</h2>
+      <ol class="dk-shift-steps">
+        <li class="dk-shift-step">
+          <span class="dk-shift-step-num">01</span>
+          <h3 class="dk-shift-step-title">Upload sales.csv and inventory.csv</h3>
+        </li>
+        <li class="dk-shift-step">
+          <span class="dk-shift-step-num">02</span>
+          <h3 class="dk-shift-step-title">Shift checks them on a daily schedule</h3>
+        </li>
+        <li class="dk-shift-step">
+          <span class="dk-shift-step-num">03</span>
+          <h3 class="dk-shift-step-title">Get the brief, ask questions, and set recovery watches</h3>
+        </li>
+      </ol>
+    </section>
+
+    <section class="dk-shift-section" aria-labelledby="who-heading">
+      <h2 id="who-heading">Who it’s for</h2>
+      <p>For anyone who gets a daily sales and inventory export: online stores, D2C brands and small retail teams.</p>
+    </section>
+
+    <section class="dk-shift-section" id="launch-video" aria-label="Shift launch video"{% if not launch_video_src %} hidden data-video-slot="empty"{% else %} data-video-slot="filled"{% endif %}>
+      <figure class="dk-shift-video">
+        {% if launch_video_src %}
+        <video controls preload="none" playsinline{% if launch_video_poster %} poster="{{ launch_video_poster }}"{% endif %}>
+          <source src="{{ launch_video_src }}" type="video/mp4">
+        </video>
+        {% endif %}
+      </figure>
+    </section>
+
+    <section class="dk-shift-section" aria-label="Beta notes">
+      <p class="dk-shift-note">Free beta with fair-use limits. Upload-first: warehouse and API connectors are not live yet.</p>
+    </section>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+  <script>
+    (function () {
+      var cta = document.querySelector('[data-shift-cta="primary"]');
+      if (!cta) return;
+      cta.addEventListener("click", function () {
+        if (typeof window.gtag !== "function") return;
+        window.gtag("event", "shift_cta_click", {
+          cta_location: "shift_page_hero",
+          cta_text: "Try Shift free",
+          link_url: cta.getAttribute("href"),
+          transport_type: "beacon"
+        });
+      });
+    })();
+  </script>
+  <script src="/static/js/shift_sample_run.js?v={{ static_v('js/shift_sample_run.js') }}" defer></script>
+</body>
+</html>

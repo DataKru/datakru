@@ -9,4 +9,4 @@ Workspace Disha only. Pricing, auth, and Autopilot are unchanged.
 
 - **Show analytics** in the Disha composer sends `run eda on my latest file`. That is the existing Auto EDA report, not charts inside the bubble.
 - **Open dashboards** sends `show my dashboards` and still opens the Metabase list or embed link.
-- You still confirm before EDA runs. Festival demand analytics is not live.
+- You still confirm before EDA runs.

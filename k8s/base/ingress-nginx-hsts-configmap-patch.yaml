@@ -3,6 +3,9 @@
 # Then restart the controller if needed:
 #   kubectl -n ingress-nginx rollout restart deploy/ingress-nginx-controller
 #
+# http-redirect-code makes http://datakru.com/* answer 301 (nginx's default is 308), matching
+# the www ingress. ssl-redirect itself is set per-ingress in ingress.yaml.
+#
 # Do NOT submit to hstspreload.org until curl shows this header live and
 # every subdomain serves HTTPS.
 apiVersion: v1
@@ -19,3 +22,4 @@ data:
   hsts-max-age: "63072000"
   hsts-include-subdomains: "true"
   hsts-preload: "true"
+  http-redirect-code: "301"

@@ -108,7 +108,7 @@ class ShiftIntegrationTests(unittest.TestCase):
     def test_sample_to_brief_matches_golden(self):
         response = self.client.post(
             "/api/shift/workflows",
-            json={"goal": GOAL, "use_samples": True, "as_of_date": "2026-03-07"},
+            json={"goal": GOAL, "use_samples": True, "as_of_date": "2026-12-13"},
             cookies=self.cookies_a,
         )
         self.assertEqual(response.status_code, 201, response.text)
@@ -131,7 +131,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "inventory": inv_map,
                 "lookback_days": 7,
                 "risk_days": 7,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -185,7 +185,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "goal": GOAL,
                 "sales_path": sales_path,
                 "inventory_path": inv_path,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -206,7 +206,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                     "stock_quantity": "qty_on_hand",
                     "inventory_as_of": "snapshot_date",
                 },
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -235,7 +235,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "goal": GOAL,
                 "sales_path": sales_path,
                 "inventory_path": inv_path,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -253,7 +253,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                     "stock_quantity": "stock_quantity",
                     "inventory_as_of": "inventory_as_of",
                 },
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -270,7 +270,7 @@ class ShiftIntegrationTests(unittest.TestCase):
             json={
                 "inventory_path": inv_d,
                 "sales_path": sales_d,
-                "as_of_date": "2026-03-08",
+                "as_of_date": "2026-12-14",
                 "run_async": False,
             },
             cookies=self.cookies_a,
@@ -281,7 +281,7 @@ class ShiftIntegrationTests(unittest.TestCase):
             f"/api/shift/workflows/{workflow_id}/brief",
             cookies=self.cookies_a,
         ).json()
-        self.assertEqual(brief["as_of_date"], "2026-03-08")
+        self.assertEqual(brief["as_of_date"], "2026-12-14")
         self.assertEqual(brief["diff"]["newly_at_risk"], ["P2"])
         self.assertEqual(brief["diff"]["cleared_risk"], ["P1"])
         self.assertEqual(brief["diff"]["still_at_risk"], ["P3"])
@@ -295,7 +295,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "goal": GOAL,
                 "sales_path": sales_path,
                 "inventory_path": inv_path,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -313,7 +313,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                     "stock_quantity": "stock_quantity",
                     "inventory_as_of": "inventory_as_of",
                 },
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -368,7 +368,7 @@ class ShiftIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(create.status_code, 201, create.text)
         wf = create.json()
-        self.assertEqual(wf["as_of_date"], "2026-03-07")
+        self.assertEqual(wf["as_of_date"], "2026-12-13")
         workflow_id = wf["workflow_id"]
 
         confirm = self.client.post(
@@ -437,7 +437,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "goal": GOAL,
                 "sales_path": sales_path,
                 "inventory_path": inv_path,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -455,7 +455,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                     "stock_quantity": "stock_quantity",
                     "inventory_as_of": "inventory_as_of",
                 },
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )
@@ -491,7 +491,7 @@ class ShiftIntegrationTests(unittest.TestCase):
                 "goal": GOAL,
                 "sales_path": sales_path,
                 "inventory_path": inv_path,
-                "as_of_date": "2026-03-07",
+                "as_of_date": "2026-12-13",
             },
             cookies=self.cookies_a,
         )

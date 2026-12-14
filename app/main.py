@@ -138,6 +138,7 @@ app = FastAPI(
 from app.utils.runtime_security import cors_allow_origins
 from app.utils.security_headers import SecurityHeadersMiddleware
 from app.utils.https_redirects import HttpsLocationMiddleware
+from app.utils.site_flags import shift_public
 from app.utils.rate_limit import enforce_rate_limit
 from app.utils.head_method import HeadAsGetMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -314,7 +315,7 @@ async def tools_page(request: Request):
         "pages/tools.html",
         {
             "request": request,
-            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+            "shift_public": shift_public(),
         },
     )
 
@@ -502,7 +503,7 @@ async def home(request: Request):
             "request": request,
             "user": current_user,
             # Flip on when Shift is open to everyone; until then the page says "Launching soon".
-            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+            "shift_public": shift_public(),
         },
     )
 

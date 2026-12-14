@@ -1,3 +1,5 @@
+{# One description for meta, Open Graph, Twitter and JSON-LD. The Shift launch is behind SHIFT_PUBLIC_ACCESS. #}
+{% set home_desc = "DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. New: Shift, daily stockout checks from your sales and inventory files." if shift_public else "DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. Shift, scheduled stockout checks, is launching soon." %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,7 +15,7 @@
     })();
   </script>
   <title>DataKru — Data and AI, democratized</title>
-  <meta name="description" content="DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. Shift, scheduled stockout checks, is launching soon.">
+  <meta name="description" content="{{ home_desc }}">
 
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -29,7 +31,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://datakru.com/">
   <meta property="og:title" content="DataKru — Data and AI, democratized">
-  <meta property="og:description" content="DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. Shift, scheduled stockout checks, is launching soon.">
+  <meta property="og:description" content="{{ home_desc }}">
   <meta property="og:image" content="https://datakru.com/web-assets/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -39,7 +41,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@datakruHQ">
   <meta name="twitter:title" content="DataKru — Data and AI, democratized">
-  <meta name="twitter:description" content="DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. Shift, scheduled stockout checks, is launching soon.">
+  <meta name="twitter:description" content="{{ home_desc }}">
   <meta name="twitter:image" content="https://datakru.com/web-assets/og-image.png">
   <link rel="canonical" href="https://datakru.com/">
   <script type="application/ld+json">
@@ -62,7 +64,7 @@
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web",
         "url": "https://datakru.com",
-        "description": "DataKru is the data workspace for builders. Upload files, check quality, and run pipelines in one place. Shift, scheduled stockout checks, is launching soon.",
+        "description": "{{ home_desc }}",
         "image": "https://datakru.com/web-assets/og-image.png",
         "offers": {
           "@type": "Offer",
@@ -76,7 +78,7 @@
         "name": "DataKru Shift",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web",
-        "url": "https://datakru.com/tools/shift",
+        "url": "https://datakru.com{{ '/shift' if shift_public else '/tools/shift' }}",
         "description": "Scheduled seven-day stockout briefs from sales and inventory, with Ask Shift follow-ups and in-app watches.",
         "offers": {
           "@type": "Offer",
@@ -237,6 +239,7 @@
       color: var(--dk-fg);
     }
     .dk-coming-desc { font-size: var(--dk-text-sm); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); margin: 0; }
+    .dk-coming-card:last-child:nth-child(odd) { grid-column: 1 / -1; } /* three cards: let the last one span the row */
 
     .dk-pricing { padding: var(--dk-space-12) 0; border-top: 0.5px solid var(--dk-ash-soft); text-align: center; }
     .dk-pricing p { margin: 0; font-size: var(--dk-text-base); color: var(--dk-fg-muted); line-height: var(--dk-leading-body); }
@@ -312,7 +315,7 @@
         <div class="dk-nav-links" id="primary-nav">
           <a href="/platform">Platform</a>
           <a href="/tools">Tools</a>
-          <a href="#sample-run">Shift</a>
+          <a href="{{ '/shift' if shift_public else '#sample-run' }}">Shift</a>
           <a href="/docs">Docs</a>
           <a href="/blogs">Blog</a>
           {% if user %}
@@ -339,10 +342,10 @@
           <div class="dk-actions">
             {% if user %}
             <a href="/auth/dashboard" class="dk-btn dk-btn-primary">Start building</a>
-            <a href="#sample-run" class="dk-btn dk-btn-link">See Shift in action →</a>
+            <a href="{{ '/shift' if shift_public else '#sample-run' }}" class="dk-btn dk-btn-link">See Shift in action →</a>
             {% else %}
             <a href="/auth/register" class="dk-btn dk-btn-primary">Start building</a>
-            <a href="#sample-run" class="dk-btn dk-btn-link">See Shift in action →</a>
+            <a href="{{ '/shift' if shift_public else '#sample-run' }}" class="dk-btn dk-btn-link">See Shift in action →</a>
             {% endif %}
           </div>
         </div>
@@ -412,8 +415,7 @@
         </p>
       </div>
       <p class="dk-disha-teaser">
-        <strong>Coming next</strong> — festival demand analytics for Dussehra / Diwali season.
-        Not live in the product yet; what works today is upload → quality → pipeline → jobs → lineage.
+        What works today is upload → quality → pipeline → jobs → lineage{% if shift_public %}, plus Shift’s daily stockout checks{% endif %}.
       </p>
       <div class="dk-actions" style="margin-top:var(--dk-space-8);">
         <a href="/auth/register" class="dk-btn dk-btn-primary">Try the beta →</a>
@@ -476,11 +478,6 @@
       </div>
       <div class="dk-coming-grid">
         <article class="dk-coming-card">
-          <span class="dk-coming-pill">Coming next</span>
-          <h3 class="dk-coming-name">Festival demand analytics</h3>
-          <p class="dk-coming-desc">Teaser for Dussehra / Diwali season — not live in the product yet. Diwali peak is not a ship date.</p>
-        </article>
-        <article class="dk-coming-card">
           <span class="dk-coming-pill">Coming soon</span>
           <h3 class="dk-coming-name">Observability</h3>
           <p class="dk-coming-desc">Real-time monitoring and alerting for data pipelines and processes.</p>
@@ -507,7 +504,6 @@
         Most pipelines and jobs run on demand; <strong style="color:var(--dk-fg);font-weight:500;">Shift</strong> adds scheduled inventory checks when fresh files arrive.
         Dashboard assistant is <strong style="color:var(--dk-fg);font-weight:500;">DataKru’s Disha</strong> —
         rules-based today; you type commands. Voice is not live yet.
-        Festival demand analytics for Dussehra / Diwali season is <strong style="color:var(--dk-fg);font-weight:500;">coming next</strong> — teaser only, not live in the product yet.
         We do not offer 24/7 product SLA — enterprise work is a scoped consulting sprint.
       </p>
     </section>
@@ -529,7 +525,7 @@
           <ul>
             <li><a href="/platform">Platform</a></li>
             <li><a href="/tools">Tools</a></li>
-            <li><a href="{{ '/tools/shift' if shift_public else '#sample-run' }}">Shift</a></li>
+            <li><a href="{{ '/shift' if shift_public else '#sample-run' }}">Shift</a></li>
             <li><a href="/docs">Docs</a></li>
             <li><a href="/atlas">Atlas (early access)</a></li>
           </ul>
@@ -596,61 +592,6 @@
           applyTheme(next);
         });
       }
-      /* Shift sample run: local-only walkthrough (no network, no job). */
-      (function () {
-        var card = document.querySelector("[data-sample-run]");
-        if (!card) return;
-        var play = card.querySelector("[data-sample-play]");
-        var replay = card.querySelector("[data-sample-replay]");
-        var live = card.querySelector("[data-sample-live]");
-        var chart = card.querySelector("[data-chart]");
-        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var LABEL_INITIAL = "P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 is waiting for the next delivery.";
-        var LABEL_DONE = "P2 days of stock left: Mar 7 20 days, healthy. Mar 8 5 days, at risk, below the 7 day threshold. Mar 9 8.75 days, recovered, above the threshold.";
-        var timer = null;
-
-        function say(text) {
-          if (!live) return;
-          live.textContent = "";
-          window.clearTimeout(timer);
-          timer = window.setTimeout(function () { live.textContent = text; }, 60);
-        }
-        function set(state, announce, focusEl) {
-          card.setAttribute("data-state", state);
-          if (chart) chart.setAttribute("aria-label", state === "done" ? LABEL_DONE : LABEL_INITIAL);
-          if (announce) say(state === "done"
-            ? "Next delivery received. P2 recovered to 8.75 days of stock, above the 7 day threshold. Shift alerted you when P2 recovered."
-            : "Sample reset. P2 fell from 20 days to 5 days, at risk, below 7 days. A recovery watch is waiting.");
-          if (focusEl) focusEl.focus({ preventScroll: true });
-        }
-        set("initial", false);
-        if (play) play.addEventListener("click", function () { set("done", true, replay); });
-        if (replay) replay.addEventListener("click", function () { set("initial", true, play); });
-
-        function spotlight() {
-          if (card.getAttribute("data-state") === "done") set("initial", false);
-          var r = card.getBoundingClientRect();
-          var vh = window.innerHeight || document.documentElement.clientHeight;
-          if (r.top < 0 || r.bottom > vh) {
-            card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: r.height > vh ? "start" : "center" });
-          }
-          if (play) {
-            play.focus({ preventScroll: true });
-            play.classList.add("is-spotlight");
-            window.setTimeout(function () { play.classList.remove("is-spotlight"); }, 1600);
-          }
-          say("Sample ready. P2 is at risk at 5 days. Activate Show the next delivery to continue.");
-        }
-        Array.prototype.forEach.call(document.querySelectorAll('a[href="#sample-run"]'), function (a) {
-          a.addEventListener("click", function (e) {
-            e.preventDefault();
-            if (window.history && history.replaceState) history.replaceState(null, "", "#sample-run");
-            spotlight();
-          });
-        });
-        if (location.hash === "#sample-run") window.setTimeout(spotlight, 0);
-      })();
-
       if (navBtn && nav) {
         navBtn.addEventListener("click", function () {
           var open = nav.classList.toggle("is-open");
@@ -667,5 +608,6 @@
       }
     })();
   </script>
+  <script src="/static/js/shift_sample_run.js?v={{ static_v('js/shift_sample_run.js') }}" defer></script>
 </body>
 </html>
