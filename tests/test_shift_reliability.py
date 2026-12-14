@@ -864,6 +864,26 @@ class ContextualSuggestions(ReliabilityBase):
                 named = {w.strip("?.,") for w in item["text"].split() if w.strip("?.,") in {"P1", "P2", "P3", "P4", "P5", "P9"}}
                 self.assertTrue(named <= known, f"{item['text']} names a product missing from the brief")
 
+    def test_extra_units_for_fourteen_days_follow_the_selected_brief(self):
+        wid = self.activate("A")
+        self.deliver(wid, "D")
+        self.run_due_slot(wid)
+        self.deliver(wid, "E")
+        self.run_due_slot(wid)
+        runs = self.client.get(f"/api/shift/workflows/{wid}/runs", cookies=self.cookies).json()
+        by_date = {r["brief_json"]["as_of_date"]: r["run_id"] for r in runs if r.get("brief_json")}
+        question = "How many extra units does P2 need for 14 days of cover?"
+        got = {}
+        for date in ("2026-03-08", "2026-03-09"):
+            resp = self.client.post(
+                f"/api/shift/workflows/{wid}/ask", json={"question": question, "run_id": by_date[date]}, cookies=self.cookies
+            )
+            self.assertEqual(resp.status_code, 200, resp.text)
+            got[date] = resp.json()
+        self.assertIn("9", got["2026-03-08"]["answer"])
+        self.assertIn("6", got["2026-03-09"]["answer"])
+        self.assertEqual(got["2026-03-09"]["as_of_date"], "2026-03-09")
+
     def test_every_suggestion_is_answerable_by_the_rules_router(self):
         from app.services.shift import ask_routing
 

@@ -39,6 +39,9 @@
       <li>Deliver the next pair of files whenever fresh data is ready. Shift checks on schedule and publishes a new brief.</li>
     </ol>
 
+    <h2 id="scheduled-vs-manual">Scheduled Shift checks and manual pipelines</h2>
+    <p>The other DataKru tools (Ingestion, Quality, Mapping, Transform, Explore) run when you start them. Shift is different: you set it up once, it keeps a schedule, and each time it checks for a newly delivered pair of files and publishes a verified brief on its own. Under the hood it uses the same jobs, lineage and Explore tools, so every brief links to the job, lineage and data behind it.</p>
+
     <h2 id="delivery">What to deliver</h2>
     <p>Always deliver <strong>both files together</strong>. Shift never publishes from half a delivery.</p>
     <table>

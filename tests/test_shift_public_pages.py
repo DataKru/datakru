@@ -38,6 +38,7 @@ class ShiftPublicPages(unittest.TestCase):
             "Getting started",
             "What to deliver",
             "Sample data and your data",
+            "Scheduled Shift checks and manual pipelines",
             "Ask Shift",
             "Approvals",
             "Recovery watches",
