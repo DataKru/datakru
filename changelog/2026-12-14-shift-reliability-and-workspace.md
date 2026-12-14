@@ -17,3 +17,7 @@ Shift is still launching soon. These changes are in the build we are preparing f
 - **Simpler evidence.** Source files, sales window, snapshot date, formula, quality and approval status up front; internal paths under Technical details.
 
 Read the [Shift guide](/docs/shift) for delivery requirements and what Shift does not do.
+
+## Privacy policy
+
+- `/privacy` now covers the Shift workspace (delivered files, briefs, run history, watches, notifications), Shift retention and archiving, the optional model provider (OpenAI receives only the typed instruction or question and a fixed system prompt; no files, rows or briefs; scheduled runs make no model calls), and in-app-only notifications. Effective date updated to 14 December 2026.
