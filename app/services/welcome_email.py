@@ -27,8 +27,6 @@ def _plain_body(*, display: str, username: str, site: str) -> str:
         f"  Guide: {site}/docs#get-started\n\n"
         f"On your dashboard, meet Disha — DataKru's data agent.\n"
         f"Type a command for quality, pipelines, or lineage.\n\n"
-        f"Coming next: festival demand analytics for Dussehra / Diwali season\n"
-        f"(teaser only — not live in the product yet).\n\n"
         f"FAQ: {site}/docs#faq\n"
         f"Help: hello@datakru.com · {site}/support\n\n"
         f"— DataKru Team\n"
