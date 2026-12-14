@@ -43,6 +43,7 @@
       border-bottom: 0.5px solid var(--dk-border-strong);
     }
     .dk-tools-item a.dk-tool-link:hover { border-color: var(--dk-fg); }
+    .dk-tool-badge { font-size: var(--dk-text-xs); letter-spacing: 0.06em; text-transform: uppercase; border: 0.5px solid var(--dk-border-strong); border-radius: 999px; padding: 0.1rem 0.5rem; margin-left: 0.4rem; color: var(--dk-fg-muted); vertical-align: middle; }
     .dk-tools-note {
       margin-top: var(--dk-space-8);
       padding: var(--dk-space-6);
@@ -108,6 +109,13 @@
         <h2>Explore</h2>
         <p>Ask questions and get charts. Exploratory views and Metabase-backed dashboards without writing SQL to start.</p>
         <a class="dk-tool-link" href="/tools/eda">Open Explore →</a>
+      </article>
+      <article class="dk-tools-item">
+        <div class="dk-tool-label">08</div>
+        <h2>Shift{% if not shift_public %} <span class="dk-tool-badge">Launching soon</span>{% endif %}</h2>
+        <p>Scheduled stockout checks. Deliver sales and inventory files, and Shift tells you which products could run out within seven days, shows its working, and notifies you when a watched product recovers.</p>
+        <a class="dk-tool-link" href="/docs/shift">Read the Shift guide →</a>
+        {% if shift_public %}<a class="dk-tool-link" href="/tools/shift" style="margin-left:var(--dk-space-4);">Open Shift →</a>{% endif %}
       </article>
     </div>
 

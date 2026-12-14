@@ -310,7 +310,13 @@ config_loader.create_default_configs()
 @app.get("/tools")
 async def tools_page(request: Request):
     """Public Tools index — six tools (not a redirect to /platform)."""
-    return templates.TemplateResponse("pages/tools.html", {"request": request})
+    return templates.TemplateResponse(
+        "pages/tools.html",
+        {
+            "request": request,
+            "shift_public": os.getenv("SHIFT_PUBLIC_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"),
+        },
+    )
 
 
 @app.get("/platform")

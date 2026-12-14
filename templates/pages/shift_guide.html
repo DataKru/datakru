@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Shift guide — DataKru</title>
+  {% set seo_title = "Shift guide — DataKru" %}
+  {% set seo_description = "How DataKru Shift works: what to deliver, sample versus real data, Ask Shift, approvals, recovery watches, and what Shift does not do." %}
+  {% set seo_canonical_path = "/docs/shift" %}
+  {% include "partials/dk_seo_meta.html" %}
+  {% include "partials/dk_site_head.html" %}
+  <style>
+    .dk-guide { max-width: 44rem; }
+    .dk-guide h2 { margin-top: var(--dk-space-10); }
+    .dk-guide li { margin-bottom: var(--dk-space-2); }
+    .dk-guide-badge {
+      display: inline-block; font-size: var(--dk-text-xs); letter-spacing: 0.08em; text-transform: uppercase;
+      border: 0.5px solid var(--dk-border-strong); border-radius: 999px; padding: 0.15rem 0.6rem; margin-left: 0.5rem;
+      vertical-align: middle; color: var(--dk-fg-muted);
+    }
+    .dk-guide code { font-size: 0.9em; }
+    .dk-guide table { width: 100%; border-collapse: collapse; font-size: var(--dk-text-sm); margin: var(--dk-space-4) 0; }
+    .dk-guide th, .dk-guide td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 0.5px solid var(--dk-ash-soft); vertical-align: top; }
+    .dk-guide .dk-guide-note { border: 0.5px solid var(--dk-ash-soft); border-radius: var(--dk-radius-lg); padding: var(--dk-space-5); background: var(--dk-bg-elevated); font-size: var(--dk-text-sm); }
+    @media (max-width: 575.98px) { .dk-guide table, .dk-guide thead, .dk-guide tbody, .dk-guide tr, .dk-guide th, .dk-guide td { display: block; } .dk-guide thead { display: none; } .dk-guide td { border: 0; padding: 0.15rem 0; } .dk-guide tr { border-bottom: 0.5px solid var(--dk-ash-soft); padding: 0.5rem 0; } }
+  </style>
+</head>
+<body class="dk-page">
+  {% include "partials/dk_site_header.html" %}
+  <main class="dk-page-main dk-guide">
+    <p class="dk-overline" style="margin:0 0 var(--dk-space-4);"><a href="/docs">Documentation</a></p>
+    <h1>Shift guide{% if not shift_public %}<span class="dk-guide-badge">Launching soon</span>{% endif %}</h1>
+    <p>Shift checks your sales and inventory files on a schedule and tells you which products could run out within seven days. Every number comes from a calculation you can inspect, not from a model's guess.</p>
+
+    <h2 id="getting-started">Getting started</h2>
+    <ol>
+      <li><a href="/auth/register?next=/tools/shift">Create an account</a> or <a href="/auth/login?next=/tools/shift">sign in</a>. You return to Shift afterwards.</li>
+      <li>Choose a sales file and an inventory file, or try the sample files first.</li>
+      <li>Review the column mapping Shift proposes and approve it.</li>
+      <li>Activate a daily schedule. Shift publishes a first brief right away.</li>
+      <li>Deliver the next pair of files whenever fresh data is ready. Shift checks on schedule and publishes a new brief.</li>
+    </ol>
+
+    <h2 id="delivery">What to deliver</h2>
+    <p>Always deliver <strong>both files together</strong>. Shift never publishes from half a delivery.</p>
+    <table>
+      <thead><tr><th>File</th><th>Needs</th></tr></thead>
+      <tbody>
+        <tr><td>Sales</td><td>A product identifier, a sale date, and units sold. One row per product per day works best.</td></tr>
+        <tr><td>Inventory</td><td>A product identifier, the stock on hand, and the date of the stock snapshot.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Column names can differ from ours. You map them once and approve the mapping.</li>
+      <li>Shift looks at the last seven days of sales ending on the inventory snapshot date.</li>
+      <li><strong>Days of cover</strong> = stock on hand ÷ average daily sales over that window. A product is at risk when cover is below seven days.</li>
+      <li>Missing sales and recorded zero sales are different things. Shift reports products it cannot assess instead of guessing.</li>
+      <li>A delivery that fails quality checks is rejected with the reason. Your last verified brief stays available and is never overwritten.</li>
+    </ul>
+
+    <h2 id="sample-vs-real">Sample data and your data</h2>
+    <p>Workflows started from the bundled samples are labelled <em>Sample data</em> and use a fixed demo date. Nothing in the sample is your information. Workflows built on your own files are labelled <em>Your data</em>, and "data freshness" is measured against the real calendar.</p>
+
+    <h2 id="status">Reading the workspace</h2>
+    <ul>
+      <li><strong>Status</strong>: Active, Running, Waiting for data, Paused, or Needs attention. "Waiting for data" is normal: no new files arrived, and your last verified brief is still available.</li>
+      <li><strong>Four different times</strong>: when Shift last ran, the date of the data in the brief, the next scheduled check, and the brief you are currently viewing. They are shown separately.</li>
+      <li><strong>Execution stages</strong>: receive data, inspect schema, map fields, validate quality, calculate stockout risk, verify, publish, and evaluate watches. They reflect what the backend recorded.</li>
+    </ul>
+
+    <h2 id="ask">Ask Shift</h2>
+    <p>Ask questions about the brief on screen. The suggested questions are built from that brief, so they change when you open an earlier one. Calculations are always deterministic. When a language model is available it only helps interpret your question; if it is unavailable, Shift answers with built-in rules and says so.</p>
+
+    <h2 id="approvals">Approvals</h2>
+    <p>Shift proposes; you approve. Column mappings and watches are saved only after you approve them. Scheduled runs never call a language model.</p>
+
+    <h2 id="watches">Recovery watches</h2>
+    <p>Ask "Notify me when P2 reaches 7 days of cover." and approve the proposal. After every verified brief, Shift compares the product with your threshold. When it crosses back to the threshold or above, you get an in-app notification that links to the exact brief, even if you were not on the page. A watch notifies once per crossing, re-arms after the product dips below the threshold again, and can be paused or resumed on its own ("Pause watch" and "Resume watch"). Pausing the whole schedule is separate ("Pause schedule" and "Resume schedule").</p>
+
+    <h2 id="limits">What Shift supports, and what it does not</h2>
+    <table>
+      <thead><tr><th>Supported</th><th>Not supported</th></tr></thead>
+      <tbody>
+        <tr><td>Seven-day stockout risk from sales and inventory files</td><td>Demand forecasting or seasonality models</td></tr>
+        <tr><td>Daily or demo-interval schedules with delivered files</td><td>Direct connections to warehouses, ERPs or storefronts</td></tr>
+        <tr><td>Recovery watches with in-app notifications</td><td>Email, SMS or Slack delivery</td></tr>
+        <tr><td>Reordering suggestions as "extra units for N days of cover"</td><td>Placing purchase orders or changing your systems</td></tr>
+        <tr><td>Archiving a workflow (history is kept)</td><td>Permanent deletion from the workspace</td></tr>
+      </tbody>
+    </table>
+
+    <p class="dk-guide-note">When a language model is enabled, only the text you type (an instruction or a question, up to 1,200 characters) is sent to the model provider so it can be interpreted. Your files, product tables and briefs are not sent. See our <a href="/privacy">privacy policy</a> and <a href="/support">contact support</a> with questions.</p>
+
+    <p style="margin-top:var(--dk-space-8);">
+      <a class="dk-btn dk-btn-primary" href="/auth/register?next=/tools/shift">Start free →</a>
+      <a class="dk-btn dk-btn-ghost" href="/changelog" style="margin-left:var(--dk-space-3);">Changelog</a>
+    </p>
+  </main>
+  {% include "partials/dk_site_footer.html" %}
+  {% include "analytics/ga4_snippet.html" %}
+</body>
+</html>
