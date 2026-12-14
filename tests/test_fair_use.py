@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from app.utils.fair_use import (
     check_upload_allowed,
@@ -18,7 +19,11 @@ class FairUseTests(unittest.TestCase):
         self.assertEqual(max_upload_bytes(), 100 * 1024 * 1024)
 
     def test_site_display_limits_match_defaults(self):
-        limits = site_display_limits()
+        # Other test modules raise the daily job limit for the whole process; this checks the shipped defaults.
+        with mock.patch.dict(os.environ):
+            for name in [k for k in os.environ if k.startswith("FAIR_USE_")]:
+                del os.environ[name]
+            limits = site_display_limits()
         self.assertEqual(limits["upload_mb"], 100)
         self.assertEqual(limits["storage_gb"], 2)
         self.assertEqual(limits["max_concurrent_jobs"], 2)
