@@ -2071,6 +2071,14 @@
   $("shift-deliver") && $("shift-deliver").addEventListener("click", function () { deliverPair().catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-deliver-sample") && $("shift-deliver-sample").addEventListener("click", function () { deliverSample().catch(function (e) { showAlert(e.message, "danger"); }); });
   $("shift-ask-send") && $("shift-ask-send").addEventListener("click", function () { askShift(); });
+  // Keyboard: Enter sends, Shift+Enter inserts a new line (not while composing text).
+  $("shift-ask-input") &&
+    $("shift-ask-input").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault();
+        askShift();
+      }
+    });
   $("shift-confirm-map") &&
     $("shift-confirm-map").addEventListener("click", function () {
       if (!state.workflowId) return;
