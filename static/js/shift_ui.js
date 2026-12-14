@@ -40,6 +40,8 @@
     showArchived: false,
     suggestSeq: 0,
     watchError: {},
+    showAllNotes: false,
+    statusOpenSet: false,
   };
 
   var SAMPLE_FIXTURES = { "2026-03-07": { fixture: "D", label: "Mar 8" }, "2026-03-08": { fixture: "E", label: "Mar 9" } };
@@ -511,7 +513,9 @@
     if (!box) return;
     clearChildren(box);
     state.notifications = notes || [];
-    var list = (notes || []).slice(0, 5);
+    var narrow = !!(window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches);
+    var limit = narrow && !state.showAllNotes ? 1 : 5;
+    var list = (notes || []).slice(0, limit);
     var unread = (notes || []).filter(function (n) { return !n.read; });
     if (unread.length > 1) {
       var all = el("button", { type: "button", className: "btn btn-sm btn-link p-0 mb-1", text: "Mark all " + unread.length + " as read" });
@@ -557,6 +561,18 @@
       card.appendChild(actions);
       box.appendChild(card);
     });
+    if (narrow && (notes || []).length > 1) {
+      var more = el("button", {
+        type: "button",
+        className: "btn btn-sm btn-link p-0 mb-2",
+        text: state.showAllNotes ? "Show fewer" : "Show " + ((notes || []).length - 1) + " earlier notification(s)",
+      });
+      more.addEventListener("click", function () {
+        state.showAllNotes = !state.showAllNotes;
+        renderNotifications(state.notifications);
+      });
+      box.appendChild(more);
+    }
   }
 
   function toggleWatch(w, row, btn) {
@@ -887,6 +903,19 @@
       }
     }
 
+    var more = $("shift-status-more");
+    var brief = $("shift-status-brief");
+    if (brief) {
+      var parts = [];
+      if (summary.latest_verified_data_date) parts.push("Verified data " + summary.latest_verified_data_date);
+      if (summary.next_check_at) parts.push("next check " + formatWhen(summary.next_check_at, summary.timezone));
+      text(brief, (parts.length ? parts.join(" · ") + " — " : "") + "details");
+    }
+    if (more && !state.statusOpenSet) {
+      // Wide screens show the details; phones keep them one tap away so the brief stays near the top.
+      more.open = !!(window.matchMedia && window.matchMedia("(min-width: 768px)").matches);
+      state.statusOpenSet = true;
+    }
     var grid = $("shift-status-grid");
     if (grid) {
       clearChildren(grid);
@@ -1705,7 +1734,7 @@
     });
     if (d.usage) box.appendChild(el("div", { className: "mt-1", text: d.usage }));
     if (d.recent && d.recent.length) {
-      var det = el("details", { className: "mt-1" });
+      var det = el("details", { className: "mt-1 shift-disclosure" });
       det.appendChild(el("summary", { text: "Recent model activity (" + d.recent.length + ")" }));
       d.recent.forEach(function (e) {
         det.appendChild(el("div", { text: (e.at ? e.at.replace("T", " ").slice(0, 19) + " · " : "") + describeEvent(e.task, e) }));

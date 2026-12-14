@@ -176,6 +176,7 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
   .shift-state[data-state="waiting_for_data"]::before { background: #b54708; }
   .shift-state[data-state="needs_attention"]::before { background: #b42318; }
   .shift-state[data-state="needs_attention"] { color: #b42318; border-color: color-mix(in srgb, #b42318 55%, transparent); }
+  .shift-status-more > summary { cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--dk-fg-muted, #6b7280); margin-top: 0.4rem; min-height: 1.75rem; }
   .shift-status-grid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
     gap: 0.6rem 1rem; margin: 0.7rem 0 0.2rem;
@@ -205,6 +206,23 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
   .shift-watch-error { font-size: 0.8rem; color: #b42318; margin-top: 0.35rem; }
   .shift-notif.is-unread { border-left: 3px solid #15803d; }
   .shift-notif-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+  @media (max-width: 767.98px) {
+    /* Touch targets: at least 44px tall inside the Shift workspace. */
+    .shift-picker .btn, .shift-picker select,
+    #shift-view-workspace .btn, #shift-view-workspace .form-select,
+    .shift-suggestions .btn { min-height: 44px; }
+    .shift-picker .form-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding-left: 0; margin: 0; }
+    .shift-picker .form-check .form-check-input { width: 1.4rem; height: 1.4rem; margin: 0; float: none; }
+    .shift-picker .form-check .form-check-label { padding: 0.6rem 0; }
+    .shift-picker > label[for="shift-workflow-picker"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .shift-status { padding: 0.7rem 0.75rem; }
+    #shift-status-actions { margin-top: 0.4rem; }
+    .shift-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 0.75rem; }
+    .shift-status-more > summary, details.shift-disclosure > summary, details.shift-raw > summary { display: flex; align-items: center; min-height: 44px; }
+    .shift-status-message { margin-top: 0.2rem; }
+    .shift-stages { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.3rem; -webkit-overflow-scrolling: touch; }
+    .shift-stage { flex: none; }
+  }
   .shift-details-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 0.9rem; font-size: 0.86rem; margin: 0 0 0.6rem; }
   .shift-details-list dt { color: var(--dk-fg-muted, #6b7280); font-weight: 500; }
   .shift-details-list dd { margin: 0; overflow-wrap: anywhere; }
@@ -248,15 +266,18 @@ Seven-day stockout risk from sales and inventory — briefs, delivery, and watch
         <span id="shift-status-state" class="shift-state" role="status"></span>
         <span id="shift-status-sample" class="shift-tag is-quiet d-none">Sample data</span>
       </div>
-      <div class="shift-status-tools">
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-rename">Rename</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-archive">Archive</button>
-      </div>
     </div>
     <p id="shift-status-message" class="shift-status-message"></p>
     <div id="shift-status-actions" class="shift-actions d-none"></div>
-    <dl id="shift-status-grid" class="shift-status-grid"></dl>
-    <ol id="shift-stages" class="shift-stages" aria-label="Latest execution"></ol>
+    <details id="shift-status-more" class="shift-status-more">
+      <summary id="shift-status-brief">Status details</summary>
+      <div class="shift-status-tools mt-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-rename">Rename workflow</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-archive">Archive</button>
+      </div>
+      <dl id="shift-status-grid" class="shift-status-grid"></dl>
+      <ol id="shift-stages" class="shift-stages" aria-label="Latest execution"></ol>
+    </details>
   </div>
   <div id="shift-blocker" class="shift-blocker d-none"></div>
   <div id="shift-new-brief" class="alert alert-info d-none d-flex flex-wrap align-items-center gap-2" role="status">
