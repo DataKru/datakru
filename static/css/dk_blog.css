@@ -521,6 +521,14 @@
   display: block;
 }
 
+.dk-article-figure video {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #f4efe8;
+}
+.blog-prose .dk-article-figure { margin: var(--dk-space-8) 0; }
+
 .dk-quick-answer {
   margin: var(--dk-space-8) 0 var(--dk-space-10);
   padding: var(--dk-space-5) var(--dk-space-6);
@@ -596,6 +604,15 @@ details.dk-toc-mobile summary {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Buttons inside the prose keep their button colours (the link rule above would otherwise win). */
+.blog-prose a.dk-btn { text-decoration: none; }
+.blog-prose a.dk-btn-primary { color: var(--dk-bone); }
+.blog-prose .dk-article-cta { margin: var(--dk-space-8) 0; }
+@media (prefers-color-scheme: dark) {
+  .blog-prose a.dk-btn-primary { color: var(--dk-ink); }
+}
+:root[data-theme="dark"] .blog-prose a.dk-btn-primary { color: var(--dk-ink); }
+:root[data-theme="light"] .blog-prose a.dk-btn-primary { color: var(--dk-bone); }
 .blog-prose blockquote {
   border-left: 2px solid var(--dk-ash-soft);
   padding-left: var(--dk-space-4);

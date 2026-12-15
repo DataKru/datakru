@@ -139,7 +139,11 @@ class MarketingLaunch(unittest.TestCase):
         self.assertEqual(_meta(html, "name", "twitter:description"), SHIFT_DESC)
         self.assertEqual(_meta(html, "property", "og:title"), SHIFT_TITLE)
         self.assertIn('<link rel="canonical" href="https://datakru.com/shift">', html)
-        self.assertIn("https://datakru.com/web-assets/og-image.png", html)
+        # the launch cover replaces the generic site card on /shift (OG, Twitter and JSON-LD)
+        cover = "https://datakru.com/static/blog/shift-launch-cover.png"
+        self.assertEqual(_meta(html, "property", "og:image"), cover)
+        self.assertEqual(_meta(html, "name", "twitter:image"), cover)
+        self.assertNotIn("https://datakru.com/web-assets/og-image.png", html)
         self.assertIn("Know what could sell out first.", html)
         self.assertIn(
             "Every morning, Shift checks your sales and inventory files and publishes a brief of products with less than 7 days of stock. "
@@ -170,6 +174,7 @@ class MarketingLaunch(unittest.TestCase):
         self.assertEqual(data["offers"]["price"], 0)
         self.assertEqual(data["url"], "https://datakru.com/shift")
         self.assertEqual(data["description"], SHIFT_DESC)
+        self.assertEqual(data["image"], "https://datakru.com/static/blog/shift-launch-cover.png")
 
     def test_shift_page_has_no_banned_words(self):
         with launched(True):

@@ -10,6 +10,7 @@ from typing import List, Optional, Any, Dict
 from datetime import datetime
 import os
 import re
+import struct
 from urllib.parse import quote, urljoin
 
 from app.database import get_db
@@ -79,6 +80,11 @@ class BlogPost:
         quick_answer: str = "",
         faqs: Optional[List[Dict[str, str]]] = None,
         seo_title: Optional[str] = None,
+        meta_description: Optional[str] = None,
+        featured_image_alt: Optional[str] = None,
+        cta_url: Optional[str] = None,
+        cta_label: Optional[str] = None,
+        author_title: Optional[str] = None,
     ):
         self.slug = slug
         self.title = title
@@ -94,6 +100,12 @@ class BlogPost:
         self.quick_answer = (quick_answer or "").strip()
         self.faqs = faqs or []
         self.seo_title = (seo_title or "").strip() or None
+        # Optional per-post overrides (frontmatter). Unset keeps the default behaviour.
+        self.meta_description = (meta_description or "").strip() or None
+        self.featured_image_alt = (featured_image_alt or "").strip() or None
+        self.cta_url = (cta_url or "").strip() or None
+        self.cta_label = (cta_label or "").strip() or None
+        self.author_title = (author_title or "").strip() or None
 
 
 def _reading_minutes(html: str) -> int:
@@ -234,6 +246,25 @@ def _og_image_dimensions(url: str) -> Dict[str, Optional[int]]:
     return {"og_image_width": None, "og_image_height": None}
 
 
+def _local_image_size(path_or_url: str) -> tuple:
+    """(width, height) of a PNG served from /static/, so the cover figure reserves the right space.
+    Falls back to the legacy 1200×675 box for anything else (SVG, remote, missing)."""
+    default = (1200, 675)
+    p = (path_or_url or "").split("?", 1)[0]
+    if not (p.startswith("/static/") and p.lower().endswith(".png")):
+        return default
+    _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    try:
+        with open(os.path.join(_root, p.lstrip("/")), "rb") as f:
+            head = f.read(24)
+        if head[:8] != b"\x89PNG\r\n\x1a\n":
+            return default
+        w, h = struct.unpack(">II", head[16:24])
+        return (w, h) if w and h else default
+    except (OSError, struct.error):
+        return default
+
+
 def _iso_utc(dt: datetime) -> str:
     if dt.tzinfo:
         dt = dt.replace(tzinfo=None)
@@ -269,6 +300,9 @@ def _article_json_ld(post: BlogPost, canonical_url: str, og_image: str) -> Dict[
     published = post.published_date
     modified = post.date_modified or published
     desc = _meta_description(post.excerpt or "", 300)
+    author: Dict[str, Any] = {"@type": "Person", "name": BLOG_SCHEMA_AUTHOR}
+    if post.author_title:
+        author["jobTitle"] = post.author_title
     return {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
@@ -277,7 +311,7 @@ def _article_json_ld(post: BlogPost, canonical_url: str, og_image: str) -> Dict[
         "image": [og_image],
         "datePublished": _iso_utc(published),
         "dateModified": _iso_utc(modified),
-        "author": {"@type": "Person", "name": BLOG_SCHEMA_AUTHOR},
+        "author": author,
         "publisher": {
             "@type": "Organization",
             "name": "DataKru",
@@ -452,6 +486,11 @@ def _load_posts_from_markdown() -> List[BlogPost]:
         quick_answer = _to_safe_text(meta.get("quick_answer") or meta.get("quickAnswer") or "")
         faqs = _parse_faqs(meta.get("faq") or meta.get("faqs"))
         seo_title = _to_safe_text(meta.get("seo_title") or meta.get("seoTitle") or "") or None
+        meta_description = _to_safe_text(meta.get("meta_description") or meta.get("metaDescription") or "") or None
+        featured_image_alt = _to_safe_text(meta.get("featured_image_alt") or meta.get("image_alt") or "") or None
+        cta_url = _to_safe_text(meta.get("cta_url") or "") or None
+        cta_label = _to_safe_text(meta.get("cta_label") or "") or None
+        author_title = _to_safe_text(meta.get("author_title") or "") or None
         featured = bool(meta.get("featured", False))
         featured_image = _to_safe_text(meta.get("featured_image") or meta.get("image") or meta.get("hero_image") or "")
         if not featured_image:
@@ -479,6 +518,11 @@ def _load_posts_from_markdown() -> List[BlogPost]:
                 quick_answer=quick_answer,
                 faqs=faqs,
                 seo_title=seo_title,
+                meta_description=meta_description,
+                featured_image_alt=featured_image_alt,
+                cta_url=cta_url,
+                cta_label=cta_label,
+                author_title=author_title,
             )
         )
     return posts
@@ -650,16 +694,19 @@ async def blog_post(slug: str, request: Request, db: Session = Depends(get_db)):
     share_url_q = quote(canonical_url, safe="")
     share_title_q = quote(post.title, safe="")
     og_image = _absolute_image_url(getattr(post, "featured_image", None) or "")
-    meta_description = _meta_description(post.excerpt or "", 160)
+    meta_description = post.meta_description or _meta_description(post.excerpt or "", 160)
     article_json_ld = _article_json_ld(post, canonical_url, og_image)
     breadcrumb_json_ld = _breadcrumb_json_ld(post, canonical_url)
     faq_json_ld = _faq_json_ld(post.faqs)
 
+    image_w, image_h = _local_image_size(getattr(post, "featured_image", None) or "")
     return templates.TemplateResponse(
         "blogs/post.html",
         {
             "request": request,
             "post": post,
+            "figure_width": image_w,
+            "figure_height": image_h,
             "related_posts": related_posts,
             "user": user,
             "title": post.title,

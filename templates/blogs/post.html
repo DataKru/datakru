@@ -12,6 +12,9 @@
 <meta property="og:url" content="{{ canonical_url }}">
 <meta property="og:type" content="article">
 <meta property="og:image" content="{{ og_image }}">
+{% if post.featured_image_alt %}
+<meta property="og:image:alt" content="{{ post.featured_image_alt|e }}">
+{% endif %}
 {% if og_image_width and og_image_height %}
 <meta property="og:image:width" content="{{ og_image_width }}">
 <meta property="og:image:height" content="{{ og_image_height }}">
@@ -25,6 +28,9 @@
 <meta name="twitter:title" content="{{ page_title|default(post.title)|e }}">
 <meta name="twitter:description" content="{{ meta_description|e }}">
 <meta name="twitter:image" content="{{ og_image }}">
+{% if post.featured_image_alt %}
+<meta name="twitter:image:alt" content="{{ post.featured_image_alt|e }}">
+{% endif %}
 
 <script type="application/ld+json">{{ article_json_ld|tojson }}</script>
 <script type="application/ld+json">{{ breadcrumb_json_ld|tojson }}</script>
@@ -103,7 +109,7 @@
 
         {% if post.featured_image %}
         <figure class="dk-article-figure">
-          <img src="{{ post.featured_image }}" alt="{{ post.title }}" loading="eager" decoding="async" width="1200" height="675" />
+          <img src="{{ post.featured_image }}" alt="{{ post.featured_image_alt or post.title }}" loading="eager" decoding="async" width="{{ figure_width|default(1200) }}" height="{{ figure_height|default(675) }}" />
         </figure>
         {% endif %}
 
@@ -127,7 +133,7 @@
         {% endif %}
 
         <p class="dk-article-cta">
-          <a id="blog-csv-cta" class="dk-btn dk-btn-primary" href="{{ signup_url }}">Try it on your CSV</a>
+          <a id="blog-csv-cta" class="dk-btn dk-btn-primary" data-blog-cta="footer" href="{{ post.cta_url or signup_url }}">{{ post.cta_label or 'Try it on your CSV' }}</a>
         </p>
 
         <div class="dk-article-share">
@@ -143,7 +149,7 @@
             <div class="dk-article-author-avatar" aria-hidden="true">{{ post.author[:1]|upper }}</div>
             <div>
               <h2 id="author-heading" style="font-size:var(--dk-text-sm);font-weight:500;margin:0;">{{ post.author }}</h2>
-              <p style="font-size:var(--dk-text-xs);color:var(--dk-fg-muted);margin:4px 0 0;">DataKru</p>
+              <p style="font-size:var(--dk-text-xs);color:var(--dk-fg-muted);margin:4px 0 0;">{{ post.author_title or 'DataKru' }}</p>
             </div>
           </div>
         </section>
@@ -219,18 +225,20 @@
     hljs.highlightElement(el);
   });
 
-  var cta = document.getElementById('blog-csv-cta');
-  if (cta) {
+  // Every CTA button (the footer one, plus any inline [data-blog-cta] button in a post body) fires blog_cta_click.
+  document.querySelectorAll('[data-blog-cta]').forEach(function (cta) {
     cta.addEventListener('click', function () {
       if (typeof gtag === 'function') {
         gtag('event', 'blog_cta_click', {
           link_url: cta.getAttribute('href') || '',
           page_path: window.location.pathname,
-          post_slug: '{{ post.slug|e }}'
+          post_slug: '{{ post.slug|e }}',
+          post: '{{ post.slug|e }}',
+          cta_location: cta.getAttribute('data-blog-cta') || ''
         });
       }
     });
-  }
+  });
 
   var copyBtn = document.getElementById('copy-link-btn');
   if (copyBtn && navigator.clipboard) {

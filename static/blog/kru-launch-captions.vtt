@@ -1,0 +1,54 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:02.300
+What could sell out first?
+Introducing DataKru Shift, your AI inventory analyst.
+
+2
+00:00:02.400 --> 00:00:03.800
+Meet Kru, Shift's mascot.
+
+3
+00:00:04.050 --> 00:00:07.800
+What could sell out first?
+Find out before the shelf is empty.
+
+4
+00:00:08.100 --> 00:00:13.750
+Every morning at 08:30 IST, flag products
+that could run out in the next 7 days.
+
+5
+00:00:14.100 --> 00:00:18.800
+Shift checks your sales and inventory files
+and publishes a daily brief.
+
+6
+00:00:19.150 --> 00:00:24.800
+P2 had 20 days of stock on Dec 13.
+On Dec 14, it has just 5 (sample data).
+
+7
+00:00:25.050 --> 00:00:27.800
+How many more units does P2 need
+for 14 days of cover?
+
+8
+00:00:28.000 --> 00:00:30.800
+9 extra units: 14 needed minus 5 in stock.
+
+9
+00:00:31.150 --> 00:00:34.750
+See where the answer came from:
+sales.csv and inventory.csv behind the Shift brief.
+
+10
+00:00:35.150 --> 00:00:40.750
+On Dec 15, P2 recovered to 8.75 days.
+Your watch sent an alert.
+
+11
+00:00:41.100 --> 00:00:44.850
+Your data analyst is always on Shift.
+Try free at datakru.com

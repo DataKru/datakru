@@ -119,6 +119,7 @@ class BlogIndexTests(unittest.TestCase):
                 "introducing-datakru",
                 "dont-deploy-on-diwali-open-the-sales-csv",
                 "how-to-find-duplicates-in-a-csv",
+                "introducing-datakru-shift",
             },
         )
         cards = re.findall(r'class="blog-post-card[^"]*"\s+data-slug="([^"]+)"', html)
@@ -149,7 +150,7 @@ class BlogIndexTests(unittest.TestCase):
         )
         self.assertEqual(
             listed("/blogs/tag/product-updates"),
-            {"introducing-datakru"},
+            {"introducing-datakru", "introducing-datakru-shift"},
         )
         self.assertEqual(
             listed("/blogs/tag/data-quality"),
@@ -186,6 +187,70 @@ class BlogIndexTests(unittest.TestCase):
         self.assertEqual(posting["author"]["name"], "Aditya Narayan Padhi")
         self.assertEqual(posting["publisher"]["name"], "DataKru")
         self.assertEqual(posting["image"], ["https://datakru.com/static/blog/hero-introducing.svg"])
+
+    def test_shift_launch_post(self):
+        slug = "introducing-datakru-shift"
+        url = f"https://datakru.com/blogs/{slug}"
+        cover = "https://datakru.com/static/blog/shift-launch-cover.png"
+        desc = (
+            "Shift is DataKru's AI inventory analyst. It checks your sales and inventory files every morning, "
+            "flags products with less than 7 days of stock, and tells you when they recover. Free in beta."
+        )
+        r = self.client.get(f"/blogs/{slug}")
+        self.assertEqual(r.status_code, 200)
+        html = r.text
+        self.assertIn("<title>Introducing DataKru Shift: Your AI Inventory Analyst | DataKru</title>", html)
+        self.assertIn("<h1 class=\"dk-article-h1\">Introducing DataKru Shift: know what could sell out first</h1>", html)
+        self.assertIn(f'<link rel="canonical" href="{url}">', html)
+        for attr, name in (("name", "description"), ("property", "og:description"), ("name", "twitter:description")):
+            self.assertIn(f'<meta {attr}="{name}" content="{desc.replace(chr(39), "&#39;")}">', html)
+        self.assertIn(f'<meta property="og:image" content="{cover}">', html)
+        self.assertIn(f'<meta name="twitter:image" content="{cover}">', html)
+        alt = "DataKru Shift, your AI inventory analyst, with Kru the mascot"
+        self.assertIn(f'alt="{alt}"', html)
+        self.assertIn('width="1200" height="630"', html)
+        self.assertEqual(self.client.get("/static/blog/shift-launch-cover.png").status_code, 200)
+
+        blocks = _json_ld_blocks(html)
+        self.assertEqual({b["@type"] for b in blocks}, {"BlogPosting", "BreadcrumbList", "FAQPage"})
+        posting = next(b for b in blocks if b["@type"] == "BlogPosting")
+        self.assertEqual(posting["datePublished"], "2026-12-15T00:00:00Z")
+        self.assertEqual(posting["image"], [cover])
+        self.assertEqual(posting["author"]["name"], "Aditya Narayan Padhi")
+        self.assertEqual(posting["author"]["jobTitle"], "Founder, DataKru")
+        crumbs = next(b for b in blocks if b["@type"] == "BreadcrumbList")["itemListElement"]
+        self.assertEqual([c["name"] for c in crumbs], ["Home", "Blog", "Introducing DataKru Shift: know what could sell out first"])
+        self.assertEqual(len(next(b for b in blocks if b["@type"] == "FAQPage")["mainEntity"]), 6)
+
+        # CTAs: inline + footer, both to register with next=/tools/shift, both wired to blog_cta_click
+        self.assertEqual(html.count('href="/auth/register?next=/tools/shift"'), 2)
+        self.assertEqual(html.count("data-blog-cta="), 2)
+        self.assertIn("blog_cta_click", html)
+        self.assertIn("post: 'introducing-datakru-shift'", html)
+
+        # video: muted, controls, no autoplay, cover as poster, file actually served
+        video = re.search(r"<video[^>]*>", html).group(0)
+        self.assertRegex(video, r"\bcontrols\b")
+        self.assertRegex(video, r"\bmuted\b")
+        self.assertNotIn("autoplay", html.lower().split("<video", 1)[1].split("</video>", 1)[0])
+        self.assertIn('poster="/static/blog/shift-launch-cover.png"', video)
+        self.assertEqual(self.client.get("/static/blog/kru-launch-1080p.mp4").status_code, 200)
+        self.assertEqual(self.client.get("/static/blog/kru-launch-captions.vtt").status_code, 200)
+
+        for href in ("/shift", "/docs/shift", "/blogs/how-to-find-duplicates-in-a-csv"):
+            self.assertIn(f'href="{href}"', html)
+
+        # first under "Latest posts", newest first
+        index = self.client.get("/blogs").text
+        cards = re.findall(r'class="blog-post-card[^"]*"\s+data-slug="([^"]+)"', index)
+        self.assertEqual(cards[0], slug)
+
+        sitemap = ET.fromstring(self.client.get("/sitemap.xml").text)
+        locs = {
+            el.findtext("sm:loc", namespaces=SITEMAP_NS): el.findtext("sm:lastmod", namespaces=SITEMAP_NS)
+            for el in sitemap.findall("sm:url", SITEMAP_NS)
+        }
+        self.assertEqual(locs.get(url), "2026-12-15")
 
     def test_question_answer_template_faq_and_sitemap(self):
         path = REPO_ROOT / "blogs" / f"{QA_SLUG}.md"
