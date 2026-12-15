@@ -43,7 +43,7 @@ httpx==0.25.2
 openai>=1.40.0
 
 # Lineage tracking
-openlineage-python==0.30.0
+openlineage-python==1.55.0
 
 # Job queue (Redis + RQ). Optional locally; required in prod with worker.
 redis>=5.0.0
